@@ -116,6 +116,9 @@ BY_SERVICE.form = ['form.save', 'form.remove', 'form.restore', 'form.exportFile'
 // D-1131 (ajout seul) : import des notes d'une visite — `visits/service.ts` passe par `assertWritable` avant toute écriture.
 MODULE_DIR.visits = 'src/backend/modules/visits';
 BY_SERVICE.visits = ['visits.importNotes'];
+// D-1406 (ajout seul) : import des arrivées d'un événement — `guests/service.ts` passe par `assertWritable` avant toute écriture.
+MODULE_DIR.guests = 'src/backend/modules/guests';
+BY_SERVICE.guests = ['guests.importArrivals'];
 // SONDAGES (ajout seul) : sondages d'un projet — chaque écriture du service (`surveys/service.ts`) passe par `assertWritable`
 // (`writableProject`), bulletin anonyme compris (classé « propre au poste », donc sauté ici ; essai propre du projet prêté).
 MODULE_DIR.survey = 'src/backend/modules/surveys';
@@ -155,6 +158,10 @@ BY_SERVICE.runsheet = [
   'runsheet.create', 'runsheet.update', 'runsheet.remove', 'runsheet.duplicate', 'runsheet.addStep', 'runsheet.updateStep', 'runsheet.removeStep', 'runsheet.shift', 'runsheet.start',
   'runsheet.startStep', 'runsheet.endStep', 'runsheet.skipStep', 'runsheet.reopenStep', 'runsheet.correctStep', 'runsheet.decide', 'runsheet.goBack', 'runsheet.close', 'runsheet.reopen',
 ];
+
+// D-1367 (ajout seul) : jours de travail propres à un projet, `WorkcalService.setProject`.
+MODULE_DIR.workcal = 'src/backend/modules/workcal';
+BY_SERVICE.workcal = ['workcal.setProject'];
 
 // CORBEILLE-PURGE (D-326, ajout seul) : restauration et suppression définitive depuis la corbeille commune — `trash/purge.ts` passe par
 // `assertWritable` avant toute suppression définitive ; `trash.restore` délègue aux restaurations des modules (`restoreReport`,
@@ -227,6 +234,7 @@ const EXCEPTIONS: Record<string, string> = {
   'documents.discardTemplateDraft': 'modèles de documents de l’espace (bibliothèque), pas d’un projet',
   'documents.syncExternal': 'écriture de fond de version de document (`syncOne`) : fichier non attribué, Demande 3 de la fiche F3B ; limite écrite',
   'documents.setFolder': 'réglage du poste (Dossier des documents), pas une ligne de projet',
+  'cardfile.setPhotoPlace': 'réglage du poste (lieu des photos jointes, D-1430), pas une ligne de projet',
   'projects.migrate': 'écriture de fond de version de méthode (`project-migration.ts`, fichier non attribué) : Demande 3 de la fiche F3B ; limite écrite',
   'projects.addSpaces': 'ajout d’un espace (D-783) : prépare la méthode puis passe par `projects.migrate`, même classement et mêmes refus',
   'projects.addField': 'ajout d’un champ depuis un projet (D-915) : même chemin que `projects.addSpaces`, même classement et mêmes refus',
@@ -460,6 +468,14 @@ const NO_PROJECT_EFFECT: ReadonlySet<string> = new Set([
   'retention.reminderShown',
   'retention.eraseNow',
   'retention.reportSeen',
+  // D-1431 : durées propres au poste. `retention.eraseOldData` n'offre rien d'un projet clos, prêté, supprimé ou gelé, réponses de l'assistant
+  // comprises, ni les envois d'un projet partagé, et passe par les gestes ordinaires, qui gardent leurs refus (essai donnees-anciennes-d1431).
+  'retention.oldData',
+  'retention.oldDataList',
+  'retention.setOldData',
+  'retention.eraseOldData',
+  // D-1433 : fichier écrit hors de l'espace, sans écriture dans un projet.
+  'retention.exportRegister',
   // D-485 : dossier d'un projet sur ce poste (chemin et fiche), sans écriture dans le projet.
   'projectfolder.state',
   'projectfolder.list',
@@ -584,6 +600,8 @@ const NO_PROJECT_EFFECT: ReadonlySet<string> = new Set([
   'team.setAccess',
   'team.setMemberAccess',
   'team.exchangeNow',
+  // D-1360 : rejuge ce que ce poste a déjà reçu, sans rien envoyer ni effacer.
+  'team.readAgain',
   'team.movePlace',
   'team.here',
   // D-618 : « C'est vu », noté sur ce poste seulement.

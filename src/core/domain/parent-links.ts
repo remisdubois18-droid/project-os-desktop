@@ -17,6 +17,7 @@
  * pas parmi les retards (le lien écrit sur le parent l'est).
  */
 import type { CriticalPathLink } from './critical-path';
+import { halvesOver, type DayHalves, type HalvedSpan } from './day-halves';
 
 /**
  * `parentOf` : parent de chaque tâche (toutes, annulées comprises, pour suivre la chaîne) ; `computed` : tâches calculées (un lien hérité n'est ajouté
@@ -145,9 +146,11 @@ export function shiftTree(
 }
 
 /** Période d'un parent : du premier début à la dernière fin de ses sous-éléments datés (`bars` de `shiftTree`) ; `null` : aucun, ou pas un parent. */
-export function barSpan(below: readonly string[] | undefined, spanOf: (id: string) => { start: string; end: string } | null | undefined): { start: string; end: string } | null {
+export function barSpan(below: readonly string[] | undefined, spanOf: (id: string) => HalvedSpan | null | undefined): { start: string; end: string; halves?: DayHalves } | null {
   const spans = (below ?? []).flatMap((id) => spanOf(id) ?? []);
   const first = spans[0];
   if (!first) return null;
-  return { start: spans.reduce((m, s) => (s.start < m ? s.start : m), first.start), end: spans.reduce((m, s) => (s.end > m ? s.end : m), first.end) };
+  const bar = { start: spans.reduce((m, s) => (s.start < m ? s.start : m), first.start), end: spans.reduce((m, s) => (s.end > m ? s.end : m), first.end) };
+  const halves = halvesOver(spans, bar);
+  return halves ? { ...bar, halves } : bar;
 }

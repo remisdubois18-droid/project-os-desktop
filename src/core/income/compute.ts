@@ -95,6 +95,8 @@ const textOf = (v: unknown): string | null => (typeof v === 'string' && v.trim()
 const byRef = (a: { ref: string }, b: { ref: string }) => a.ref.localeCompare(b.ref, 'fr', { numeric: true });
 /** Ce qui manque pour atteindre le montant, sans jamais changer de signe (un avoir est négatif). */
 export const leftOf = (amount: number, received: number): number => roundAmount(amount >= 0 ? Math.max(0, amount - received) : Math.min(0, amount - received));
+/** Ce qui est reçu en plus du montant attendu, toujours positif ou nul ; un avoir est négatif dans les deux. */
+export const overOf = (amount: number, received: number): number => roundAmount(amount >= 0 ? Math.max(0, received - amount) : Math.max(0, amount - received));
 
 const head = (def: MethodDefinition, i: Item): Row => ({ id: i.id, ref: i.ref, title: i.title, state: i.state, stateLabel: findState(findWorkflow(def, i.typeKey), i.state)?.label ?? null, owner: assigneeOf(def, i) });
 

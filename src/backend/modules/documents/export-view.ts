@@ -2,12 +2,12 @@
  * Export d'une vue de la méthode en `.xlsx`, `.ods` ou `.csv` (mission 3 de L, point 4 ; UC-16, fin de FMT-2 ; D3-5).
  * La table est lue par `view-data.ts`. Écrivains réutilisés : primitives des classeurs des connecteurs (`core/connectors/xlsx-sheet.ts`,
  * chantier M, lecture seule), écrivain ODF de L (`core/spreadsheets/ods-write.ts`), écrivain CSV commun
- * (`core/domain/csv.ts`). Toute valeur est écrite comme du texte (jamais une formule).
+ * (`core/domain/csv.ts`). Dans un classeur, un nombre et une date sont de vraies valeurs (D-1402) ; tout le reste est du texte, jamais une formule.
  */
 import type { ApiParams, ApiResult } from '../../../core/contracts/api';
 import { markAiFile } from '../../workspace/ai-mark';
 import { PosError } from '../../../core/contracts/errors';
-import { editSheetXml, minimalWorkbook } from '../../../core/connectors/xlsx-sheet';
+import { columnLetters, dateToSerial, editSheetXml, minimalWorkbook } from '../../../core/connectors/xlsx-sheet';
 import { csvVerbatim, toCsv } from '../../../core/domain/csv';
 import type { FieldValues } from '../../../core/contracts/entities';
 import type { MethodDefinition, ViewDef } from '../../../core/contracts/method';
@@ -20,7 +20,8 @@ import { odsTablePackage } from '../../../core/spreadsheets/ods-write';
 import { printedBy, printHtml, viewPrintDocument } from '../../../core/documents/print-html';
 import { dressRows, type RowDress } from '../../../core/spreadsheets/dress-rows';
 import { charteredList } from '../../../core/spreadsheets/charter-list';
-import { cutAt, sheetNameOf } from '../../../core/documents/print-workbook';
+import { columnWidths, cutAt, sheetNameOf } from '../../../core/documents/print-workbook';
+import { dateCells } from '../../../core/spreadsheets/date-cells';
 import { prepareExportTarget, writeExportFile } from '../../util/export-target';
 import type { ModuleContext } from '../types';
 import { ODF_WRITE } from './odt';
@@ -128,12 +129,25 @@ export async function exportView(ctx: ModuleContext, p: ApiParams<'documents.exp
     else if (p.format === 'csv') content = toCsv(header, rows.map((r) => r.map((c) => (NEGATIVE_NUMBER.test(c) ? csvVerbatim(c) : c))));
     else if (p.format === 'xlsx') {
       const parts = minimalWorkbook(sheetNameOf(view.label));
-      const sheet = editSheetXml(parts['xl/worksheets/sheet1.xml']!, { cells: [], appended: [header, ...sheetRows], cleared: [] }, { dates: new Set(), date1904: false });
+      const dated = new Set<string>();
+      const typed = sheetRows.map((r, line) =>
+        r.map((text, col) => {
+          const value = table.rows[line]?.values?.[col];
+          if (value?.kind !== 'date') return value?.value ?? text;
+          // Un tableur ne connaît pas les dates d'avant mars 1900 : elles restent en texte.
+          const serial = dateToSerial(value.value, false);
+          if (serial === null) return text;
+          dated.add(`${columnLetters(col)}${line + 2}`);
+          return serial;
+        }),
+      );
+      const start = parts['xl/worksheets/sheet1.xml']!.replace('<sheetData/>', `${columnWidths([{ columns: header, rows }])}<sheetData/>`);
+      const sheet = editSheetXml(start, { cells: [], appended: [header, ...typed], cleared: [] }, { dates: new Set(), date1904: false });
       parts['xl/worksheets/sheet1.xml'] = sheet.xml;
       const look = charterOf(session)?.charter;
-      content = packageBytes(Object.entries(dressRows(look ? charteredList(parts, look) : parts, dress, header.length)).map(([name, text]) => ({ name, data: Buffer.from(text, 'utf8') })), ['[Content_Types].xml']);
+      content = packageBytes(Object.entries(dressRows(dateCells(look ? charteredList(parts, look) : parts, dated), dress, header.length)).map(([name, text]) => ({ name, data: Buffer.from(text, 'utf8') })), ['[Content_Types].xml']);
     } else {
-      const parts = odsTablePackage(sheetNameOf(view.label), header, sheetRows, dress);
+      const parts = odsTablePackage(sheetNameOf(view.label), header, sheetRows, dress, table.rows.map((r) => r.values));
       content = packageBytes(parts.map((x) => ({ name: x.name, data: Buffer.from(x.text, 'utf8') })), ODF_WRITE.first, ODF_WRITE.stored);
     }
     if (typeof content !== 'string') content = markAiFile(session, content);

@@ -399,11 +399,12 @@ export class ReportService {
     if (!complete) gaps = [...(gaps ?? []), HISTORY_INCOMPLETE];
     else if (cur.frozen!.incompleteParts.length > 0) gaps = [...(gaps ?? []), AUTHOR_PARTIAL_SCOPE];
     const before = prev ? storedSnapshot(prev) : null;
+    const here = new Set(cur.items.map((i) => i.id));
     return reportContextValues({
       report: toSummary(r),
       snapshot: readableSnapshot(cur.items, readable),
       scope: cur.scope,
-      previous: prev && before ? { reportDate: prev.report_date, snapshot: readableSnapshot(before.items, readable), scope: before.scope } : null,
+      previous: prev && before ? { reportDate: prev.report_date, snapshot: readableSnapshot(before.items, readable), scope: before.scope, gone: before.items.filter((i) => !here.has(i.id)) } : null,
       gaps,
     });
   }

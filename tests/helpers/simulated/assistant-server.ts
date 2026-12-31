@@ -36,6 +36,14 @@ export interface SimulatedAssistantOptions {
   failAfterReplies: number | null;
   /** Réponse arrêtée par la limite de longueur, hors test de connexion (`finish_reason: 'length'`, protocole OpenAI). */
   cut?: boolean;
+  /** Modèles chargés, comme le dit Ollama (`/api/ps`) : contexte par nom de modèle. */
+  loaded?: Record<string, number>;
+  /** Répond d'un bloc malgré `stream: true` (protocole OpenAI). */
+  whole?: boolean;
+  /** Réponse au fur et à mesure (protocole OpenAI, `stream: true`) : attend entre les deux moitiés du texte. */
+  halfway?: () => Promise<void>;
+  /** Flux arrêté avant sa fin (`cut-off`), ou par une erreur annoncée au milieu (`error`). */
+  broken?: 'cut-off' | 'error' | null;
 }
 
 export interface RecordedRequest {
@@ -151,6 +159,8 @@ export async function startSimulatedAssistantServer(initial: Partial<SimulatedAs
     slowBodyMs = opts.mode === 'slow-body' ? opts.delayMs : 0;
     if (opts.mode === 'redirect') return send(res, 302, '', { location: 'http://127.0.0.1:9/ailleurs' });
 
+    if (path === '/api/ps' && opts.loaded) return send(res, 200, { models: Object.entries(opts.loaded).map(([name, context_length]) => ({ name, model: name, context_length })) });
+
     // Authentification propre à chaque protocole.
     const presented =
       protocol === 'openai'
@@ -241,6 +251,21 @@ export async function startSimulatedAssistantServer(initial: Partial<SimulatedAs
       ];
       res.writeHead(200, { 'content-type': 'text/event-stream' });
       return res.end(events.map((e) => `event: ${e.type}\ndata: ${JSON.stringify(e)}\n\n`).join(''));
+    }
+    if (protocol === 'openai' && !opts.whole && opts.mode !== 'slow-body' && (JSON.parse(body) as { stream?: unknown }).stream === true) {
+      const event = (e: unknown) => res.write(`data: ${JSON.stringify(e)}\n\n`);
+      const chunk = (delta: object, finish_reason: string | null = null) => event({ id: 'sim-1', object: 'chat.completion.chunk', model, choices: [{ index: 0, delta, finish_reason }] });
+      res.writeHead(200, { 'content-type': 'text/event-stream' });
+      chunk({ role: 'assistant', content: '' });
+      const half = Math.ceil(answer.length / 2);
+      if (!noText) chunk({ content: answer.slice(0, half) });
+      await opts.halfway?.();
+      if (opts.broken === 'error') event({ error: { message: 'Panne simulée au milieu.' } });
+      if (opts.broken) return res.end();
+      if (!noText) chunk({ content: answer.slice(half) });
+      chunk({}, opts.cut && !text.startsWith('Test de connexion') ? 'length' : 'stop');
+      event({ id: 'sim-1', object: 'chat.completion.chunk', model, choices: [], usage: { prompt_tokens: 12, completion_tokens: 34 } });
+      return res.end('data: [DONE]\n\n');
     }
     if (protocol === 'openai' || protocol === 'azure') {
       return send(res, 200, { id: 'sim-1', object: 'chat.completion', model, choices: [{ index: 0, message: { role: 'assistant', content: noText ? null : answer }, finish_reason: opts.cut && !text.startsWith('Test de connexion') ? 'length' : 'stop' }], usage: { prompt_tokens: 12, completion_tokens: 34 } });

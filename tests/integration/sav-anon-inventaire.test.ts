@@ -50,7 +50,7 @@ const TABLES_FIGEES = [
   'provider_runs', 'provider_tests', 'provider_verifications', 'recording_audio_purges', 'recording_captures', 'recording_consents', 'recording_excerpts',
   'recording_extractions', 'recording_retention_runs', 'recording_settings',   'recording_transcripts', 'recordings',
   'ref_counters', 'rule_fired', 'rule_runs', 'rule_settings',     'ui_preferences', 'ui_unsaved_copies', 'ui_drafts',
-  'workcal_people', 'workcal_person_days', 'workcal_person_rhythms', 'workcal_project_copies', 'workcal_team', 'workcal_team_days',
+  'workcal_people', 'workcal_person_days', 'workcal_person_rhythms', 'workcal_project_copies', 'workcal_project_days', 'workcal_team', 'workcal_team_days',
   'workcal_team_rhythms', 'workspace_meta',
   // D-588 : canaux de discussion (leur adresse reste au coffre du poste).
   'connector_channels', 'connector_channel_sends',
@@ -533,6 +533,17 @@ const INVENTAIRE: Record<string, Record<string, Manual>> = {
     content: technique('dates essayées, liens et identifiants (`variantContentSchema`, `chanceContentSchema`) ; aucun texte saisi'),
     rev: REV,
     created_at: DATE,
+    updated_at: DATE,
+  },
+  // D-1367 : jours de travail propres à un projet ; des dates et des jours de semaine, aucun texte saisi.
+  workcal_project_days: {
+    project_id: ID,
+    rhythm: technique('jours de la semaine (`projectDaysSchema`)'),
+    closed: technique('dates (`projectDaysSchema`)'),
+    worked: technique('dates (`projectDaysSchema`)'),
+    open_on_closures: ETAT,
+    open_on_holidays: ETAT,
+    everyone: ETAT,
     updated_at: DATE,
   },
   // D-789 : déroulés (`assignee` et `decided_by` : personnes, constantes de l'aide).

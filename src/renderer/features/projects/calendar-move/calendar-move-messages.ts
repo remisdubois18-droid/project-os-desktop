@@ -1,5 +1,6 @@
 /** Phrases du glisser d'une date dans le calendrier (BAO-26, étape 3). Les phrases communes au Gantt (annulation, successeurs) viennent de `gantt-messages.ts`. */
 import { formatDateFr } from '../../../../core/domain/dates';
+import { firstNamed } from '../gantt/gantt-messages';
 
 export const NO_DATE = 'Cet élément n’a pas de date.';
 export const NO_PERSON = 'Ce type d’élément n’a pas de responsable.';
@@ -30,7 +31,7 @@ export const PUSH = 'Repousser les suivantes';
 export const ONLY_BY_BUTTON = 'Les éléments qui en dépendent ne bougent pas seuls : le bouton les repousse.';
 /** « 2 suivantes ne respectent plus leur lien : A-2, A-3. » */
 export const successorsLate = (refs: readonly string[]): string =>
-  refs.length === 1 ? `1 suivante ne respecte plus son lien : ${refs[0]}.` : `${refs.length} suivantes ne respectent plus leur lien : ${refs.join(', ')}.`;
+  refs.length === 1 ? `1 suivante ne respecte plus son lien : ${refs[0]}.` : `${refs.length} suivantes ne respectent plus leur lien : ${firstNamed(refs)}.`;
 export const successorsUnplanned = (why: string): string => `Les suivantes ne sont pas calculées : ${why}`;
 /** Liens non lus (pas encore, ou lecture en échec) : rien n'est affirmé sur les suivantes (même idée que `REPORT_DEPS_UNREAD` de BAO-15, non intégré). */
 export const DEPS_UNREAD = 'Dépendances non lues : suivantes non vérifiées.';

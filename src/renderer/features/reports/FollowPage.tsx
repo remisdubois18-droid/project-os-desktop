@@ -177,7 +177,7 @@ function FollowDialog({ projectId, projectName, start, onClose, onDone }: { proj
         <fieldset>
           <legend>Ce que la page montre</legend>
           <div className="follow-parts">
-            {FOLLOW_PARTS.map((part) => (
+            {start.parts.map((part) => (
               <label key={part}>
                 <input type="checkbox" checked={options.parts.includes(part)} disabled={part === 'note' && !options.parts.includes('weather')} onChange={() => toggle(part)} /> {FOLLOW_PART_LABELS[part]}
               </label>
@@ -190,8 +190,9 @@ function FollowDialog({ projectId, projectName, start, onClose, onDone }: { proj
         <ErrorBanner error={look.error} />
         {!content && !look.error && <Spinner />}
         {content?.lists.map((list) => (
-          <fieldset key={list.part}>
+          <fieldset key={`${list.part} ${list.label}`}>
             <legend>{list.label}</legend>
+            {list.summary !== undefined && <p className="small">{list.summary}</p>}
             {list.lines.length === 0 ? (
               <p className="small muted">Rien à montrer pour le moment.</p>
             ) : (
@@ -205,6 +206,7 @@ function FollowDialog({ projectId, projectName, start, onClose, onDone }: { proj
                       </span>
                       <span className="small muted">
                         {followWhen(l)} · {l.state}
+                        {l.detail !== undefined && ` · ${l.detail}`}
                       </span>
                     </label>
                   </li>

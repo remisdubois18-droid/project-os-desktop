@@ -101,7 +101,7 @@ describe('BAO-5 étape 2 (b) — restes à faire dans la charge partagée (D15 d
   it('phrases : le portefeuille dit qu’il compte le reste à faire ; plus aucune phrase ne dit le contraire ; sans le jour, phrases d’avant', () => {
     const a = action({ responsable: 'Marie Durand', charge: 10, echeance: '2026-10-09' });
     const text = computeSharedWorkload([{ project: alpha, def, items: [a] }], 'week', [], false, undefined, people, TODAY).explanations.join(' ');
-    expect(text).toContain('un objet qui a des temps passés ou un reste à faire réestimé (rubrique « Temps ») compte pour son reste à faire');
+    expect(text).toContain('un objet qui a des temps passés, un reste à faire réestimé ou un « % achevé » compte pour son reste à faire');
     expect(text).toContain('avant le 06/10/2026 est compté « non planifié », comme dans la rubrique « Charge » du projet');
     expect(text).toContain('Charge d’une cellule = somme des cellules affichées dans la rubrique « Charge » de chaque projet (mêmes arrondis au centième).');
     expect(text).not.toContain('ne sont pas repris ici');

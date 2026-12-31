@@ -3,8 +3,10 @@ import { useEffect, useId, useMemo, useRef, useState, type FormEvent } from 'rea
 import type { FieldValue, FieldValues, Item, ProjectTeamRights } from '../../../core/contracts/entities';
 import type { MethodDefinition, ObjectTypeDef } from '../../../core/contracts/method';
 import { CARD_FILE_TYPE_REFUSAL, isRefusedCardFileType } from '../../../core/domain/card-notes';
+import { photoPlaceRemoved } from '../../../core/documents/photo-place';
 import { changeField } from '../../../core/domain/field-rules';
 import { isWideField } from '../../../core/domain/fields';
+import { isMailPiece, mailDescription } from '../../../core/documents/dropped';
 import { formatSize, plural } from '../../../core/domain/text';
 import { call, toApiError, withBatch } from '../../api/client';
 import { refusalText } from '../../api/refusal';
@@ -13,7 +15,7 @@ import { useToast } from '../toast';
 import { Button, ErrorBanner, FormField, formatDateTime, Modal, Spinner } from '../ui';
 import { useRunner } from '../use-runner';
 import { useShownFields } from '../use-shown-fields';
-import { chosenFirst, DROP_DESCRIPTION_MAX, DROP_NOTHING, mailDescription, partsOf, placeParts, taskFieldKeys, taskTypes, titleOf, type DropCall, type Dropped, type Failure, type Part, type PlaceInto } from './drop-plan';
+import { chosenFirst, DROP_DESCRIPTION_MAX, DROP_NOTHING, openInside, partsOf, placeParts, taskFieldKeys, taskTypes, titleOf, type DropCall, type Dropped, type Failure, type Part, type PlaceInto } from './drop-plan';
 
 /** Où l'on dépose. */
 export interface DropTarget {
@@ -40,6 +42,8 @@ const nameOfPart = (p: Part, mail: boolean): string => (mail && p.piece === unde
 
 export function DropDialog({ target, files: reading, note, onClose }: { target: DropTarget; files: Promise<Dropped[]>; note: string | null; onClose: () => void }) {
   const [files, setFiles] = useState<Dropped[] | null>(null);
+  /** Courriels ouverts l'un dans l'autre (D-1398) : le dernier est montré, le retour rend le précédent. */
+  const [inside, setInside] = useState<Dropped[][]>([]);
   useEffect(() => {
     let here = true;
     void reading.then((r) => here && setFiles(r));
@@ -54,10 +58,20 @@ export function DropDialog({ target, files: reading, note, onClose }: { target: 
       </Modal>
     );
   }
-  return <DropForm target={target} files={files} note={note} onClose={onClose} />;
+  return (
+    <DropForm
+      key={inside.length}
+      target={target}
+      files={inside.at(-1) ?? files}
+      note={inside.length ? null : note}
+      onInside={(opened) => setInside((now) => [...now, opened])}
+      onBack={inside.length ? () => setInside((now) => now.slice(0, -1)) : null}
+      onClose={onClose}
+    />
+  );
 }
 
-function DropForm({ target, files, note, onClose }: { target: DropTarget; files: Dropped[]; note: string | null; onClose: () => void }) {
+function DropForm({ target, files, note, onInside, onBack, onClose }: { target: DropTarget; files: Dropped[]; note: string | null; onInside: (opened: Dropped[]) => void; onBack: (() => void) | null; onClose: () => void }) {
   const id = useId();
   const toast = useToast();
   const { run, error, busy } = useRunner({ once: true });
@@ -90,6 +104,7 @@ function DropForm({ target, files, note, onClose }: { target: DropTarget; files:
   const [task, setTask] = useState<Item | null>(null);
   const [failed, setFailed] = useState<Failure[]>([]);
   const done = useRef(new Map<string, string | null>());
+  const placesRemoved = useRef(0);
   const [placed, setPlaced] = useState(0);
   const started = task !== null || placed > 0;
 
@@ -100,7 +115,9 @@ function DropForm({ target, files, note, onClose }: { target: DropTarget; files:
   const ready = mode === 'task' ? !!type && title.trim() !== '' : picked.length > 0 && (!oneDocument || docTitle.trim() !== '');
 
   const send = async (into: (p: Part) => PlaceInto): Promise<Failure[]> => {
-    const left = await placeParts(files, picked, into, done.current, call as DropCall, (e) => refusalText(toApiError(e)));
+    const left = await placeParts(files, picked, into, done.current, call as DropCall, (e) => refusalText(toApiError(e)), (p) => {
+      if (p.placeRemoved) placesRemoved.current += 1;
+    });
     setPlaced(done.current.size);
     setFailed(left);
     return left;
@@ -131,7 +148,7 @@ function DropForm({ target, files, note, onClose }: { target: DropTarget; files:
       });
       if (!r || r.left.length > 0) return;
       const open = target.onOpenItem;
-      toast.success(`${r.item.ref} créée${picked.length > 0 ? ` avec ${plural(picked.length, 'pièce jointe', 'pièces jointes')}` : ''}.`, open ? { actions: [{ label: 'Ouvrir', run: () => open(r.item.id) }], about: [r.item.id] } : undefined);
+      toast.success(`${r.item.ref} créée${picked.length > 0 ? ` avec ${plural(picked.length, 'pièce jointe', 'pièces jointes')}` : ''}.${photoPlaceRemoved(placesRemoved.current)}`, open ? { actions: [{ label: 'Ouvrir', run: () => open(r.item.id) }], about: [r.item.id] } : undefined);
       return onClose();
     }
     const r = await run(async () => {
@@ -147,9 +164,20 @@ function DropForm({ target, files, note, onClose }: { target: DropTarget; files:
       return { left, documents };
     });
     if (!r || r.left.length > 0) return;
-    toast.success(here!.kind === 'document' ? plural(picked.length, 'document ajouté', 'documents ajoutés') + '.' : plural(picked.length, 'pièce jointe ajoutée', 'pièces jointes ajoutées') + '.');
+    toast.success(here!.kind === 'document' ? plural(picked.length, 'document ajouté', 'documents ajoutés') + '.' : plural(picked.length, 'pièce jointe ajoutée', 'pièces jointes ajoutées') + '.' + photoPlaceRemoved(placesRemoved.current));
     if (here!.kind === 'document') here!.onAdded(r.documents);
     onClose();
+  };
+
+  const open = async (p: Part) => {
+    // Par le lanceur : un second clic pendant la lecture n'ouvre pas le message deux fois.
+    const opened = await run(() =>
+      openInside(files[p.file]!, p.piece!, call as DropCall).catch((e: unknown) => {
+        setFailed([{ part: p, why: refusalText(toApiError(e)) }]);
+        return null;
+      }),
+    );
+    if (opened) onInside(opened);
   };
 
   const toggle = (key: string) =>
@@ -174,7 +202,7 @@ function DropForm({ target, files, note, onClose }: { target: DropTarget; files:
 
   return (
     <Modal
-      title={files.length === 1 && mails.length === 1 ? 'Courriel déposé' : files.length === 1 ? 'Fichier déposé' : 'Fichiers déposés'}
+      title={onBack ? 'Courriel joint' : files.length === 1 && mails.length === 1 ? 'Courriel déposé' : files.length === 1 ? 'Fichier déposé' : 'Fichiers déposés'}
       onClose={onClose}
       wide
       footer={
@@ -212,6 +240,13 @@ function DropForm({ target, files, note, onClose }: { target: DropTarget; files:
           {note}
         </p>
       )}
+      {onBack && !started && (
+        <p>
+          <button type="button" className="link-button small" onClick={onBack}>
+            Revenir au courriel déposé
+          </button>
+        </p>
+      )}
       <form id={`${id}-form`} onSubmit={submit}>
         <ul className="drop-files" aria-label="Fichiers déposés">
           {files.map((f, n) => {
@@ -234,7 +269,14 @@ function DropForm({ target, files, note, onClose }: { target: DropTarget; files:
                 {own.length > 1 && (
                   <ul className="drop-pieces" aria-label="Pièces jointes du courriel">
                     {own.slice(1).map((p) => (
-                      <li key={p.key}>{check(p)}</li>
+                      <li key={p.key}>
+                        {check(p)}{' '}
+                        {isMailPiece(p) && !started && (
+                          <button type="button" className="link-button small" disabled={busy} aria-label={`Lire ce courriel : ${p.fileName}`} onClick={() => void open(p)}>
+                            Lire ce courriel
+                          </button>
+                        )}
+                      </li>
                     ))}
                   </ul>
                 )}

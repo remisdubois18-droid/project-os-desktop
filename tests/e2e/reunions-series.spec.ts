@@ -107,7 +107,7 @@ test('réunion qui se répète, ordre du jour chronométré, points repris et su
 
   // 7. Suites : une action proposée et acceptée se retrouve avec sa réunion.
   await r2.getByRole('tab', { name: 'Tenue' }).click();
-  await r2.getByRole('button', { name: /Proposer une action ou une décision/ }).first().click();
+  await r2.getByRole('button', { name: /^Proposer une action/ }).first().click();
   await dialog.getByLabel('Nature de l’élément proposé').selectOption('action');
   await dialog.getByLabel('Intitulé').fill('Commander les écrans');
   await dialog.getByRole('button', { name: 'Enregistrer la proposition' }).click();

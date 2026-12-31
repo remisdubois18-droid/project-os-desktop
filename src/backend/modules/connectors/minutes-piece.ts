@@ -17,7 +17,7 @@
  */
 import { readFileSync, statSync } from 'node:fs';
 import { join } from 'node:path';
-import { M365_ATTACHMENT_MAX_BYTES, type M365MailAttachment } from '../../../core/contracts/api/connectors';
+import { M365_ATTACHMENT_MAX_BYTES, type M365MailAttachment, type MinutesPieceFormat } from '../../../core/contracts/api/connectors';
 import type { MeetingDetail, MinutesExport } from '../../../core/contracts/api/meetings';
 import { PosError } from '../../../core/contracts/errors';
 import { removeWorkDirectory } from '../../util/files';
@@ -30,14 +30,15 @@ export interface MinutesPiecePorts {
   /** Réunion et ses versions publiées (`meetings.get`). */
   meeting(meetingId: string): Promise<MeetingDetail>;
   /** Fichier d'une version publiée du compte rendu, écrit à `targetPath` (`meetings.exportMinutes`). */
-  exportMinutes(p: { meetingId: string; version: number; minutesId?: string | undefined; format: 'docx' | 'html'; targetPath: string }): Promise<MinutesExport>;
+  exportMinutes(p: { meetingId: string; version: number; minutesId?: string | undefined; format: MinutesPieceFormat; targetPath: string }): Promise<MinutesExport>;
 }
 
 /** Type de contenu de la pièce jointe, par format du compte rendu exporté. */
 export const MINUTES_CONTENT_TYPES = {
   docx: 'application/vnd.openxmlformats-officedocument.wordprocessingml.document',
+  pdf: 'application/pdf',
   html: 'text/html; charset=utf-8',
-} as const;
+} as const satisfies Record<MinutesPieceFormat, string>;
 
 /** Pièce jointe prête : ce que l'aperçu en dit, et ses octets. */
 export interface Piece {
@@ -49,7 +50,7 @@ export interface Piece {
  * Fichier d'une version **publiée** du compte rendu, pour la pièce jointe ; une version non publiée est refusée. Le
  * fichier passe par un dossier de travail privé du poste, hors de l'espace, effacé dans tous les cas.
  */
-export async function minutesPiece(ports: MinutesPiecePorts, meetingId: string | undefined, want: { version: number; minutesId?: string | undefined; format: 'docx' | 'html' }): Promise<Piece> {
+export async function minutesPiece(ports: MinutesPiecePorts, meetingId: string | undefined, want: { version: number; minutesId?: string | undefined; format: MinutesPieceFormat }): Promise<Piece> {
   if (!meetingId) throw new PosError('VALIDATION', 'Le compte rendu joint est celui d’une réunion : envoyez-le depuis l’écran de cette réunion. Rien n’a été envoyé.');
   const versions = (await ports.meeting(meetingId)).minutesVersions.map((v) => v.version);
   if (versions.length === 0) throw new PosError('VALIDATION', 'Cette réunion n’a pas de compte rendu publié. Publiez le compte rendu avant de l’envoyer. Rien n’a été envoyé.');

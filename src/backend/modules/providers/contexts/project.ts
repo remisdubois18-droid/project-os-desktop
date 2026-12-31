@@ -7,14 +7,16 @@ import { PosError } from '../../../../core/contracts/errors';
 import type { Item, ProjectDetail } from '../../../../core/contracts/entities';
 import type { AskInput } from '../../../../core/contracts/api/providers';
 import { findState, findType, findWorkflow } from '../../../../core/domain/method-model';
-import type { DataClassKey } from '../../../../core/providers/data-classes';
+import { isPersonField, namesIn } from '../../../../core/domain/fields';
 import { proposalInstructions, type AskPersonChoice } from '../../../../core/providers/ask-proposals';
 import type { PeopleState } from '../../../../core/contracts/api/people';
 import { projectWritable } from '../../../../core/domain/project-writable';
+import { isSetAside } from '../../../../core/domain/work-due';
 import { buildContextPack, type PackItem, type PackType } from '../context-pack';
 import { applyDataClasses, classValuesOf, type ClassValue } from './classes';
 import { datedMethod, itemDates } from './item-dates';
-import type { AskContext, ContextBuilder, ContextCall, ContextRead } from './types';
+import { countsOf, COUNTS_NOTICE, COUNTS_NOTICE_PEOPLE, type CountedType } from './counts';
+import type { AskContext, BuildOptions, ContextBuilder, ContextCall, ContextRead } from './types';
 
 /** Consigne système fixe, montrée à l'aperçu avec le reste de la requête. */
 export const PROJECT_SYSTEM =
@@ -22,7 +24,7 @@ export const PROJECT_SYSTEM =
 
 export const projectContext: ContextBuilder = {
   assistant: 'project',
-  async build(input: AskInput, call: ContextCall, options?: { token?: string; classes?: readonly DataClassKey[]; today?: string }): Promise<AskContext> {
+  async build(input: AskInput, call: ContextCall, options?: BuildOptions): Promise<AskContext> {
     if (input.assistant !== 'project') throw new PosError('VALIDATION', 'Ce constructeur de contexte est celui de l’assistant Projet.');
     const today = options?.today;
     if (!today) throw new PosError('INTERNAL', 'Date du jour indisponible pour l’assistant « Projet ».');
@@ -37,7 +39,12 @@ export const projectContext: ContextBuilder = {
     const method = detail.method.definition;
     const dated = datedMethod(method);
 
+    const marks = options?.marksIn?.(input.projectId);
+    /** Carte sans statuts qui n'attend plus rien : comme à l'écran, ni ouverte ni en retard. */
+    const asideOf = (it: Item): PackItem['aside'] => (marks && isSetAside(method, it, marks) ? (marks.done.has(it.id) ? 'terminé sur le tableau' : 'archivé sur le tableau') : undefined);
+
     const types: PackType[] = [];
+    const counted: CountedType[] = [];
     // Valeurs de classe (textes longs, personnes, montants) des éléments envoyés, par liste blanche (T15) : elles ne
     // partent que pour les classes cochées par l'administrateur ; sinon elles sont seulement comptées (« retirées »).
     const classValues = new Map<string, ClassValue[]>();
@@ -46,15 +53,20 @@ export const projectContext: ContextBuilder = {
       if (!def) throw new PosError('VALIDATION', `Le type « ${key} » n’existe pas dans la méthode du projet.`);
       const listed = await read<Item[]>('items.list', { projectId: input.projectId, typeKeys: [key] });
       for (const it of listed) classValues.set(it.id, classValuesOf(method, key, it.fields));
-      const items: PackItem[] = listed.map((it) => ({
+      const people = def.fields.filter(isPersonField);
+      const rows = listed.map((it) => ({ it, state: findState(findWorkflow(method, key), it.state)?.label ?? it.state, aside: asideOf(it), ...itemDates(dated, it, today, asideOf(it) !== undefined) }));
+      const items: PackItem[] = rows.map(({ it, state, aside, dates, late }) => ({
         id: it.id,
         ref: it.ref,
         title: it.title,
-        state: findState(findWorkflow(method, key), it.state)?.label ?? it.state,
+        state,
         phase: method.phases.find((p) => p.key === it.phase)?.label ?? it.phase,
-        ...itemDates(dated, it, today),
+        dates,
+        late,
+        aside,
       }));
       types.push({ key, label: def.label, items });
+      counted.push({ key, label: def.label, items: rows.map(({ it, state, open, late }) => ({ state, open, late, people: people.map((f) => [f.label, namesIn(it.fields[f.key])] as const) })) });
     }
 
     const phase = method.phases.find((p) => p.key === detail.project.currentPhase)?.label ?? detail.project.currentPhase;
@@ -72,7 +84,7 @@ export const projectContext: ContextBuilder = {
         .filter((p) => named.has(p.name.trim()) || p.aliases.some((a) => named.has(a.name.trim())))
         .map((p) => ({ name: p.name, aliases: p.aliases.map((a) => a.name) }));
     }
-    const assemble = (choices: AskPersonChoice[]) => {
+    const assemble = (choices: AskPersonChoice[], withPeople: boolean) => {
       const proposals = writable ? proposalInstructions(method, types.map((t) => t.key), choices) : [];
       const applied = applyDataClasses(
         buildContextPack({
@@ -83,26 +95,32 @@ export const projectContext: ContextBuilder = {
           ...(input.history?.length ? { history: input.history } : {}),
           ...(options?.token ? { token: options.token } : {}),
           ...(proposals.length ? { proposals } : {}),
+          counts: (clean) => countsOf(counted, withPeople, clean),
         }),
         classValues,
         classes,
       );
       return { proposals, pack: applied.pack, cut: applied.outcome.cut };
     };
-    let assembled = assemble(people);
-    // Classe « Personnes » retirée par la borne d'une demande : ses noms ne partent pas non plus dans les consignes.
-    if (people.length && assembled.cut.includes('project.people')) {
+    let withPeople = classes.includes('project.people');
+    let assembled = assemble(people, withPeople);
+    // Classe « Personnes » retirée par la borne d'une demande : ses noms ne partent ni dans les consignes, ni dans les comptages.
+    if (withPeople && assembled.cut.includes('project.people')) {
       people = [];
-      assembled = assemble(people);
+      withPeople = false;
+      assembled = assemble(people, withPeople);
     }
     const { proposals, pack } = assembled;
+    const counts = pack.counts ?? { entries: [], protect: [] };
     return {
       assistant: 'project',
       projectId: input.projectId,
       kinds: ['instructions.fixed', ...pack.kinds],
-      entries: pack.entries,
+      // Un élément du projet qui porterait la même référence qu'un comptage passe devant (dernier de la liste).
+      entries: [...counts.entries, ...pack.entries],
       text: pack.text,
-      notices: pack.notices,
+      protect: counts.protect,
+      notices: [...pack.notices, ...(counts.entries.length ? [withPeople ? COUNTS_NOTICE_PEOPLE : COUNTS_NOTICE] : [])],
       partialNotice: pack.partialNotice,
       sent: pack.sent,
       notSent: pack.notSent,

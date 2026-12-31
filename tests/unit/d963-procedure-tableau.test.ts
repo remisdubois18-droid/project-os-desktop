@@ -15,6 +15,12 @@ describe('D-963 — tableau collé', () => {
     expect(procedureIssues(t.model)).toEqual([]);
   });
 
+  it('formes dites avec des mots voisins : sous-procédure, étape manuelle (D-1424)', () => {
+    const t = procedureFromTable(table(['Étape', 'Forme'], ['A', 'Sous-procédure'], ['B', 'Étape manuelle'], ['C', 'Sous processus'], ['D', 'Opération manuelle']));
+    expect(t.model.nodes.map((n) => n.shape)).toEqual(['subprocess', 'manual', 'subprocess', 'manual']);
+    expect(t.shapes).toEqual([]);
+  });
+
   it('sans titres : la première colonne de numéros est reconnue, une liste simple s’enchaîne', () => {
     expect(links(procedureFromTable(table(['10', 'Ouvrir'], ['20', 'Fermer'])).model)).toEqual(['n1>n2']);
     expect(links(procedureFromTable('Ouvrir\nTrier\nFermer').model)).toEqual(['n1>n2', 'n2>n3']);

@@ -11,7 +11,8 @@ import { Button, ErrorBanner, Modal } from '../../components/ui';
 import { useRunner } from '../../components/use-runner';
 import { timerWarning } from '../projects/time/StopTimer';
 import { DAYS_UNREAD } from '../projects/views/use-project-calendars';
-import { NO_REPEAT, nonWorkedWords, RepeatFields, repeatToSend, rhythmOf, useWorkdays, type RepeatChoice, type Workdays } from './RepeatFields';
+import { numberedTitle, numberInTitle } from '../../../core/meetings/series-title';
+import { NO_REPEAT, nonWorkedWords, RepeatFields, repeatToSend, rhythmOf, useWorkdays, withNumbers, type RepeatChoice, type Workdays } from './RepeatFields';
 import './agenda.css';
 
 function RepeatDialog({ detail, workdays, onClose }: { detail: MeetingDetail; workdays: Workdays; onClose: () => void }) {
@@ -21,7 +22,7 @@ function RepeatDialog({ detail, workdays, onClose }: { detail: MeetingDetail; wo
   const repeat = repeatToSend(choice, date, detail.series?.origin, workdays.calendar);
   const submit = async () => {
     if (!repeat) return;
-    if (await run(() => call('meetings.repeat', { meetingId: detail.meeting.id, repeat }), (r) => plural(r.created, 'réunion créée', 'réunions créées'))) onClose();
+    if (await run(() => call('meetings.repeat', { meetingId: detail.meeting.id, repeat: withNumbers(repeat, choice, detail.meeting.title) }), (r) => plural(r.created, 'réunion créée', 'réunions créées'))) onClose();
   };
   return (
     <Modal
@@ -38,7 +39,7 @@ function RepeatDialog({ detail, workdays, onClose }: { detail: MeetingDetail; wo
     >
       <ErrorBanner error={error} />
       <p className="small">Chaque réunion reprend le titre, les heures, le lien, les participants et les points libres de celle-ci. Les notes ne sont pas reprises.</p>
-      <RepeatFields idPrefix="meetings-repeat" date={date} origin={detail.series?.origin ?? null} choice={choice} onChange={setChoice} optional={false} workdays={workdays} />
+      <RepeatFields idPrefix="meetings-repeat" title={detail.meeting.title} date={date} origin={detail.series?.origin ?? null} choice={choice} onChange={setChoice} optional={false} workdays={workdays} />
     </Modal>
   );
 }
@@ -62,6 +63,8 @@ export function shiftedOffDays(detail: MeetingDetail, dates: readonly (string | 
 function FollowingDialog({ detail, next, workdays, onClose }: { detail: MeetingDetail; next: readonly { date: string | null }[]; workdays: Workdays; onClose: () => void }) {
   const [parts, setParts] = useState<ReadonlySet<Part>>(new Set(['agenda']));
   const [shift, setShift] = useState('');
+  const [numbered, setNumbered] = useState(false);
+  const renumbers = parts.has('title') && numberInTitle(detail.meeting.title) !== null;
   const { run, error, busy } = useRunner();
   const days = shift.trim() === '' ? 0 : Number(shift);
   const valid = Number.isInteger(days) && Math.abs(days) <= 60;
@@ -69,7 +72,7 @@ function FollowingDialog({ detail, next, workdays, onClose }: { detail: MeetingD
   const offDays = valid ? shiftedOffDays(detail, next.map((m) => m.date), days, workdays) : '';
   const submit = async () => {
     const chosen = Object.fromEntries([...parts].map((k) => [k, true])) as Partial<Record<Part, true>>;
-    if (await run(() => call('meetings.updateFollowing', { meetingId: detail.meeting.id, ...chosen, ...(days ? { shiftDays: days } : {}) }), (r) => plural(r.updated, 'réunion suivante mise à jour', 'réunions suivantes mises à jour'))) onClose();
+    if (await run(() => call('meetings.updateFollowing', { meetingId: detail.meeting.id, ...chosen, ...(renumbers && numbered ? { numbered: true as const } : {}), ...(days ? { shiftDays: days } : {}) }), (r) => plural(r.updated, 'réunion suivante mise à jour', 'réunions suivantes mises à jour'))) onClose();
   };
   return (
     <Modal
@@ -105,6 +108,14 @@ function FollowingDialog({ detail, next, workdays, onClose }: { detail: MeetingD
             </span>
           </label>
         ))}
+        {renumbers && (
+          <label className="checkbox">
+            <input type="checkbox" checked={numbered} onChange={(e) => setNumbered(e.target.checked)} />
+            <span>
+              Numéroter à la suite<span className="muted small"> : la suivante devient « {numberedTitle(detail.meeting.title, 1)} »</span>
+            </span>
+          </label>
+        )}
       </fieldset>
       <div className="form-field">
         <label htmlFor="meetings-shift">{detail.series?.unit === 'day' ? 'Décaler les dates (en jours de travail, facultatif)' : 'Décaler les dates (en jours, facultatif)'}</label>

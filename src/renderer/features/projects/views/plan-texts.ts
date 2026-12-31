@@ -5,6 +5,7 @@ import type { ScheduledTask } from '../../../../core/domain/critical-path';
 import { formatDateFr } from '../../../../core/domain/dates';
 import type { ItemNames } from '../../../../core/domain/fields';
 import { schedulingOf } from '../../../../core/domain/task-constraint';
+import { decimalText } from '../../../../core/domain/text';
 import { viewCellText } from '../../../../core/domain/view-table';
 import { constraintText } from '../scheduling-text';
 import { fieldOfColumn, type PlanReadColumn } from './plan-columns';
@@ -25,8 +26,8 @@ export function planTexts(columns: readonly string[], row: PlanTextRow): Record<
   const { constraint, deadline } = schedulingOf(item ?? {});
   const texts: Record<PlanReadColumn, () => string> = {
     state: () => (item ? viewCellText(row.def, item, 'state', null) : ''),
-    totalFloat: () => (s ? `${s.totalFloat} j` : ''),
-    freeFloat: () => (s ? `${s.freeFloat} j` : ''),
+    totalFloat: () => (s ? `${decimalText(s.totalFloat)} j` : ''),
+    freeFloat: () => (s ? `${decimalText(s.freeFloat)} j` : ''),
     critical: () => (s?.critical ? 'oui' : ''),
     deadline: () => formatDateFr(deadline),
     constraint: () => (constraint ? constraintText(constraint) : ''),

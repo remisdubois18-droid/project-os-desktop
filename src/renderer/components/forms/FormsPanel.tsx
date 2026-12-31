@@ -3,7 +3,7 @@
  * On règle un formulaire, on l'enregistre pour l'envoyer, puis on importe la réponse, que l'on relit avant de la classer.
  */
 import { formatDayOf } from '../dates';
-import { useRef, useState, type ReactNode } from 'react';
+import { useMemo, useRef, useState, type ReactNode } from 'react';
 import type { FiledAnswer, FormRecord, FormResponsePreview } from '../../../core/contracts/api/forms';
 import type { Item } from '../../../core/contracts/entities';
 import type { FieldDef, ObjectTypeDef } from '../../../core/contracts/method';
@@ -15,9 +15,12 @@ import { ReadFailed } from '../query-state';
 import { plural } from '../text';
 import { askConfirm } from '../confirm-dialog';
 import { useToast } from '../toast';
+import { useAsked } from '../use-asked';
 import { Button, Modal, Spinner } from '../ui';
 import { PROPOSE_ENTRY, useHasAssistant } from '../ai-propose/use-proposal';
-import { FormEditor, startOf } from './FormEditor';
+import { newFormSubject } from '../../../core/contracts/api/ui';
+import { SAME_AS_SAVED, WaitingDrafts, type DraftCopy } from '../draft-copy';
+import { FormEditor, keptForm, startOf } from './FormEditor';
 import { ProposeFormDialog } from './ProposeFormDialog';
 import { ResponseReview } from './ResponseReview';
 import { SendForm } from './SendForm';
@@ -27,7 +30,7 @@ import './forms.css';
 /** Réponse à un formulaire : fichier de la page, ou classeur rempli. */
 export const RESPONSE_FILTER = [{ name: 'Réponse à un formulaire', extensions: [SURVEY_RESPONSE_EXTENSION, 'xlsx'] }];
 
-type Open = { kind: 'edit'; form: FormRecord | null; start: FormDefinition; proposed?: readonly string[] } | { kind: 'describe' } | { kind: 'send'; form: FormRecord } | { kind: 'review'; preview: FormResponsePreview; filePath: string; definition: FormDefinition };
+type Open = { kind: 'edit'; form: FormRecord | null; start: FormDefinition; proposed?: readonly string[]; resumed?: { id: string; subjectId: string } } | { kind: 'describe' } | { kind: 'send'; form: FormRecord } | { kind: 'review'; preview: FormResponsePreview; filePath: string; definition: FormDefinition };
 
 export function FormsPanel({
   projectId,
@@ -37,6 +40,7 @@ export function FormsPanel({
   removable = writable,
   canFile = true,
   startNew = false,
+  show = null,
   actions,
   onMade,
   onMerge,
@@ -52,6 +56,8 @@ export function FormsPanel({
   canFile?: boolean;
   /** Ouvre un nouveau formulaire dès l'arrivée (accueil du Studio). Pour les demandes seulement. */
   startNew?: boolean;
+  /** Formulaire trouvé par la recherche : sa ligne vient à l'écran (D-1380). */
+  show?: string | null | undefined;
   /** Pose les boutons de tête ailleurs que sur la page (en-tête du projet). */
   actions?: (buttons: ReactNode, empty: boolean) => ReactNode;
   onMade: (id: string) => void;
@@ -70,6 +76,12 @@ export function FormsPanel({
   const typeOf = (d: FormDefinition | null): ObjectTypeDef | undefined => (d?.target.kind === 'item' ? types.find((t) => t.key === (d.target as { typeKey: string }).typeKey) : undefined);
   const kindOf = (d: FormDefinition): string => (request ? REQUEST_SLOTS.label : (typeOf(d)?.label ?? 'Élément'));
   const close = () => setOpen(null);
+  const asked = useMemo(() => (show ? { id: show } : null), [show]);
+  useAsked(asked, q.data !== undefined, ({ id }) => {
+    const line = document.querySelector<HTMLElement>(`.forms-row[data-form-id="${CSS.escape(id)}"]`);
+    line?.scrollIntoView({ block: 'center' });
+    line?.focus({ preventScroll: true });
+  });
 
   const attempt = async (what: string, run: () => Promise<void>) => {
     if (busy.current) return;
@@ -86,6 +98,12 @@ export function FormsPanel({
   const create = () => {
     const start = request ? startOf({ kind: 'request' }, []) : types[0] && startOf({ kind: 'item', typeKey: (types.find((t) => t.traits.includes('risk')) ?? types[0]).key }, types);
     if (start) setOpen({ kind: 'edit', form: null, start });
+  };
+  /** Déjà envoyé entre-temps, un formulaire ne se modifie plus : le brouillon continue dans une copie. */
+  const resume = (form: FormRecord | null) => (kept: DraftCopy) => {
+    const start = keptForm(kept, types);
+    if (form && JSON.stringify(start) === JSON.stringify(form.definition)) return SAME_AS_SAVED;
+    setOpen({ kind: 'edit', form: form?.sentAt ? null : form, start, resumed: { id: kept.id, subjectId: kept.subjectId } });
   };
   const importResponse = () =>
     attempt('La réponse n’a pas pu être lue.', async () => {
@@ -134,13 +152,14 @@ export function FormsPanel({
           Pour quelqu’un qui n’a pas Project OS : il remplit une page ou un classeur Excel et vous renvoie sa réponse. {request ? 'Vous la relisez, puis elle devient une demande. Pour un risque ou une action, ouvrez « Formulaires » dans le projet.' : 'Vous la relisez, puis elle rejoint le projet.'}
         </p>
         {q.failed && <ReadFailed what="les formulaires" error={q.error!} onRetry={q.reload} stale />}
+        {writable && <WaitingDrafts kind="form" subjectId={newFormSubject(projectId)} onResume={resume(null)} />}
         {actions ? actions(buttons, forms.length === 0) : <div className="forms-buttons">{buttons}</div>}
         {forms.length > 0 && (
           <ul className="forms-list" aria-label="Formulaires">
             {forms.map((f) => {
               const def = f.definition;
               return (
-                <li key={f.id} className="forms-row" data-form={f.title}>
+                <li key={f.id} className={f.id === show ? 'forms-row is-found' : 'forms-row'} data-form={f.title} data-form-id={f.id} tabIndex={f.id === show ? -1 : undefined}>
                   <div className="forms-body">
                     <strong>{f.title}</strong>
                     <span className="small muted">
@@ -171,6 +190,7 @@ export function FormsPanel({
                         </div>
                       );
                     })}
+                    {writable && <WaitingDrafts kind="form" subjectId={f.id} latestVersion={f.rev} onResume={resume(f)} />}
                   </div>
                   {writable && (
                     <div className="forms-gestures">
@@ -210,6 +230,7 @@ export function FormsPanel({
           form={open.form}
           start={open.start}
           proposed={open.proposed}
+          resumed={open.resumed}
           onClose={close}
           onSaved={() => {
             close();

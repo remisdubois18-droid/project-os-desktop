@@ -248,6 +248,7 @@ export function MethodDefinitionView({ def }: { def: MethodDefinition }) {
                 {p.label}
                 {p.description && <span className="muted small"> — {p.description}</span>}
                 {p.suggestedDurationDays && <span className="muted small"> · durée indicative : {p.suggestedDurationDays} jour{p.suggestedDurationDays > 1 ? 's' : ''}{interpretMethod(def).durationUnit === 'work' ? ' de travail' : ''} (date de jalon suggérée, jamais imposée)</span>}
+                {p.endField && <span className="muted small"> · fin reprise de la fiche : {def.projectFields.find((f) => f.key === p.endField)?.label ?? p.endField}</span>}
                 {p.deliverableTypes && p.deliverableTypes.length > 0 && (
                   <div className="small" data-deliverables>
                     Éléments attendus : {p.deliverableTypes.map((k) => def.objectTypes.find((t) => t.key === k)?.pluralLabel ?? k).join(', ')}

@@ -12,7 +12,7 @@ import { askConfirm } from '../../components/confirm-dialog';
 import { formatDateTime } from '../../components/dates';
 import { confirmLeaveGuards, useDirtyGuard } from '../../components/leave-guard';
 import { Badge, Button, EmptyState, ErrorBanner, FormField, Modal, Spinner } from '../../components/ui';
-import { DraftNotKept, useDraftCopy, WaitingDrafts, type DraftCopy } from '../../components/draft-copy';
+import { DraftNotKept, ownCopy, useDraftCopy, WaitingDrafts, type DraftCopy } from '../../components/draft-copy';
 import { UndoButtons } from '../../components/undo/UndoButtons';
 import { tracked, trackChange, trackStep, type UndoStep } from '../../components/undo/undo-history';
 import { useRunner } from '../../components/use-runner';
@@ -231,7 +231,7 @@ export function MessageTemplateEditor({ template, onClose }: { template: Message
   };
 
   return (
-    <div className="page template-editor" data-testid="message-editor">
+    <div className="page template-editor" data-testid="message-editor" {...ownCopy(copy)}>
       <header className="template-editor-head">
         <Button variant="ghost" onClick={() => void back()}>Retour aux modèles</Button>
         <h1>{saved.title}</h1>

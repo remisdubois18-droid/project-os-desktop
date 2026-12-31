@@ -19,7 +19,7 @@ import { MeetingTime } from '../../components/MeetingTime';
 import { BlockedTag } from '../../components/overdue';
 import { Button, ErrorBanner } from '../../components/ui';
 import { useNavigation, type Route } from '../../shell/navigation';
-import { onReminderSettings, takeReminderSettings } from '../../shell/menu/reminders-request';
+import { onRemindersAsked, takeRemindersAsked } from '../../shell/menu/reminders-request';
 import { BoardCardsSection } from './BoardCardsSection';
 import { BOARD_NOTIFICATION_LABEL, BOARD_NOTIFICATION_NOTE, BOARD_NOTIFICATION_ONLY_NOTE, LEAD_CHOICES, LEAD_LABEL, LEAD_LABELS, BOARD_SECTION_LABEL, boardBadgeName } from './board-cards-model';
 import { cancelReminders, loadRemindersShared, localToday, type RemindersLoad } from './data';
@@ -396,12 +396,13 @@ export function ReminderCenter() {
   const [settingsAsked, setSettingsAsked] = useState(0);
   useEffect(() => {
     const show = () => {
-      if (!takeReminderSettings()) return;
+      const asked = takeRemindersAsked();
+      if (asked === null) return;
       setOpen(true);
-      setSettingsAsked((n) => n + 1);
+      if (asked === 'settings') setSettingsAsked((n) => n + 1);
     };
     show();
-    return onReminderSettings(show);
+    return onRemindersAsked(show);
   }, []);
   const dayRef = useRef('');
   // « Pour vous » (BAO-21) : chargement séparé des rappels (il ne les retarde pas), annulé à la sortie de l'espace.

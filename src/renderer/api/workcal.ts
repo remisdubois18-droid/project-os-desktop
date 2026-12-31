@@ -7,7 +7,7 @@
  */
 import type { ApiParams } from '../../core/contracts/api';
 import type { WorkcalState } from '../../core/contracts/api/workcal';
-import { calendarsForProject, LentCopyError } from '../../core/domain/workcal-lent';
+import { calendarsForProject, LentCopyError, projectsWithDays } from '../../core/domain/workcal-lent';
 import { calendarFor, calendarsOf, type ResolvedCalendar, type WorkcalCalendars } from '../../core/domain/workcal-resolve';
 import { call } from './client';
 import { useQuery, type QueryState } from './hooks';
@@ -17,6 +17,11 @@ export interface WorkcalView {
   state: WorkcalState;
   /** Calendrier résolu pour un nom (personne → projet porté → équipe → départ), l'origine rendue. */
   calendarOf(name: string | null | undefined): ResolvedCalendar;
+}
+
+/** Écrit les jours propres à un projet (valeurs absolues, D-1367). */
+export async function saveProjectDays(params: ApiParams<'workcal.setProject'>): Promise<WorkcalState> {
+  return call('workcal.setProject', params);
 }
 
 /** Lit l'état des jours de travail. */
@@ -51,11 +56,11 @@ export async function loadCalendarsFor(projectId?: string): Promise<WorkcalCalen
   return projectId === undefined ? calendarsOf(state) : calendarsForProject(state, projectId);
 }
 
-/** Calendriers de chaque projet tenu par un prêt : `null` = copie illisible (« jours non lus »). */
+/** Calendriers de chaque projet qui a ses propres jours ou que ce poste tient par un prêt : `null` = illisibles (« jours non lus »). */
 export interface CalendarsByProject {
   /** Les calendriers communs (équipe, personnes). */
   common: WorkcalCalendars;
-  /** Un calendrier par projet tenu par un prêt sur ce poste ; absent = jours communs. */
+  /** Un calendrier par projet tenu par un prêt ou qui a ses propres jours ; absent = jours communs. */
   byProject: ReadonlyMap<string, WorkcalCalendars | null>;
   /** L'état lu, pour afficher les dates portées. */
   state: WorkcalState;
@@ -65,12 +70,12 @@ export interface CalendarsByProject {
 export async function loadCalendarsByProject(): Promise<CalendarsByProject> {
   const state = await call('workcal.get');
   const byProject = new Map<string, WorkcalCalendars | null>();
-  for (const c of state.carried ?? []) {
+  for (const id of projectsWithDays(state)) {
     try {
-      byProject.set(c.projectId, calendarsForProject(state, c.projectId));
+      byProject.set(id, calendarsForProject(state, id));
     } catch (e) {
       if (!(e instanceof LentCopyError)) throw e;
-      byProject.set(c.projectId, null);
+      byProject.set(id, null);
     }
   }
   return { common: calendarsOf(state), byProject, state };

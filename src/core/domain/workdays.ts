@@ -104,6 +104,8 @@ export interface WorkCalendar {
   readonly workedRanges: readonly { readonly from: number; readonly to: number; readonly bits: number }[];
   /** Jours fériés d'une année, en numéros de jour (mémorisés), ou `null`. */
   readonly holidays: ((year: number) => ReadonlySet<number>) | null;
+  /** Calendrier compté en demi-journées (`day-halves.ts`) : chaque jour de celui-ci y tient deux places. Jamais lu hors du calcul des dates. */
+  readonly halfOf?: WorkCalendar;
 }
 
 /** Date civile en numéro de jour, ou `RangeError` (forme, existence, 2000 à 2999). */
@@ -201,6 +203,7 @@ export function createWorkCalendar(input: WorkCalendarInput): WorkCalendar {
 
 /** Masque des demi-journées travaillées (matin = 1, après-midi = 2). */
 function maskAt(cal: WorkCalendar, day: number): number {
+  if (cal.halfOf) return maskAt(cal.halfOf, MIN_DAY + Math.floor((day - MIN_DAY) / 2)) === 0 ? 0 : 3;
   // Rythme en vigueur ce jour-là (CAL-r) : la dernière période commencée au plus tard ce jour, sinon le rythme de base.
   let weeks = cal.weeks;
   let anchor = cal.anchor;

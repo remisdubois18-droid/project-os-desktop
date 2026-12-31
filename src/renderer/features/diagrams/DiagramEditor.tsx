@@ -14,14 +14,14 @@ import { lazy, Suspense, useEffect, useLayoutEffect, useMemo, useRef, useState, 
 import { DIAGRAM_COLORS, DIAGRAM_LIMITS, displayLabel, isTreeKind, newerDiagramFormat, outlineEntries, PROCEDURE_PROBLEM_LABELS, procedureIssues, SHAPE_NAMES, treeLinksTitle, type DiagramColor, type DiagramModel, type DiagramShape } from '../../../core/diagrams';
 import { toApiError, type ApiError } from '../../api/client';
 import { askConfirm } from '../../components/confirm-dialog';
-import { DraftNotKept, useDraftCopy, WaitingDrafts, type DraftCopy } from '../../components/draft-copy';
+import { DraftNotKept, ownCopy, useDraftCopy, WaitingDrafts, type DraftCopy } from '../../components/draft-copy';
 import { useDirtyGuard } from '../../components/leave-guard';
 import { useToast } from '../../components/toast';
 import { Button, ErrorBanner, FormField, Spinner } from '../../components/ui';
 import type { ProjectContext } from '../types';
 import { DIAGRAM_COLOR_LABELS, DIAGRAM_KIND_LABELS } from './kinds';
 import { CheckPanel, LinkPanel, RouteSelect, SeveralPanel, ShapePalette } from './EditorParts';
-import { addBranch, addFree, allElbow, arranged, cleanLabel, linkNodes, MOVE_BIG_STEP, MOVE_STEP, moveNode, placeNode, removeNode, renameNode, setAllRoutes, setLinkLabel, setLinkRoute, setNodeColor, setNodeDetail, setNodeItem, unlinkNodes, type OpResult } from './model-ops';
+import { addBranch, addFree, allElbow, arranged, type LayoutWay, cleanLabel, linkNodes, MOVE_BIG_STEP, MOVE_STEP, moveNode, placeNode, removeNode, renameNode, setAllRoutes, setLinkLabel, setLinkRoute, setNodeColor, setNodeDetail, setNodeItem, unlinkNodes, type OpResult } from './model-ops';
 import { addNext, addShape, CLIP_TYPE, clipOf, clipText, duplicateMany, hasNext, moveMany, pasteClip, readClip, removeMany, withBranches } from './several-ops';
 import { plainLines } from './whiteboard-ops';
 import { placeOf } from './diagram-place';
@@ -42,8 +42,8 @@ const DiagramCanvas = lazy(() => import('../../components/diagram/DiagramCanvas'
 const WhiteboardEditor = lazy(() => import('./WhiteboardEditor'));
 
 const KIND_WORDS: Readonly<Record<DiagramModel['kind'], { add: string; newOne: string; addFree: string; freeOne: string; chosen: string; label: string; remove: string }>> = {
-  mindmap: { add: 'Ajouter une branche', newOne: 'Nouvelle idée', addFree: 'Ajouter une idée libre', freeOne: 'Idée libre', chosen: 'Nœud choisi', label: 'Libellé', remove: 'Supprimer le nœud' },
-  procedure: { add: 'Ajouter une étape', newOne: 'Nouvelle étape', addFree: 'Ajouter une étape libre', freeOne: 'Étape libre', chosen: 'Nœud choisi', label: 'Libellé', remove: 'Supprimer le nœud' },
+  mindmap: { add: 'Ajouter une branche', newOne: 'Nouvelle idée', addFree: 'Ajouter une idée libre', freeOne: 'Idée libre', chosen: 'Idée choisie', label: 'Libellé', remove: 'Supprimer l’idée' },
+  procedure: { add: 'Ajouter une étape', newOne: 'Nouvelle étape', addFree: 'Ajouter une étape libre', freeOne: 'Étape libre', chosen: 'Forme choisie', label: 'Libellé', remove: 'Supprimer la forme' },
   orgchart: { add: 'Ajouter une personne', newOne: 'Nouvelle personne', addFree: 'Ajouter une personne en haut', freeOne: 'Nouvelle personne', chosen: 'Personne choisie', label: 'Nom', remove: 'Retirer la personne' },
 };
 const UNDO_MAX = 50;
@@ -501,7 +501,7 @@ export function DiagramEditor({ ctx, documentId, onClose, extras = {} }: { ctx: 
       setLink(null);
       if (id !== here) setSelection(selection.includes(id) ? [...selection.filter((x) => x !== here && x !== id), id] : [...selection, id]);
     }
-    setMessage(`${entry.text} : nœud ${next + 1} sur ${nodeEntries.length}.`);
+    setMessage(`${entry.text} : forme ${next + 1} sur ${nodeEntries.length}.`);
   };
 
   /** Copie les formes choisies ; dans un champ, le texte se copie comme partout. */
@@ -596,7 +596,7 @@ export function DiagramEditor({ ctx, documentId, onClose, extras = {} }: { ctx: 
   const addLabel = words.add;
 
   return (
-    <div className="diagrams-root" data-testid="diagram-editor" data-diagram-kind={model.kind} data-dirty={dirty ? 'true' : 'false'} data-version={loaded.baseVersion} onKeyDown={onKeyDown} onCopy={onCopy} onCut={(e) => onCopy(e, true)} onPasteCapture={onPaste} onDropCapture={refuseDrop} onDragOverCapture={refuseDrop}>
+    <div className="diagrams-root" {...ownCopy(copy)} data-testid="diagram-editor" data-diagram-kind={model.kind} data-dirty={dirty ? 'true' : 'false'} data-version={loaded.baseVersion} onKeyDown={onKeyDown} onCopy={onCopy} onCut={(e) => onCopy(e, true)} onPasteCapture={onPaste} onDropCapture={refuseDrop} onDragOverCapture={refuseDrop}>
       <div className="diagrams-toolbar" role="toolbar" aria-label="Actions du schéma">
         <div className="diagrams-toolbar-name">
           <h2 className="diagrams-toolbar-title" data-screen-title>{loaded.title}</h2>
@@ -640,11 +640,11 @@ export function DiagramEditor({ ctx, documentId, onClose, extras = {} }: { ctx: 
           </Button>
           <LayoutButton
             disabled={model.nodes.length === 0}
-            canFall={model.kind === 'procedure' && (model.lanes ?? []).length === 0}
-            onLayout={(layout, down) => {
+            other={model.kind !== 'procedure' ? null : (model.lanes ?? []).length === 0 ? 'down' : 'rows'}
+            onLayout={(layout, way) => {
               // Le module est chargé à la demande : entre le clic et son arrivée, le schéma a pu changer. On dispose le modèle à jour.
               const base = latest.current.model;
-              if (base && apply(arranged(base, layout(base, down), down, latest.current.selection), base)) setLaidOut((n) => n + 1);
+              if (base && apply(arranged(base, layout(base, way), way, latest.current.selection), base)) setLaidOut((n) => n + 1);
             }}
           />
           {model.edges.length > 0 && (
@@ -712,7 +712,7 @@ export function DiagramEditor({ ctx, documentId, onClose, extras = {} }: { ctx: 
           <section className="diagrams-panel" aria-labelledby="diagrams-plan-title">
             <h3 id="diagrams-plan-title">Plan du schéma</h3>
             {nodeEntries.length === 0 ? (
-              <p className="muted small">Le schéma est vide. « {addLabel} » (Alt + N) crée le premier nœud.</p>
+              <p className="muted small">Le schéma est vide. « {addLabel} » (Alt + N) crée la première forme.</p>
             ) : (
               <ul className="diagrams-plan" role="listbox" tabIndex={0} ref={plan} aria-multiselectable="true" aria-labelledby="diagrams-plan-title" aria-activedescendant={planAt || selection.length > 0 ? `diagrams-plan-${planAt ?? selection[selection.length - 1]}` : undefined} aria-keyshortcuts={shortcuts} onKeyDown={onPlanKeyDown} data-testid="diagram-plan">
                 {nodeEntries.map((entry) => {
@@ -745,10 +745,10 @@ export function DiagramEditor({ ctx, documentId, onClose, extras = {} }: { ctx: 
               <details>
                 <summary className="small">Raccourcis clavier</summary>
                 <ul className="diagrams-shortcuts small">
-                  <li>Flèches haut et bas, dans le plan : choisir un nœud</li>
+                  <li>Flèches haut et bas, dans le plan : choisir une forme</li>
                   <li>Alt + N : {addLabel.toLowerCase()}</li>
                   <li>F2 : renommer ; Entrée valide</li>
-                  <li>Alt + L : relier à un autre nœud</li>
+                  <li>Alt + L : relier à une autre forme</li>
                   <li>Alt + flèches : déplacer (avec Maj : grand pas)</li>
                   <li>Suppr : supprimer ; Ctrl + D : dupliquer</li>
                   <li>Plusieurs formes : Maj + flèches, ou Ctrl + flèches puis Ctrl + barre d’espacement, ou Ctrl + clic ; dans le dessin, Maj et glisser ; Ctrl + A pour tout</li>
@@ -881,7 +881,7 @@ export function DiagramEditor({ ctx, documentId, onClose, extras = {} }: { ctx: 
                 },
                 announce: setMessage,
               })}
-              <h3>{model.kind === 'orgchart' ? 'Autres liens de cette personne' : 'Liens qui partent de ce nœud'}</h3>
+              <h3>{model.kind === 'orgchart' ? 'Autres liens de cette personne' : `Liens qui partent de ${model.kind === 'mindmap' ? 'cette idée' : 'cette forme'}`}</h3>
               {outgoing.length === 0 ? (
                 <p className="muted small">Aucun lien.</p>
               ) : (
@@ -923,7 +923,7 @@ export function DiagramEditor({ ctx, documentId, onClose, extras = {} }: { ctx: 
                 <>
                   <FormField label="Relier à" htmlFor="diagrams-node-link">
                     <select id="diagrams-node-link" ref={linkSelect} value={linkTarget} aria-keyshortcuts="Alt+L" onChange={(e) => setLinkTarget(e.target.value)}>
-                      <option value="">Choisir un nœud…</option>
+                      <option value="">Choisir une forme…</option>
                       {linkable.map((n) => (
                         <option key={n.id} value={n.id}>
                           {displayLabel(n.label)}
@@ -961,18 +961,18 @@ export function DiagramEditor({ ctx, documentId, onClose, extras = {} }: { ctx: 
   );
 }
 
-type Layout = (model: DiagramModel, down?: boolean) => DiagramModel;
-/** « Disposer automatiquement » : la disposition (dagre) est chargée avec le canevas, à la demande. `canFall` : de haut en bas aussi. */
-function LayoutButton({ disabled, canFall, onLayout }: { disabled: boolean; canFall: boolean; onLayout: (layout: Layout, down: boolean) => void }) {
-  const run = (down: boolean) => void import('../../components/diagram/layout').then(({ layoutDiagram }) => onLayout(layoutDiagram, down));
+type Layout = (model: DiagramModel, way: LayoutWay) => { model: DiagramModel; rows: number };
+/** « Disposer automatiquement » : la disposition (dagre) est chargée avec le canevas, à la demande. `other` : l'autre sens proposé. */
+function LayoutButton({ disabled, other, onLayout }: { disabled: boolean; other: 'down' | 'rows' | null; onLayout: (layout: Layout, way: LayoutWay) => void }) {
+  const run = (way: LayoutWay) => void import('../../components/diagram/layout').then(({ layoutRows }) => onLayout(layoutRows, way));
   return (
     <>
-      <Button size="sm" variant="ghost" onClick={() => run(false)} disabled={disabled} data-testid="diagram-layout">
+      <Button size="sm" variant="ghost" onClick={() => run('across')} disabled={disabled} data-testid="diagram-layout">
         Disposer automatiquement
       </Button>
-      {canFall && (
-        <Button size="sm" variant="ghost" onClick={() => run(true)} disabled={disabled} data-testid="diagram-layout-down">
-          Disposer de haut en bas
+      {other && (
+        <Button size="sm" variant="ghost" onClick={() => run(other)} disabled={disabled} data-testid={`diagram-layout-${other}`}>
+          {other === 'down' ? 'Disposer de haut en bas' : 'Disposer sur plusieurs rangées'}
         </Button>
       )}
     </>

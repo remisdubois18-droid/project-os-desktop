@@ -40,6 +40,8 @@ export interface TranscriptImportViewProps {
   busy: boolean;
   /** Refus du module, dit dans le dialogue. */
   error: string | null;
+  /** Importée, avec ce qui n'a pas pu être lu : la fenêtre reste pour le dire, puis se ferme. */
+  remark?: string | null;
   /**
    * Accord d'enregistrement en vigueur, ou prêt à être donné (notice enregistrée et case d'information cochée). Faux : le
    * bouton « Importer » reste grisé et la phrase le dit (aucun accord donné sans la case).
@@ -56,6 +58,22 @@ export function TranscriptImportView(p: TranscriptImportViewProps) {
   const uid = useId();
   const problems = importFormProblems(p.form);
   const fileName = p.form.sourcePath.split(/[\\/]/).pop() ?? '';
+  if (p.remark) {
+    return (
+      <Modal
+        title="Transcription importée"
+        onClose={p.onCancel}
+        footer={
+          <Button onClick={p.onCancel}>Fermer</Button>
+        }
+      >
+        <p role="status" data-import-remark>
+          « {fileName} » est importé, sauf ce qui ne se lit pas. {p.remark}
+        </p>
+        <p className="small muted">Pour avoir aussi ces passages, corrigez le fichier, importez-le de nouveau puis supprimez ce premier texte. Vous pouvez aussi compléter le texte à la main.</p>
+      </Modal>
+    );
+  }
   return (
     <Modal
       title="Importer une transcription"
@@ -119,6 +137,7 @@ export function TranscriptImportDialog({ meetingId, ready, ensureConsent, onClos
   const [form, setForm] = useState<ImportForm>(EMPTY_IMPORT_FORM);
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
+  const [remark, setRemark] = useState<string | null>(null);
   const run = async (fn: () => Promise<void>) => {
     setBusy(true);
     setError(null);
@@ -135,6 +154,7 @@ export function TranscriptImportDialog({ meetingId, ready, ensureConsent, onClos
       form={form}
       busy={busy}
       error={error}
+      remark={remark}
       consentReady={ready}
       onCancel={onClose}
       onChange={(field, value) => setForm((f) => ({ ...f, [field]: value }))}
@@ -151,14 +171,15 @@ export function TranscriptImportDialog({ meetingId, ready, ensureConsent, onClos
           try {
             if (!ready) throw new Error('L’accord d’enregistrement est exigé : cochez d’abord la case d’information des participants.');
             await ensureConsent();
-            await call('recordings.importTranscript', {
+            const done = await call('recordings.importTranscript', {
               meetingId,
               sourcePath: form.sourcePath,
               platform: form.platform.trim(),
               authorizedBy: form.authorizedBy.trim(),
               ...(form.authorizedOn.trim() ? { authorizedOn: form.authorizedOn.trim() } : {}),
             });
-            onClose();
+            if (done.importRemark) setRemark(done.importRemark);
+            else onClose();
           } finally {
             onImported();
           }

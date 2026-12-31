@@ -6,6 +6,7 @@
  * Aucune version de modèle figée : le modèle est toujours un paramètre saisi ou choisi dans la liste lue.
  */
 import type { AssistantProtocol } from './catalog';
+import { completionOfStream, eventsOf, isEventStream } from './stream';
 
 /** Message d'une conversation avec un assistant. */
 export interface AssistantMessage {
@@ -52,6 +53,8 @@ export interface EndpointSettings {
    * réfléchissent refusent. Posée par `endpointSettings` ; les autres services compatibles gardent `max_tokens`.
    */
   completionTokens?: boolean | undefined;
+  /** Réponse demandée au fur et à mesure (D-1395) : une IA de ce poste ou du réseau interne, posée par `endpointSettings`. */
+  stream?: boolean | undefined;
 }
 
 export interface HttpRequestSpec {
@@ -160,6 +163,7 @@ export function chatBody(protocol: AssistantProtocol, settings: EndpointSettings
         ...(settings.completionTokens === true ? { max_completion_tokens: req.maxTokens } : { max_tokens: req.maxTokens }),
         // OpenAI seulement (effet non vérifié, voir `retention.ts`) ; Azure partage cette branche et ne reçoit rien.
         ...(protocol === 'openai' && settings.noRetention === true ? { store: false } : {}),
+        ...(protocol === 'openai' && settings.stream === true ? { stream: true, stream_options: { include_usage: true } } : {}),
       };
     case 'anthropic':
       return { model: settings.model, max_tokens: req.maxTokens, system: req.system, messages: req.messages.map((m) => ({ role: m.role, content: m.content })) };
@@ -210,9 +214,12 @@ export function chatUrl(protocol: AssistantProtocol, settings: EndpointSettings)
   }
 }
 
+/** Genre d'une réponse reçue au fur et à mesure. */
+export const EVENT_STREAM = 'text/event-stream';
+
 export function buildChatRequest(protocol: AssistantProtocol, settings: EndpointSettings, secret: string | null, req: AssistantRequest): HttpRequestSpec {
   if (!settings.model.trim()) throw new AssistantError('bad_request', 'Choisissez ou saisissez un modèle.');
-  const headers: Record<string, string> = { 'content-type': 'application/json', accept: protocol === 'openai-responses' ? 'text/event-stream' : 'application/json', ...authHeaders(protocol, secret) };
+  const headers: Record<string, string> = { 'content-type': 'application/json', accept: protocol === 'openai-responses' ? EVENT_STREAM : protocol === 'openai' && settings.stream === true ? `${EVENT_STREAM}, application/json` : 'application/json', ...authHeaders(protocol, secret) };
   if (protocol === 'anthropic') headers['anthropic-version'] = ANTHROPIC_API_VERSION;
   return { method: 'POST', url: chatUrl(protocol, settings), headers, body: JSON.stringify(chatBody(protocol, settings, req)) };
 }
@@ -365,12 +372,30 @@ function completionText(content: unknown): string | null {
   return parts.length ? parts.join('') : null;
 }
 
+/** Réponse arrêtée par une erreur dite au milieu du flux : même classement que celui d'un refus, sans statut. */
+function failedStream(error: unknown): AssistantError {
+  const e = httpError(400, JSON.stringify({ error }));
+  if (e.kind === 'too_large') return e;
+  const said = (text: string) => text.replace('Requête refusée par le fournisseur (400).', 'Le fournisseur n’a pas terminé la réponse.');
+  return new AssistantError('invalid_response', said(e.message), null, said(e.kept));
+}
+const STREAM_CUT = 'Réponse du fournisseur incomplète (flux sans fin de réponse) : rien n’a été créé.';
+
+/** Réponse « chat/completions » d'un bloc, ou reçue au fur et à mesure (D-1395) ; un serveur peut répondre d'un bloc malgré la demande. */
+function completionBody(bodyText: string): Record<string, unknown> {
+  if (!isEventStream(bodyText)) return parseJson(bodyText);
+  const { completion, ended, error } = completionOfStream(bodyText);
+  if (error) throw failedStream(error);
+  if (!ended) throw new AssistantError('invalid_response', STREAM_CUT);
+  return completion;
+}
+
 /** Lecture d'une réponse de conversation (statut HTTP 2xx attendu). */
 export function parseChatResponse(protocol: AssistantProtocol, status: number, bodyText: string, requestedModel: string): AssistantResponse {
   if (status < 200 || status >= 300) throw httpError(status, bodyText);
   if (protocol === 'openai-responses') return parseResponsesStream(bodyText, requestedModel);
   if (protocol === 'claude-code') return parseClaudeCodeOutput(bodyText, requestedModel);
-  const j = parseJson(bodyText);
+  const j = protocol === 'openai' ? completionBody(bodyText) : parseJson(bodyText);
   let text: string | null = null;
   let truncated = false;
   let usage: AssistantUsage = { inputTokens: null, outputTokens: null };
@@ -477,28 +502,13 @@ function responsesText(response: Record<string, unknown>): string | null {
  */
 export function parseResponsesStream(bodyText: string, requestedModel: string): AssistantResponse {
   let completed: Record<string, unknown> | null = null;
-  let failure: Record<string, unknown> | null = null;
-  for (const line of bodyText.split(/\r?\n/)) {
-    if (!line.startsWith('data:')) continue;
-    const data = line.slice(5).trim();
-    if (!data || data === '[DONE]') continue;
-    let ev: Record<string, unknown>;
-    try {
-      ev = obj(JSON.parse(data));
-    } catch {
-      continue;
-    }
+  let failure: unknown = null;
+  for (const ev of eventsOf(bodyText)) {
     if (ev.type === 'response.completed') completed = obj(ev.response);
-    else if (ev.type === 'response.failed' || ev.type === 'response.incomplete') failure = { error: obj(ev.response).error ?? { code: ev.type } };
-    else if (ev.type === 'error') failure = { error: ev.error ?? ev };
+    else if (ev.type === 'response.failed' || ev.type === 'response.incomplete') failure = obj(ev.response).error ?? { code: ev.type };
+    else if (ev.type === 'error') failure = ev.error ?? ev;
   }
-  if (!completed) {
-    if (failure) {
-      const e = httpError(400, JSON.stringify(failure));
-      throw new AssistantError('invalid_response', e.message.replace('Requête refusée par le fournisseur (400).', 'Le fournisseur n’a pas terminé la réponse.'), null, e.kept.replace('Requête refusée par le fournisseur (400).', 'Le fournisseur n’a pas terminé la réponse.'));
-    }
-    throw new AssistantError('invalid_response', 'Réponse du fournisseur incomplète (flux sans fin de réponse) : rien n’a été créé.');
-  }
+  if (!completed) throw failure ? failedStream(failure) : new AssistantError('invalid_response', STREAM_CUT);
   const text = responsesText(completed);
   if (text === null) throw new AssistantError('invalid_response', 'Réponse du fournisseur sans texte exploitable : rien n’a été créé.');
   const u = obj(completed.usage);

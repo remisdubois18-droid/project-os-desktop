@@ -426,6 +426,8 @@ export class ProjectFolderService {
     this.stillSame(projectId, null);
     // La fiche ne nomme pas encore l'équipe : un collègue rattaché avant la fin perdrait tout si ce choix était annulé.
     const marker = this.marker(projectId, newId(), null);
+    // Avant d'écrire dans le dossier : si le disque des réglages est plein, rien n'y reste et le même geste se refait (D-1404).
+    this.access.accept({ folder_id: marker.folderId, folder, real_folder: real });
     await this.putMarker(folder, marker, null, ALL_DIRS);
     this.stillSame(projectId, null);
     return { projectId, folder, real, marker, created: ALL_DIRS.filter((d) => !check.existingDirs.includes(d)) };
@@ -484,7 +486,6 @@ export class ProjectFolderService {
       await this.refuseWaiting(projectId);
       await this.moves.refuseOpened(this.moves.openable(projectId, 'out'), null);
       const { folder, real, marker, created } = await this.prepare(projectId, folderPath);
-      this.access.accept({ folder_id: marker.folderId, folder, real_folder: real });
       this.moves.begin({ project_id: projectId, direction: 'out', rebind: 0, folder_id: marker.folderId, folder, real_folder: real, created_dirs: JSON.stringify(created), team: teamOfProject(this.s.db, projectId) });
       await this.moves.run(projectId);
       await this.together.openToTeam(projectId);

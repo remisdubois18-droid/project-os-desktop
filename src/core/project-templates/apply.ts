@@ -273,7 +273,7 @@ export function planFromTemplate(a: FromTemplateInput): FromTemplateResult {
     return out;
   };
   const scheduling = (s: ProjectTemplateItem['scheduling']): TaskScheduling | undefined =>
-    s && { constraint: s.constraint && { type: s.constraint.type, date: s.constraint.day === null ? null : on(s.constraint.day) }, deadline: s.deadline === null ? null : on(s.deadline) };
+    s && { constraint: s.constraint && { type: s.constraint.type, date: s.constraint.day === null ? null : on(s.constraint.day) }, deadline: s.deadline === null ? null : on(s.deadline), ...(s.halves ? { halves: s.halves } : {}) };
 
   const objectTypes = typesForCopy(def);
   const typeOf = new Map(objectTypes.map((t) => [t.key, t]));
@@ -323,7 +323,7 @@ export function planFromTemplate(a: FromTemplateInput): FromTemplateResult {
     initialOf: (t) => findWorkflow(def, t.key)?.initial ?? null,
     // Un modèle gardé avant D-860 peut encore dire un accord ou une étape faite : le projet neuf ne les reprend pas.
     factsOf: (typeKey) => happenedFields(def, typeKey),
-    phases: content.phases.map((p) => ({ key: p.phaseKey, plannedEnd: on(p.day) })),
+    phases: content.phases.map((p) => ({ key: p.phaseKey, plannedEnd: on(p.day), endField: def.phases.find((x) => x.key === p.phaseKey)?.endField })),
     items,
     archivedItemIds: new Set(),
     labels: content.labels.map((l) => ({ id: labelId.get(l.name)!, ...l })),

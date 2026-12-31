@@ -50,6 +50,9 @@ export function undecidedDate(e: Pick<DecisionEntry, 'date' | 'outcome' | 'follo
   return e.date ? `Attendue le ${formatDateFr(e.date)}` : 'Non datée';
 }
 
+/** Décision prise dont la date n'est pas encore passée (D-1384) : une erreur de saisie, le plus souvent. */
+const takenLater = (e: Pick<DecisionEntry, 'date' | 'outcome'>, today: string): boolean => e.outcome === 'taken' && e.date !== null && e.date > today;
+
 /** Chiffres de tête : seulement ce qui demande un geste. */
 function decisionFigures(c: DecisionCounts): KeyFigure[] {
   return [
@@ -238,7 +241,7 @@ export function DecisionRegisterTable({ register, workspace, onOpen, onOpenProje
             <tbody>
               {rows.map((e) => (
                 <tr key={e.key} data-decision={e.key} data-decision-source={e.source} data-item-ref={e.ref ?? undefined}>
-                  <td>{e.date && e.outcome !== 'pending' ? formatDateFr(e.date) : <span className="muted">{undecidedDate(e)}</span>}</td>
+                  <td>{e.date && e.outcome !== 'pending' ? formatDateFr(e.date) : <span className="muted">{undecidedDate(e)}</span>}{takenLater(e, today) && <> <Badge tone="warning">Date à venir</Badge></>}</td>
                   {workspace && (
                     <td>
                       {e.projectIds.length === 0 ? (

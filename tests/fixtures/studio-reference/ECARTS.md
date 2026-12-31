@@ -145,3 +145,5 @@ Format d'une ligne : `| AAAA-MM-JJ | fichier.json | sha256:<12 caractères> | lo
 | 2026-12-30 | pret.cinq_temps@2.5.0.json | sha256:d508c0dcb0a4 | D-1231 | Nouvelle version, la fin d’un lot suit son début : fichier ajouté, aucun existant modifié. |
 | 2026-12-30 | pret.cycle_v@2.7.0.json | sha256:6f2e09808d1f | D-1232 | Nouvelle version, campagnes de tests et exécutions : fichier ajouté, aucun existant modifié. |
 | 2026-12-30 | pret.flux@2.6.0.json | sha256:4af5f81cf369 | D-1231 | Nouvelle version, l’échéance d’une carte suit son début : fichier ajouté, aucun existant modifié. |
+| 2026-12-30 | pret.evenement@1.2.0.json | sha256:fe5e72cc487e | D-1376 | Nouvelle version, l’étape de l’événement reprend la date de la fiche : fichier ajouté, aucun existant modifié. |
+| 2026-12-30 | pret.services@2.7.0.json | sha256:761dc6c07b1f | D-1377 | Nouvelle version, incident signalé, à résoudre et résolu : fichier ajouté, aucun existant modifié. |

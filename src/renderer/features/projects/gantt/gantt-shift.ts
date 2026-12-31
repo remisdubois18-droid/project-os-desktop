@@ -6,6 +6,7 @@
 import type { ChangeNotice, Item } from '../../../../core/contracts/entities';
 import type { MethodDefinition } from '../../../../core/contracts/method';
 import { effectiveTiming, isMilestoneType, isValidLag, shifted, spanFrom, spanUntil, type DependencyType } from '../../../../core/domain/link-timing';
+import { halvesChange, halvesOf, type DayHalves } from '../../../../core/domain/day-halves';
 import { planSuccessorShift, type MovedTask, type ShiftLink } from '../../../../core/domain/successor-shift';
 import { schedulingOf } from '../../../../core/domain/task-constraint';
 import { shiftTree } from '../../../../core/domain/parent-links';
@@ -108,7 +109,8 @@ export function withLink(links: readonly ShiftLink[], pred: string, succ: string
 /**
  * Écritures des successeurs à repousser quand `moved` prend ses nouvelles dates (geste) ou quand un lien est ajouté ou changé (`via`). Les clés
  * réelles des rôles sont lues par `planSpan` sur l'élément le plus récent, décalé de `days` jours de travail **de son calendrier**. Dépendances en
- * boucle ou trop d'éléments : refus, rien à écrire. Un lien posé sur un parent vaut pour ses sous-éléments (`shiftTree`), comme au recalcul.
+ * boucle : refus, rien à écrire. Le nombre n'est pas borné ici (D-1366) : le Gantt demande avant un grand geste, les autres écrans montrent leur
+ * proposition. Un lien posé sur un parent vaut pour ses sous-éléments (`shiftTree`), comme au recalcul.
  */
 export function successorWrites(
   ctx: ShiftContext,
@@ -120,16 +122,15 @@ export function successorWrites(
   const tasks = ctx.model.planTasks.map((t) => {
     const fresh = ctx.currentItem(t.id);
     const span = fresh ? planningSpan(ctx.def, fresh) : null;
-    return { ...t, ...(span ? { start: span.start, end: span.end } : {}), started: !!fresh?.actualStart, calendar: ctx.rowDays.get(t.id)?.calendar ?? null, mention: ctx.rowDays.get(t.id)?.mention ?? null };
+    return { ...t, ...(span ? { start: span.start, end: span.end } : {}), ...(fresh ? { halves: halvesOf(fresh) } : {}), started: !!fresh?.actualStart, calendar: ctx.rowDays.get(t.id)?.calendar ?? null, mention: ctx.rowDays.get(t.id)?.mention ?? null };
   });
   const parentOf = new Map(ctx.model.planTasks.map((t) => [t.id, ctx.currentItem(t.id)?.parentId ?? null]));
   const tree = shiftTree(parentOf, links, new Set(ctx.model.planTasks.filter((t) => t.category !== 'cancelled').map((t) => t.id)));
-  const plan = planSuccessorShift({ moved, tasks, links: tree.links, bars: tree.bars, calendar: ctx.team, projectItemIds: ctx.projectItemIds, ...(via ? { via: { succs: tree.withBelow(via.succ) } } : {}) });
+  const plan = planSuccessorShift({ moved, tasks, links: tree.links, bars: tree.bars, calendar: ctx.team, projectItemIds: ctx.projectItemIds, max: Number.POSITIVE_INFINITY, ...(via ? { via: { succs: tree.withBelow(via.succ) } } : {}) });
   if (plan.status === 'cycle') return { ok: false, why: M.SHIFT_CYCLE };
-  if (plan.status === 'too_many') return { ok: false, why: M.SHIFT_TOO_MANY(plan.max) };
-  if (plan.status === 'no_calendar') return { ok: true, writes: [], kept: [], note: M.SHIFT_NO_CALENDAR };
+  if (plan.status !== 'ok') return { ok: true, writes: [], kept: [], note: M.SHIFT_NO_CALENDAR };
   const w = shiftWritesOf(ctx.def, plan.shifts, ctx.currentItem, ctx.rowDays, ctx.team!);
-  const writes = w.writes.map((x) => ({ item: x.item, fields: x.fields, before: x.before, ref: ctx.refOf(x.step.id), days: x.step.days }));
+  const writes = w.writes.map((x) => ({ item: x.item, fields: x.fields, before: x.before, ...(x.halves ? { halves: x.halves } : {}), ref: ctx.refOf(x.step.id), days: x.step.days }));
   const kept: { ref: string; why: M.KeptWhy | { text: string } }[] = [...plan.kept.map((k) => ({ ref: ctx.refOf(k.id), why: k.reason })), ...w.kept.map((k) => ({ ref: ctx.refOf(k.step.id), why: { text: k.why } }))];
   // Une suivante repoussée peut dépasser sa date limite, qui prévient sans retenir : c'est dit avec le repoussement.
   const limits = plan.shifts.flatMap((s) => {
@@ -143,9 +144,9 @@ export function successorWrites(
  * Aide commune (CH-12, BAO-15 demande 5) : écritures des pas d'un plan de décalage — chaque élément relu (`itemOf`), ses clés réelles de dates lues par
  * `planSpan`, déplacées de `days` jours de travail **de son calendrier** (`rowDays`, sinon l'équipe) par `shiftPlan`. Un élément introuvable
  * (`M.ITEM_GONE`) ou que `planSpan` refuse (sa raison) est gardé, dans l'ordre des pas. Appelée par le Gantt (`successorWrites`) et par le report d'une
- * demande de changement (`reportWrites`), qui mettent chacun leurs références.
+ * demande de changement (`reportWrites`), qui mettent chacun leurs références. Un pas compté en demi-journées (D-1368) porte sa place exacte.
  */
-export function shiftWritesOf<S extends { id: string; days: number }>(
+export function shiftWritesOf<S extends { id: string; days: number; start: string; end: string; halves?: DayHalves }>(
   def: MethodDefinition,
   steps: readonly S[],
   itemOf: (id: string) => Item | undefined,
@@ -160,12 +161,13 @@ export function shiftWritesOf<S extends { id: string; days: number }>(
       kept.push({ step, item, why: M.ITEM_GONE });
       continue;
     }
-    const p = shiftPlan(def, item, rowDays.get(step.id)?.calendar ?? team, step.days);
+    const cal = rowDays.get(step.id)?.calendar ?? team;
+    const p = step.halves ? planSpan(def, item, writtenSpan(def, item, cal, { start: step.start, end: step.end })) : shiftPlan(def, item, cal, step.days);
     if (!p.ok) {
       kept.push({ step, item, why: p.why });
       continue;
     }
-    writes.push({ item, fields: p.fields, before: p.before, step });
+    writes.push({ item, fields: p.fields, before: p.before, ...halvesChange(item, step.halves), step });
   }
   return { writes, kept };
 }

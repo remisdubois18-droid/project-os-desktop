@@ -12,6 +12,7 @@
    prend pas. */
 .editor-side > :not(:first-child, :empty) { margin-top: 20px; padding-top: 20px; border-top: 1px solid var(--border); }
 .editor-side > * > h3:first-child { margin-top: 0; }
+.item-scheduling-halves { margin-top: 10px; }
 .item-scheduling-actions { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; }
 .editor-side .input-row + .input-row { margin-top: 12px; }
 }

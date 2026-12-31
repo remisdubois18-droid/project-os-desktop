@@ -9,7 +9,7 @@ import { timeScopeOf } from '../../src/backend/modules/team/changes/time-scope';
 import { horsEquipe } from '../helpers/etat-equipe';
 import { faireGeste, faits, geste, GESTES_DE_TEMPS, GESTES_DU_PROJET, preparerTemps, refus } from '../helpers/gestes-equipe';
 import { hasard } from '../helpers/hasard';
-import { echanger, etat, ouvrirPoste, suivre, type Envoi, type Poste } from '../helpers/postes';
+import { echanger, empreinte, etat, ouvrirPoste, suivre, type Envoi, type Poste } from '../helpers/postes';
 
 const GESTES = Number(process.env.EQUIPE_GESTES ?? 240);
 /** Un geste sur combien est suivi d'une relecture complète ; zéro n'en fait qu'à la fin. */
@@ -104,6 +104,8 @@ describe('trois postes au hasard', () => {
       toutRelire(p, ...portees);
     }
     for (const p of [...postes.slice(1), tard]) expect(tel(p), `${p.nom}, graine ${graine}`).toEqual(reference);
+    // La comparaison que fait l'application (D-1360) est du même avis.
+    for (const p of [...postes.slice(1), tard]) for (const x of portees) expect(empreinte(p, x), `${p.nom}, graine ${graine}`).toEqual(empreinte(a, x));
     // À la fin, il peut ne rester aucun visa : seul compte que ces gestes aient eu lieu.
     if (avec) for (const nom of ['saisir un temps', 'viser', 'affecter']) expect(faits.get(nom) ?? 0, nom).toBeGreaterThan(0);
     const deCote = a.s.db.all<{ reason: string; n: number }>('SELECT reason, count(*) AS n FROM team_aside GROUP BY reason');
@@ -173,6 +175,8 @@ describe('codes de projets et parents au hasard', () => {
     for (const p of postes) envoyer(p);
     for (const p of postes) p.recevoir(attente.get(p)!.splice(0));
     for (const scope of portees) for (const p of postes) toutRelire(p, scope);
+    // Un code déjà pris ici par un projet qu'on garde pour soi n'est pas un écart entre deux ordinateurs (D-1360).
+    for (const x of a.changes.register.scopes()) for (const p of postes.slice(1)) expect(empreinte(p, x.scope), `${p.nom}, ${x.key}`).toEqual(empreinte(a, x.scope));
     expect(postes.map((p) => p.s.db.all('SELECT id, parent_id FROM items WHERE project_id = ? ORDER BY id', commun))).toEqual(postes.map(() => a.s.db.all('SELECT id, parent_id FROM items WHERE project_id = ? ORDER BY id', commun)));
   }, 60_000 + GESTES * 200);
 });

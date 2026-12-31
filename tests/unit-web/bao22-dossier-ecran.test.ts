@@ -27,12 +27,14 @@ vi.mock('../../src/renderer/api/client', async () =>
 const screen: { view: unknown; matrices: unknown } = { view: null, matrices: [] };
 vi.mock('../../src/renderer/api/hooks', () => ({
   useQuery: (_f: unknown, deps: unknown[]) => ({
-    data: deps.includes('matrices') ? screen.matrices : screen.view,
+    // Aucun brouillon n'attend (D-1401).
+    data: deps[0] === 'analysis' ? [] : deps.includes('matrices') ? screen.matrices : screen.view,
     error: null,
     loading: false,
     reload: () => undefined,
   }),
 }));
+vi.mock('../../src/renderer/components/toast', () => ({ useToast: () => ({ success: () => undefined, error: () => undefined, info: () => undefined }) }));
 
 const { AnalysisEditor } = await import('../../src/renderer/features/analyses/editors');
 const { AnalysesTab } = await import('../../src/renderer/features/analyses/AnalysesTab');

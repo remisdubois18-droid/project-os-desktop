@@ -2,6 +2,7 @@
 import { teamScopeKey, type TeamScope } from '../../src/core/contracts/team';
 import { canonicalJson } from '../../src/core/domain/canonical';
 import { isTeamCard, personOf, staysPersonal } from '../../src/backend/modules/team/changes/people-cards';
+import { printOf } from '../../src/backend/modules/team/changes/same-view';
 import type { TeamChanges } from '../../src/backend/modules/team/changes/engine';
 import type { WorkspaceSession } from '../../src/backend/workspace/session';
 
@@ -22,6 +23,15 @@ export function etat(p: { s: WorkspaceSession; changes: TeamChanges }, scope: Te
     if (lignes.length > 0) out[t.name] = lignes.sort((a, b) => (a.k < b.k ? -1 : 1)).map((l) => l.texte);
   }
   return out;
+}
+
+/** L'empreinte que l'application calcule pour se comparer aux autres ordinateurs (D-1360), une par table. */
+export function empreinte(p: { s: WorkspaceSession; changes: TeamChanges }, scope: TeamScope): Record<string, string> {
+  const calcul = printOf({ s: p.s, changes: p.changes, scope });
+  for (;;) {
+    const pas = calcul.next();
+    if (pas.done === true) return pas.value;
+  }
 }
 
 /**

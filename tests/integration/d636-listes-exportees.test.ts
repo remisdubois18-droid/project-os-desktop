@@ -88,7 +88,8 @@ describe('listes d’un projet (D-636)', () => {
 
     await make(p, 'communication_prevue', 'Lettre aux usagers', { destinataire: s.id, echeance: '2026-12-21' });
     const plan = (await list(p, 'communications')).rows.find((r) => r[1] === 'Lettre aux usagers')!;
-    expect(plan[2]).toMatch(/^21\/12\/2026 \(en retard de 4 jours de travail\)$/);
+    // D-1402 : une vraie date dans le classeur (21/12/2026), le retard dans sa colonne.
+    expect(plan.slice(2, 4)).toEqual([46377, 'En retard de 4 jours de travail']);
     expect(plan).toContain(`${s.ref} Comité des usagers`);
   });
 

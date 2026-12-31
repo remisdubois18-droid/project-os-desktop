@@ -3,6 +3,8 @@ export * from './status';
 export * from './endpoint';
 export * from './catalog';
 export * from './protocols';
+export * from './stream';
+export * from './measure';
 export * from './assistants';
 export * from './transport';
 export * from './secret-binding';

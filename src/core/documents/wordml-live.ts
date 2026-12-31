@@ -4,6 +4,7 @@
  * et de la date des données. Il se lit donc entier sans Project OS. Ce qui sert à le tenir à jour est rangé à part (`NativeParts.live`),
  * sans jamais recopier les données : effacées de la page, elles ne restent nulle part. Logique pure.
  */
+import { shareWidths } from './column-widths';
 import { LIVE_LIMITS, liveSourceSchema, type LiveBody, type LiveChart, type LiveData, type LiveSource } from '../contracts/api/documents-live';
 import { dimLabel } from '../contracts/report-widget';
 import { unitText } from '../portfolio/chart-look';
@@ -90,12 +91,7 @@ function widths(columns: readonly string[], rows: readonly (readonly string[])[]
   const texts = columns.map((c, i) => [c, ...rows.map((r) => r[i] ?? '')]);
   const longest = (all: readonly string[]) => all.reduce((n, t) => Math.max(n, t.length), 0);
   const least = texts.map((t) => Math.min(LONGEST_WORD, Math.max(3, longest(t.flatMap((x) => x.split(/[\s-]+/))))) * letter + CELL_MARGINS);
-  const total = least.reduce((a, b) => a + b, 0);
-  const left = TABLE_WIDTH - total;
-  if (left <= 0) return least.map((w) => Math.floor((w * TABLE_WIDTH) / total));
-  const wanted = texts.map((t, i) => Math.max(1, Math.min(60, longest(t)) * letter + CELL_MARGINS - least[i]!));
-  const all = wanted.reduce((a, b) => a + b, 0);
-  return least.map((w, i) => Math.floor(w + (left * wanted[i]!) / all));
+  return shareWidths(least, texts.map((t) => Math.min(60, longest(t)) * letter + CELL_MARGINS), TABLE_WIDTH);
 }
 function tableXml({ columns, rows }: Extract<LiveBody, { kind: 'table' }>): string {
   const small = columns.length > WIDE_FROM;

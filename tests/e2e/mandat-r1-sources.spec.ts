@@ -68,8 +68,8 @@ test('(a)(b)(d)(f) transcription d’un tiers importée avec sa provenance, repr
   mkdirSync(join(s.root, 'recus'), { recursive: true });
   const vtt = join(s.root, 'recus', 'copil-partenaire.vtt');
   copyFileSync(join(FIX, 'copil-partenaire.vtt'), vtt);
-  const bad = join(s.root, 'recus', 'mal-forme.vtt');
-  copyFileSync(join(FIX, 'mal-forme.vtt'), bad);
+  const bad = join(s.root, 'recus', 'trop-abime.vtt');
+  copyFileSync(join(FIX, 'trop-abime.vtt'), bad);
   let { app, page } = await launch(s, { fakeMedia: true });
   try {
     await createSpace(page, 'Espace partenaire', wsDir);
@@ -91,7 +91,7 @@ test('(a)(b)(d)(f) transcription d’un tiers importée avec sa provenance, repr
     await expect(dialog.getByRole('button', { name: 'Importer', exact: true })).toBeDisabled();
     await stubOpenDialog(app, bad);
     await dialog.getByRole('button', { name: 'Choisir le fichier…' }).click();
-    await expect(dialog.locator('[data-import-file]')).toHaveText('mal-forme.vtt');
+    await expect(dialog.locator('[data-import-file]')).toHaveText('trop-abime.vtt');
     await dialog.getByLabel('Plateforme').fill('Teams');
     await dialog.getByLabel('Autorisée par').fill('Marie Martin (hôte)');
     await dialog.getByLabel('Date de l’autorisation').fill('2026-12-08');

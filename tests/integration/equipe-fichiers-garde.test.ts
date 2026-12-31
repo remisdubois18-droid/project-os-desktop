@@ -198,6 +198,7 @@ it('un document dont l’identifiant est un chemin n’entre pas', async () => {
   const faux = '../..';
   await bo.call('team.shareProject', { projectId: projet, access: [{ memberId: (await membre(ana)).id, access: { kind: 'profile', profileId: (await profil('Modification')).id } }] });
   await tour(bo, ana);
+  bo.triche = 'sans retour';
   bo.marque();
   const copie = (table: string, change: Record<string, unknown>, cle: string) => {
     const ligne = { ...bo.s.db.get<Record<string, unknown>>(`SELECT * FROM ${table} WHERE ${cle} = ?`, modele)!, ...change };

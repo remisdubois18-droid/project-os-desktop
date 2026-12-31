@@ -10,7 +10,7 @@ import { splitReminders } from '../../src/core/reminders/mine';
 import type { CurrentProjectNav } from '../../src/renderer/features/projects/current-project-nav';
 import { ownRole } from '../../src/renderer/features/projects/NewProjectWizard';
 import { findGestures } from '../../src/renderer/features/search/gestures';
-import { pickRecent } from '../../src/renderer/features/search/recent-projects';
+import { pickRecent } from '../../src/renderer/features/projects/recent-projects';
 import { spaceRoute } from '../../src/renderer/shell/menu/model';
 import type { Route } from '../../src/renderer/shell/navigation';
 

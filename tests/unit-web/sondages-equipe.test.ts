@@ -56,7 +56,7 @@ describe('avant l’ouverture', () => {
   });
 
   it('brouillon : la phrase suit le mode choisi', () => {
-    const editor = (mode: Survey['mode'], shared: boolean) => draw(createElement(DraftPanel, { survey: survey({ mode }), shared, writable: true, busy: false, onSave: async () => null, onOpen: async () => null, onKeepAsNew: async () => null, onTyping: noop, children: null }));
+    const editor = (mode: Survey['mode'], shared: boolean) => draw(createElement(DraftPanel, { survey: survey({ mode }), shared, writable: true, busy: false, onSave: async () => null, onOpen: async () => null, onKeepAsNew: async () => false, onTyping: noop, resumed: null, children: null }));
     for (const shared of [true, false]) {
       expect(editor('named', shared).includes(m.SHARED_NAMED_NOTE)).toBe(shared);
       expect(editor('anonymous', shared).includes(m.SHARED_ANONYMOUS_NOTE)).toBe(shared);

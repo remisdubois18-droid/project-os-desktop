@@ -77,6 +77,7 @@ export function PlaceLayer({
 }) {
   const layer = useRef<HTMLDivElement>(null);
   const target = useRef<HTMLButtonElement>(null);
+  const aim = useRef<HTMLSpanElement>(null);
   const [cursor, setCursor] = useState<Spot>({ x: COMMENT_PLACE_SCALE / 2, y: COMMENT_PLACE_SCALE / 2 });
   const [keys, setKeys] = useState(false);
   const waiting = placing && !chosen;
@@ -88,6 +89,11 @@ export function PlaceLayer({
     if (waiting && !before.current) target.current?.focus({ preventScroll: true });
     before.current = waiting;
   }, [waiting]);
+
+  // Page agrandie : la cible déplacée au clavier reste à l'écran.
+  useEffect(() => {
+    if (keys) aim.current?.scrollIntoView({ block: 'nearest', inline: 'nearest' });
+  }, [keys, cursor]);
 
   useEffect(() => {
     if (reveal === null) return;
@@ -120,7 +126,7 @@ export function PlaceLayer({
     <div className="place-layer" ref={layer} data-placing={placing || undefined} data-testid="place-layer">
       {placing && (
         <button ref={target} type="button" className="place-target" aria-label={`${what} : flèches pour déplacer la cible, Entrée pour choisir, Échap pour arrêter`} onClick={onClick} onKeyDown={onKeyDown} data-testid="place-target">
-          {keys && <span className="place-cursor" style={at(cursor)} />}
+          {keys && <span ref={aim} className="place-cursor" style={at(cursor)} />}
         </button>
       )}
       {pins.map((p) => (

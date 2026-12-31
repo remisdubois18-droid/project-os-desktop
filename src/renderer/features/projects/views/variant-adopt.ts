@@ -1,5 +1,6 @@
 /** Reprendre dans le projet les changements choisis d'une variante (D-1050, UC-16) : tous ou aucun, dans un seul lot, et annulables d'un geste. */
 import type { Item } from '../../../../core/contracts/entities';
+import { halvesOf, sameHalves } from '../../../../core/domain/day-halves';
 import type { VariantChange } from '../../../../core/whatif/variant';
 import { createLink, deleteLink, revertGesture, updateLink, writeDates, type Atomic, type GanttCall, type GanttUndo, type Outcome } from '../gantt/gantt-write';
 
@@ -22,8 +23,9 @@ export async function adoptChanges(atomic: Atomic<GanttCall>, projectId: string,
         if (c.kind === 'dates') {
           const item: Item = await call('items.get', { id: c.itemId });
           const ref = refOf(c.itemId);
-          if (Object.entries(c.now).some(([k, v]) => (typeof item.fields[k] === 'string' ? item.fields[k] : null) !== v)) throw new Stopped(`${ref} : ses dates viennent d’être changées dans le projet. Relisez la comparaison.`);
-          done.push(or(ref, await writeDates(call, item, c.fields, c.now)));
+          const other = (c.halves && !sameHalves(halvesOf(item), c.halves.before)) || Object.entries(c.now).some(([k, v]) => (typeof item.fields[k] === 'string' ? item.fields[k] : null) !== v);
+          if (other) throw new Stopped(`${ref} : ses dates viennent d’être changées dans le projet. Relisez la comparaison.`);
+          done.push(or(ref, await writeDates(call, item, c.fields, c.now, undefined, c.halves)));
           continue;
         }
         const pair = `${refOf(c.pred)} → ${refOf(c.succ)}`;

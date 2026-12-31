@@ -146,8 +146,21 @@ test('images du guide : connecteurs, services d’IA, assistant, plan de communi
     await montrer(donnees, 'end');
     await photoGuide(page, 'img-donnees-ia', { chemins: adresses });
 
-    // L'assistant du projet : une question, sa réponse et ses sources.
+    // Une IA du poste : le modèle conseillé, et le temps d'attente mesuré. Le serveur prend le temps d'une vraie IA.
     await partie(page, 'Ma journée');
+    await rubrique(page, 'Assistant IA');
+    const reglage = page.locator('[data-local-ai-setup]');
+    if (!(await reglage.isVisible())) await page.locator('[data-assistant-ways]').getByLabel(/Une IA installée sur ce poste/).check();
+    ia.set({ mode: 'delay', delayMs: 1500, loaded: { 'mistral-small': 32_768 }, halfway: () => new Promise((r) => setTimeout(r, 1500)) });
+    await reglage.getByRole('button', { name: 'Mesurer cette IA' }).click();
+    await expect(reglage.locator('[data-measure]')).toContainText('premier mot après', { timeout: 20_000 });
+    ia.set({ mode: 'ok', halfway: async () => undefined });
+    await reglage.getByRole('button', { name: 'Quel modèle choisir ?' }).click();
+    await montrer(reglage, 'start');
+    await reposer(page);
+    await photoGuide(page, 'img-choisir-ia-poste', { plis: false, chemins: adresses });
+
+    // L'assistant du projet : une question, sa réponse et ses sources.
     await ouvrirProjet(page, 'Refonte du site');
     await ongletProjet(page, 'Assistant IA', { exact: true });
     const assistant = page.locator('[data-project-assistant]');

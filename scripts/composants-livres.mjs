@@ -14,6 +14,7 @@ import { createHash } from 'node:crypto';
 import { existsSync, readFileSync } from 'node:fs';
 import { join, relative, sep } from 'node:path';
 import { fileURLToPath } from 'node:url';
+import { CHROMIUM_WINDOWS_PARTS } from './chromium-parties.mjs';
 import { MODEL_FILES, SHERPA_WINDOWS, VAD_FILE, VOICE_PRINT, VOICE_TURNS } from './fetch-local-stt.mjs';
 import { ONE_MPL_EXCEPTION } from './licences-lib.mjs';
 import { JAVA_RUNTIME_VERSION } from './prepare-java.mjs';
@@ -148,6 +149,9 @@ function oneParts(root) {
     });
 }
 
+/** Parties de Chromium sous LGPL ou MPL (D-1434) : sauf axe-core, leur version est celle de Chromium. */
+const CHROMIUM_PARTS = CHROMIUM_WINDOWS_PARTS.map(({ titles: _titles, source, ...p }) => ({ type: 'library', version: `Chromium ${CHROMIUM_VERSION}`, ...p, source: { url: source } }));
+
 const maven = (l, extra) => {
   const [version, artifact, ...group] = l.path.split('/').reverse();
   return { type: 'library', name: artifact, version, license: l.license, purl: `pkg:maven/${group.reverse().join('.')}/${artifact}@${version}`, sha256: l.sha256, ...extra };
@@ -161,7 +165,7 @@ const maven = (l, extra) => {
 export function nativeComponents({ complet = false, root = ROOT } = {}) {
   const engine = 'resources/engine';
   return [
-    { type: 'framework', name: 'Chromium', version: CHROMIUM_VERSION, license: 'BSD-3-Clause', cpe: `cpe:2.3:a:google:chrome:${CHROMIUM_VERSION}:*:*:*:*:*:*:*`, role: 'Affichage de l’application, dans Electron. Ses propres bibliothèques sont décrites dans LICENSES.chromium.html.' },
+    { type: 'framework', name: 'Chromium', version: CHROMIUM_VERSION, license: 'BSD-3-Clause', cpe: `cpe:2.3:a:google:chrome:${CHROMIUM_VERSION}:*:*:*:*:*:*:*`, role: 'Affichage de l’application, dans Electron. Ses propres bibliothèques sont décrites dans LICENSES.chromium.html.', parts: CHROMIUM_PARTS, partsNote: 'Seules les parties sous licence LGPL ou MPL sont comptées ici.' },
     { type: 'framework', name: 'Node.js', version: NODE_VERSION, license: 'MIT', cpe: `cpe:2.3:a:nodejs:node.js:${NODE_VERSION}:*:*:*:*:*:*:*`, role: 'Exécution de l’application, dans Electron.' },
     { type: 'library', name: 'FFmpeg', version: `Chromium ${CHROMIUM_VERSION}`, license: 'LGPL-2.1-or-later', role: 'Lecture des sons et vidéos, livré avec Electron (ffmpeg.dll).' },
     { type: 'library', name: 'SQLite', version: SQLITE_VERSION, license: 'blessing', cpe: `cpe:2.3:a:sqlite:sqlite:${SQLITE_VERSION}:*:*:*:*:*:*:*`, role: 'Base de données de l’espace de travail, dans le module SQLite.' },

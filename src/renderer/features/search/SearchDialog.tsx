@@ -13,8 +13,8 @@ import { call } from '../../api/client';
 import { useNavigation, type Route } from '../../shell/navigation';
 import { routeOf } from '../../shell/menu/model';
 import { requestAssistantQuestion } from '../../shell/menu/assistant-request';
-import { requestGuideSearch, requestHelpNews, requestHelpTopic } from '../../shell/menu/help-request';
-import { requestReminderSettings } from '../../shell/menu/reminders-request';
+import { requestGuideSearch, requestHelpFunctions, requestHelpNews, requestHelpTopic } from '../../shell/menu/help-request';
+import { requestReminders, requestReminderSettings } from '../../shell/menu/reminders-request';
 import { currentProjectNav, subscribeProjectNav } from '../projects/current-project-nav';
 import { usePeople } from '../../components/people-context';
 import { useToast } from '../../components/toast';
@@ -26,7 +26,8 @@ import { readItemLink } from '../../../core/ui/launch-request';
 import { routeOfLink } from '../../shell/open-link';
 import { useSavedSearches } from './saved-searches';
 import { findGestures, type FrameAct, type Gesture } from './gestures';
-import { readRecentNavs } from './recent-projects';
+import { findPageActs, pressPageAct, readPageActs } from './page-acts';
+import { readRecentNavs } from '../projects/recent-projects';
 import { SearchResults } from './SearchResults';
 import {
   SEARCH_ARCHIVED_LABEL,
@@ -87,6 +88,8 @@ async function readTypes(): Promise<string[]> {
 }
 
 const NO_GESTURES: readonly Gesture[] = [];
+/** Les gestes de la page d'abord ; « au plus proche » n'a plus lieu d'être quand la page répond. */
+const withPageActs = (page: readonly Gesture[], others: readonly Gesture[]): readonly Gesture[] => (page.length > 0 ? [...page, ...others.filter((g) => !g.close)] : others);
 
 export function SearchDialog({
   onClose,
@@ -110,7 +113,9 @@ export function SearchDialog({
   // Personnes arrivées après le clic sur une recherche : elle est refaite avec leurs noms.
   const peopleKey = people.map((p) => [p.name, p.self, ...(p.aliases ?? [])].join('|')).join('\n');
   useEffect(() => controller.peopleRead(), [controller, peopleKey]);
-  const { navigate } = useNavigation();
+  const { navigate, route: shownRoute } = useNavigation();
+  // D-1416 : les gestes que la page montrait quand la fenêtre s'est ouverte.
+  const [pageActs] = useState(readPageActs);
   const listId = useId();
   const headId = `${listId}-head`;
   const [active, setActive] = useState(-1);
@@ -123,8 +128,8 @@ export function SearchDialog({
   // D-1105 : un lien de fiche collé ici s'ouvre, comme d'un clic dans un message.
   const link = useMemo(() => readItemLink(state.query), [state.query]);
   const found = useMemo<readonly Gesture[]>(
-    () => (link ? [{ id: 'lien', label: 'Ouvrir la fiche de ce lien', where: 'Lien copié depuis une fiche', route: { kind: 'project', projectId: link.projectId, itemId: link.itemId } }] : findGestures(state.query, { entries, project: shownProject, recents: recents ?? [], acts, routeOf })),
-    [link, state.query, entries, shownProject, recents, acts],
+    () => (link ? [{ id: 'lien', label: 'Ouvrir la fiche de ce lien', where: 'Lien copié depuis une fiche', route: { kind: 'project', projectId: link.projectId, itemId: link.itemId } }] : withPageActs(findPageActs(state.query, pageActs.map((a) => a.name), shownRoute), findGestures(state.query, { entries, project: shownProject, recents: recents ?? [], acts, routeOf }))),
+    [link, state.query, entries, shownProject, recents, acts, pageActs, shownRoute],
   );
   // D-812 : les gestes « au plus proche » n'arrivent que si rien d'autre ne répond, jamais devant un élément trouvé.
   const close = found.some((g) => g.close);
@@ -170,14 +175,22 @@ export function SearchDialog({
       go(g.route);
       return;
     }
+    if (g.action?.kind === 'page') {
+      // Comme un clic sur la page : une saisie en cours y reste, rien n'est quitté.
+      const { name } = g.action;
+      onClose();
+      pressPageAct(pageActs.find((a) => a.name === name)!);
+      return;
+    }
     if (g.action) {
       if (hasUnsavedDraft()) {
         setRefusal(SEARCH_DRAFT_REFUSAL);
         return;
       }
       onClose();
-      if (g.action.kind === 'news') {
-        requestHelpNews();
+      if (g.action.kind === 'news' || g.action.kind === 'functions') {
+        if (g.action.kind === 'news') requestHelpNews();
+        else requestHelpFunctions();
         navigate(g.route);
       } else if (g.action.kind === 'frame') onAct?.(g.action.act);
       else if (g.action.kind === 'reminder-settings') requestReminderSettings();
@@ -224,6 +237,12 @@ export function SearchDialog({
     // Un brouillon non enregistré n'est jamais perdu : l'ouverture est refusée avec une phrase.
     if (hasUnsavedDraft()) {
       setRefusal(SEARCH_DRAFT_REFUSAL);
+      return;
+    }
+    // Rappel qui n'est posé sur aucun élément (D-1380) : le panneau « Rappels », sans changer d'écran.
+    if (hit.kind === 'reminder' && hit.itemId === null) {
+      onClose();
+      requestReminders();
       return;
     }
     // Demande de la réunion ou de la version d'un document (X-S) déposée pour l'onglet du projet ; rien n'est restauré ni désarchivé.

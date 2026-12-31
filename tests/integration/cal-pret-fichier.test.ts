@@ -99,6 +99,7 @@ describe('CAL-i : fichiers selon leur genre', () => {
     // + 1 : `plan_studies` (D-1050 : les variantes du planning suivent le projet).
     // + 2 : `runsheets` et `runsheet_steps` (D-789 : les déroulés d'un projet partent avec son fichier).
     // + 1 : `card_comment_threads` (D-1390 : les commentaires réglés partent avec leur projet).
+    // + 1 : `workcal_project_days` (D-1367 : les jours de travail propres au projet le suivent).
     expect(tables).toHaveLength(78);
     expect(tables.length).toBeLessThanOrEqual(PROJECT_FILE_LIMITS.tables);
   });

@@ -21,6 +21,7 @@ export function ReportTemplateEditor({ template, content, onClose, onCopied, onR
   const [today] = useState(() => toIsoDate(new Date()));
   const [setting, setSetting] = useState<{ widget: ReportWidget; isNew: boolean } | null>(null);
   const draft = useTemplateDraft<ReportDefinition>({
+    family: 'work',
     template,
     content: content.definition,
     // Un filtre qui cite un projet ou un service n'entre pas dans un modèle (D-715) : la fenêtre de réglage le permet, l'enregistrement le dit.

@@ -10,6 +10,7 @@ import type {
   BudgetSummary,
 } from '../../../core/contracts/api/finance';
 import { BUDGET_NOT_TRACKED, outlookColumns } from '../../../core/finance/budget-export';
+import { elsewhereText } from '../../../core/finance/budget-outlook';
 import { formatMoney } from '../../../core/finance/format';
 import { remainder, slackBetween } from '../../../core/vat';
 import { Chart } from '../../components/chart/Chart';
@@ -131,6 +132,9 @@ export function BudgetHeadlineLine({ summary, onEnterEnvelope, where = 'Fiche pr
 // Règle unique des colonnes de prévision, partagée avec l'export du budget (`core/finance/budget-export.ts`).
 export { BUDGET_NOT_TRACKED, budgetAlertLabel, estimateSourceLabel, hasLineDates, lineMeasures, outlookColumns, paidOverrunLabel } from '../../../core/finance/budget-export';
 
+/** D'où vient un payé plus grand que le coût final de son année (D-1412). */
+const Elsewhere = ({ text }: { text: string | null }) => (text === null ? null : <div className="small muted finance-elsewhere">{text}</div>);
+
 function OutlookGroupTable({
   title,
   header,
@@ -187,6 +191,7 @@ function OutlookGroupTable({
                         value={g.totals[m.key]}
                         currency={summary.currency}
                       />
+                      {g.elsewhere && <Elsewhere text={elsewhereText(g, m.key, (n) => `${formatMoney(n)} ${summary.currency}`)} />}
                     </td>
                   ))}
                   {cols.map((c) => (

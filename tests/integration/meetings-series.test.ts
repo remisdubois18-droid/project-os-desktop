@@ -54,6 +54,28 @@ describe('plan des points (D-565)', () => {
 });
 
 describe('réunions qui se répètent (D-566)', () => {
+  it('numéro du titre (D-1407) : avance à la création et à la prolongation, sur demande ; repris, chaque réunion garde le sien', async () => {
+    const titles = async (id: string) => Promise.all((await get(id)).series!.meetings.map(async (m) => (await get(m.id)).meeting.title));
+    const schedule = (title: string, numbered?: true) =>
+      app.call('meetings.schedule', { projectId, title, date: '2027-01-05', repeat: { unit: 'week', interval: 1, count: 3, ...(numbered ? { numbered } : {}) } });
+    const lot = await schedule('Lot n°3');
+    expect(await titles(lot.meeting.id)).toEqual(['Lot n°3', 'Lot n°3', 'Lot n°3']);
+    const first = await schedule('Chantier n°1', true);
+    expect(await titles(first.meeting.id)).toEqual(['Chantier n°1', 'Chantier n°2', 'Chantier n°3']);
+    await app.call('meetings.repeat', { meetingId: first.series!.meetings[2]!.id, repeat: { unit: 'week', interval: 1, count: 2, numbered: true } });
+    expect((await titles(first.meeting.id)).at(-1)).toBe('Chantier n°4');
+
+    // Titre corrigé, puis repris : le numéro de chacune ne bouge pas.
+    await app.call('items.update', { id: first.meeting.id, rev: (await get(first.meeting.id)).meeting.rev, title: 'Réunion de chantier n°1' });
+    await app.call('meetings.updateFollowing', { meetingId: first.meeting.id, title: true });
+    expect(await titles(first.meeting.id)).toEqual([1, 2, 3, 4].map((n) => `Réunion de chantier n°${n}`));
+    // Ancienne série où toutes portent le même numéro : il suit celui de la réunion ouverte, ou reprend à la suite.
+    await app.call('meetings.updateFollowing', { meetingId: lot.meeting.id, title: true });
+    expect(await titles(lot.meeting.id)).toEqual(['Lot n°3', 'Lot n°3', 'Lot n°3']);
+    await app.call('meetings.updateFollowing', { meetingId: lot.meeting.id, title: true, numbered: true });
+    expect(await titles(lot.meeting.id)).toEqual(['Lot n°3', 'Lot n°4', 'Lot n°5']);
+  });
+
   it('crée toute la série avec heures et modalité ; chaque réunion est une réunion ordinaire', async () => {
     const first = await weekly();
     expect(first.series).toMatchObject({ unit: 'week', interval: 1 });

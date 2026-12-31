@@ -22,7 +22,7 @@ import { newPictureId, pictureFilesOf, reusable } from './picture';
 import { plural } from '../../text';
 import { $isPageTextNode, PageTextNode } from './nodes';
 import {
-  $applyStart, $enter, $insertPlaced, $keepPageBlocks, $moveBlocks, $pageNodeOf, $pageNodes, $pasteLink, $readSelection, $removeBlock, $restoreLocked, $selectedBlocks, $shiftDepth, $stopAtWidget, $toggleDone, blocksOfText, copyOf, plainOf,
+  $afterCiteSpace, $applyStart, $enter, $insertPlaced, $keepPageBlocks, $moveBlocks, $pageNodeOf, $pageNodes, $pasteLink, $readSelection, $removeBlock, $restoreLocked, $selectedBlocks, $shiftDepth, $stopAtWidget, $toggleDone, blocksOfText, copyOf, plainOf,
 } from './ops';
 
 /** Marque d'une mise à jour qui charge la page : jamais une écriture de la personne. */
@@ -274,7 +274,7 @@ export function registerPage(editor: LexicalEditor, { blocks, images, live, name
     }, COMMAND_PRIORITY_HIGH),
     ...[DELETE_CHARACTER_COMMAND, DELETE_WORD_COMMAND, DELETE_LINE_COMMAND].map((command) => editor.registerCommand(command, (isBackward) => $stopAtWidget(isBackward), COMMAND_PRIORITY_HIGH)),
     editor.registerCommand(KEY_SPACE_COMMAND, (event) => {
-      if (event.ctrlKey || event.metaKey || event.altKey || !$applyStart()) return false;
+      if (event.ctrlKey || event.metaKey || event.altKey || !($afterCiteSpace() || $applyStart())) return false;
       event.preventDefault();
       return true;
     }, COMMAND_PRIORITY_HIGH),

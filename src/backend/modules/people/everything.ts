@@ -8,6 +8,9 @@
  *
  * D-1245 : une fiche qui **décrit** la personne (invité, inscription, partie prenante, contact d'un fournisseur, réponse à un formulaire) est
  * montrée en entier, avec ses commentaires, ses pièces et son Journal ; d'une transcription, on montre ce que la personne a dit.
+ *
+ * D-1432 : les courriels et téléphones de ces fiches sont cherchés aussi, sauf ceux d'un service ou d'une autre personne. Une donnée trouvée
+ * ainsi n'est montrée que par le passage : une adresse ou un numéro peut être partagé sans qu'aucune fiche ne le dise.
  */
 import type { FieldValue, FieldValues } from '../../../core/contracts/entities';
 import type { MethodDefinition, ObjectTypeDef } from '../../../core/contracts/method';
@@ -16,9 +19,10 @@ import { displayValue } from '../../../core/domain/fields';
 import { findState, findWorkflow } from '../../../core/domain/method-model';
 import { plural } from '../../../core/domain/text';
 import { journalActionText } from '../../../core/journal/action-labels';
-import { groupTraces, nameMatcher, type NameMatcher, type PersonTrace, type PersonTraceGroup, type PersonTraces } from '../../../core/people/everything';
+import { CONTACTS_MAX, contactMatcher, contactsOf, isServiceBox, uniqueContacts, type ContactMatcher, type PersonContact } from '../../../core/people/contacts';
+import { groupTraces, nameMatcher, passagesAt, type NameMatcher, type PersonTrace, type PersonTraceGroup, type PersonTraces } from '../../../core/people/everything';
 import { saidInMinutes, saidInTranscript } from '../../../core/people/spoken';
-import { describesPerson } from '../../../core/people/subject';
+import { describesPerson, personFieldsOf } from '../../../core/people/subject';
 import type { SearchHit } from '../../../core/contracts/api/search';
 import type { PersonRecord } from '../../../core/contracts/api/people';
 import { PosError } from '../../../core/contracts/errors';
@@ -46,6 +50,8 @@ export interface FileSearch {
   /** Lit d'abord le texte de toutes les pièces ; rend les noms de celles qui n'ont pas pu l'être. */
   readAll(): Promise<string[]>;
   find(query: string): Promise<{ hits: SearchHit[]; cut: boolean }>;
+  /** Texte de chaque pièce lue, son nom compris. */
+  texts(): Iterable<{ id: string; itemId: string; fileName: string; text: string }>;
 }
 
 const CLOSED_MESSAGE = 'L’Espace de travail a été fermé pendant la recherche : ouvrez-le et recommencez.';
@@ -90,6 +96,11 @@ class Gatherer {
 
   /** Personne du poste, qui lit ce relevé. */
   private readonly reader: string;
+  /** Courriels et téléphones lus dans les fiches qui la décrivent, ou donnés à la main (D-1432). */
+  contacts: PersonContact[] = [];
+  /** Contacts portés par la fiche de quelqu'un d'autre : pas cherchés d'office. */
+  private readonly others = new Set<string>();
+  private reached: ContactMatcher = contactMatcher([]);
 
   constructor(
     s: WorkspaceSession,
@@ -119,9 +130,57 @@ class Gatherer {
   /** Repère une fiche qui décrit la personne ; à lire pour tous les éléments avant les autres tables. */
   spot(row: Record<string, unknown>): void {
     const [title, raw] = [String(row.title), String(row.fields)];
-    if (!this.names.test(title) && !this.names.test(raw)) return;
+    const known = this.subjects.has(row.id as string);
+    const method = this.projects.get(row.project_id as string)?.method ?? null;
+    const typeKey = row.type_key as string;
+    const describesSomeone = personFieldsOf(method, typeKey) !== null;
+    if (!known && !describesSomeone && !this.names.test(title) && !this.names.test(raw)) return;
     const fields = (parsed(raw) ?? {}) as FieldValues;
-    if (describesPerson(this.projects.get(row.project_id as string)?.method ?? null, { typeKey: row.type_key as string, title, fields }, this.names)) this.subjects.add(row.id as string);
+    const own = known || describesPerson(method, { typeKey, title, fields }, this.names);
+    if (!own && !describesSomeone) return;
+    if (own) this.subjects.add(row.id as string);
+    for (const v of Object.values(fields)) if (typeof v === 'string') this.note(v, own);
+  }
+
+  private note(value: string, own: boolean): void {
+    if (own) this.contacts.push(...contactsOf(value));
+    else for (const c of contactsOf(value)) this.others.add(c.key);
+  }
+
+  /** Contacts à chercher d'office, et ceux qui restent de côté parce qu'ils sont aussi à d'autres. */
+  ownContacts(): { own: PersonContact[]; aside: PersonContact[] } {
+    const all = uniqueContacts(this.contacts);
+    const shared = (c: PersonContact) => isServiceBox(c) || this.others.has(c.key);
+    return { own: all.filter((c) => !shared(c)), aside: all.filter(shared) };
+  }
+
+  /** Contacts des autres fiches qui la décrivent : fournisseur, participant à une réunion. */
+  spotContacts(s: WorkspaceSession): void {
+    for (const x of s.db.all<{ name: string; other_names: string; contact: string; phone: string; email: string }>('SELECT name, other_names, contact, phone, email FROM suppliers_cards')) {
+      const own = [x.name, x.other_names, x.contact].some((v) => this.designated(v));
+      for (const v of [x.email, x.phone]) this.note(v, own);
+    }
+    for (const x of s.db.all<{ name: string; email: string }>('SELECT name, email FROM meeting_participants WHERE email IS NOT NULL')) this.note(x.email, this.names.designates(x.name));
+  }
+
+  /** Contacts cherchés avec le nom ; à fixer avant de lire les tables. */
+  reach(contacts: readonly PersonContact[]): void {
+    this.contacts = [...contacts];
+    this.reached = contactMatcher(contacts);
+  }
+
+  /** Passages qui la citent, par son nom ou par l'un de ses contacts. */
+  private cited(text: string): string[] {
+    return passagesAt(text, [...this.names.spans(text), ...this.reached.spans(text)], AROUND);
+  }
+
+  /** Une pièce jointe dont le texte porte l'un de ses contacts. */
+  file(f: { itemId: string; fileName: string; text: string }): void {
+    const owner = this.items.get(f.itemId);
+    if (!owner) return;
+    const passages = [f.fileName, f.text].flatMap((x) => passagesAt(x, this.reached.spans(x), AROUND));
+    if (passages.length === 0) return;
+    this.add('documents', 'Pièce jointe qui porte son courriel ou son téléphone', null, { projectId: owner.projectId, itemId: f.itemId, owner }, `« ${f.fileName} »`, passages.join(JOIN));
   }
 
   private typeOf(projectId: string | null, type: string | null): ObjectTypeDef | undefined {
@@ -255,7 +314,7 @@ class Gatherer {
       for (const { key, text } of cellTexts(row[c])) {
         // Son nom devant chaque passage n'apprend rien de plus que ses paroles, montrées plus haut.
         if (said !== '' && key === 'speaker') continue;
-        const passages = this.names.passages(text, AROUND);
+        const passages = this.cited(text);
         if (passages.length === 0) continue;
         const field = (c === 'fields' ? this.fieldWord(t.name, projectId, t.name === 'items' ? (owner?.type ?? null) : null, key) : null) ?? COLUMN_WORDS[c] ?? null;
         byField.set(field, [...(byField.get(field) ?? []), ...passages]);
@@ -276,7 +335,10 @@ class Gatherer {
       if (text !== '') this.add(group, label, at, where, null, text, isPrivate);
       return;
     }
-    for (const f of found) this.add(group, label, at, where, f.field, f.passages.join(JOIN), isPrivate);
+    // Un message envoyé dit son objet ; la fiche d'une autre personne, trouvée par un contact partagé, dit son nom : sinon rien ne la désigne.
+    const subjectOf = typeof row.recipients === 'string' && typeof row.subject === 'string' ? ` · Objet : ${row.subject}` : '';
+    const holder = (t.name === 'suppliers_cards' || t.name === 'meeting_participants') && typeof row.name === 'string' ? row.name : null;
+    for (const f of found) this.add(group, label, at, where, holder === null || f.field === COLUMN_WORDS.name ? f.field : `${f.field ?? 'Fiche'} (fiche « ${holder} »)`, `${f.passages.join(JOIN)}${f.field === COLUMN_WORDS.recipients ? subjectOf : ''}`, isPrivate);
   }
 
   /** Une ligne du Journal : ce qu'elle dit de la personne ; un geste fait par elle est compté. */
@@ -285,7 +347,7 @@ class Gatherer {
     const at = row.at as string;
     const itemId = this.items.has(row.entity_id as string) ? (row.entity_id as string) : null;
     if (typeof row.actor_name === 'string' && this.names.test(row.actor_name)) this.countAuthored('Geste inscrit au Journal', projectId, at);
-    const passages = [row.changes, row.data].flatMap((v) => cellTexts(v).flatMap((x) => this.names.passages(x.text, AROUND)));
+    const passages = [row.changes, row.data].flatMap((v) => cellTexts(v).flatMap((x) => this.cited(x.text)));
     if (itemId !== null && this.subjects.has(itemId)) passages.push(...this.changed(row.changes, projectId, itemId));
     if (passages.length === 0) return;
     this.add(
@@ -330,6 +392,17 @@ class Gatherer {
 export interface PersonWanted {
   id?: string | undefined;
   name?: string | undefined;
+  /** Courriels et téléphones à chercher, à la place de ceux des fiches (D-1432). */
+  contacts?: readonly string[] | undefined;
+}
+
+/** Contacts donnés à la main : chacun doit se lire comme un courriel ou un téléphone. */
+function givenContacts(given: readonly string[]): PersonContact[] {
+  return given.flatMap((x) => {
+    const read = contactsOf(x);
+    if (read.length === 0) throw new PosError('VALIDATION', `« ${x} » n’est ni un courriel ni un numéro de téléphone complet.`);
+    return read;
+  });
 }
 
 function wantedPerson(people: readonly PersonRecord[], wanted: PersonWanted): { person: PersonRecord | null; names: string[] } {
@@ -346,6 +419,7 @@ function wantedPerson(people: readonly PersonRecord[], wanted: PersonWanted): { 
 /** Rassemble tout ce qui concerne une personne. `max` : lignes rendues par famille (les totaux restent entiers). */
 export async function gatherPerson(s: WorkspaceSession, people: readonly PersonRecord[], wanted: PersonWanted, searchFiles: FileSearch, max: number, exported: boolean): Promise<PersonTraces> {
   const { person, names } = wantedPerson(people, wanted);
+  const given = wanted.contacts === undefined ? null : givenContacts(wanted.contacts);
   const matcher = nameMatcher(names);
   const g = new Gatherer(s, person, matcher, exported);
   const tables = scanTables(s.db);
@@ -354,6 +428,10 @@ export async function gatherPerson(s: WorkspaceSession, people: readonly PersonR
     await yieldTurn();
     if (s.isClosed) throw new PosError('CONFLICT', CLOSED_MESSAGE);
   }
+  g.spotContacts(s);
+  const { own, aside } = g.ownContacts();
+  const contacts = given === null ? own : uniqueContacts(given);
+  g.reach(contacts.slice(0, CONTACTS_MAX));
   for (const t of tables) {
     for (const rows of scanPages(s.db, t)) {
       for (const row of rows) {
@@ -380,7 +458,8 @@ export async function gatherPerson(s: WorkspaceSession, people: readonly PersonR
       g.add('documents', 'Pièce jointe qui contient les mots de son nom', null, { projectId: h.projectId, itemId: h.itemId, owner }, h.typeLabel || null, h.snippet || h.title);
     }
   }
+  for (const f of searchFiles.texts()) if (!seen.has(f.id)) g.file(f);
   const all = g.finish();
   const kept = exported ? all.filter((t) => !t.privateToStation) : all;
-  return { name: names[0]!, names, at: s.now(), total: kept.length, groups: groupTraces(kept, max), privateCount: all.filter((t) => t.privateToStation).length, missing: missingSentences(unread, cut) };
+  return { name: names[0]!, names, contacts: g.contacts.map((c) => c.shown), at: s.now(), total: kept.length, groups: groupTraces(kept, max), privateCount: all.filter((t) => t.privateToStation).length, missing: [...missingSentences(unread, cut), ...(given === null && aside.length > 0 ? [`Non cherché, car aussi à un service ou à une autre personne : ${aside.map((c) => c.shown).join(' ; ')}.`] : []), ...(contacts.length > CONTACTS_MAX ? [`Seuls ${CONTACTS_MAX} courriels et téléphones sur ${contacts.length} ont été cherchés.`] : [])] };
 }

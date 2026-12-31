@@ -30,7 +30,7 @@ import { toApiError, type ApiError } from '../../api/client';
 import { askConfirm } from '../../components/confirm-dialog';
 import type { WhiteboardView } from '../../components/diagram/whiteboard-canvas';
 import type { WhiteboardTool } from '../../components/diagram/whiteboard-flow';
-import { DraftNotKept, useDraftCopy, WaitingDrafts, type DraftCopy } from '../../components/draft-copy';
+import { DraftNotKept, ownCopy, useDraftCopy, WaitingDrafts, type DraftCopy } from '../../components/draft-copy';
 import { useDirtyGuard } from '../../components/leave-guard';
 import { useToast } from '../../components/toast';
 import { Button, ErrorBanner, FormField, Spinner } from '../../components/ui';
@@ -654,7 +654,7 @@ export default function WhiteboardEditor({ ctx, documentId, opened, onClose, mes
   );
 
   return (
-    <div className="diagrams-root" data-testid="whiteboard-editor" data-diagram-kind="whiteboard" data-dirty={dirty ? 'true' : 'false'} data-version={loaded.baseVersion} data-images={model.images?.length ?? 0} onKeyDown={onKeyDown} onPaste={onPaste} onDragOver={onDragOver} onDrop={onDrop}>
+    <div className="diagrams-root" {...ownCopy(copy)} data-testid="whiteboard-editor" data-diagram-kind="whiteboard" data-dirty={dirty ? 'true' : 'false'} data-version={loaded.baseVersion} data-images={model.images?.length ?? 0} onKeyDown={onKeyDown} onPaste={onPaste} onDragOver={onDragOver} onDrop={onDrop}>
       <div className="diagrams-toolbar" role="toolbar" aria-label="Actions du tableau blanc">
         <div className="diagrams-toolbar-name">
           <h2 className="diagrams-toolbar-title" data-screen-title>{loaded.title}</h2>

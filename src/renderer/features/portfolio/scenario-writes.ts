@@ -251,7 +251,7 @@ export async function applyScenario(call: ScenarioCall, ask: ApplyAsk, atomic?: 
   }
   // Écritures : champs (dates, personne) par `writeShift`, puis parts par `resources.assign`.
   const labels = Object.fromEntries(writes.map((w) => [w.itemId, writeLabel(w)]));
-  const shift: ShiftWrite[] = writes.filter((w) => Object.keys(w.fields).length > 0).map((w) => ({ item: { id: w.itemId, rev: w.rev }, fields: w.fields, before: w.before }));
+  const shift: ShiftWrite[] = writes.filter((w) => w.halves || Object.keys(w.fields).length > 0).map((w) => ({ item: { id: w.itemId, rev: w.rev }, fields: w.fields, before: w.before, ...(w.halves ? { halves: w.halves } : {}) }));
   const undo: ScenarioUndo = { steps: [], assigns: [], labels };
   const write = async (c: ScenarioCall): Promise<{ label: string; why: string } | null> => {
     const r = await writeShift(c, shift);

@@ -11,8 +11,9 @@ import { PosError } from '../../../../core/contracts/errors';
 import type { WorkspaceSession } from '../../../workspace/session';
 import type { ModuleContext } from '../../types';
 import { connectorChosenHere, type ConnectorContact } from '../places';
+import { listingMarks } from '../mail/inbox';
 import { lookAt, noteAnalysis, ownAgendas, seenAgenda, seenAnalysis, vaultLocked, type BaseHandlers, type ConnectorHandlers } from './look';
-import { checkRow, checkRows, dismissChange, noteFailure, noteOk, noteReadError, noteSeen, noteThrown, restartWatch, resumeWatch, setEnd, setWatch, stoppedByRefusal, type CheckRow } from './store';
+import { checkRow, checkRows, dismissChange, noteFailure, noteOk, noteReadError, noteSeen, noteSent, noteThrown, restartWatch, resumeWatch, setEnd, setWatch, stoppedByRefusal, type CheckRow } from './store';
 
 type Method = keyof BaseHandlers;
 type Result<M extends Method> = Awaited<ReturnType<BaseHandlers[M]>>;
@@ -75,7 +76,7 @@ export function withHealth(ctx: ModuleContext, base: BaseHandlers): ConnectorHan
     r.ok ? noteOk(s, family, id) : noteFailure(s, family, id, r.error ?? 'L’essai a échoué.');
   const read = (family: ConnectionFamily) => (s: WorkspaceSession, _r: unknown, id: string) => noteOk(s, family, id);
   const sent = (family: ConnectionFamily) => (s: WorkspaceSession, r: { outcome: string; error: string | null }, id: string) =>
-    r.outcome === 'sent' ? noteOk(s, family, id) : noteFailure(s, family, id, r.error ?? 'L’envoi n’a pas abouti.');
+    r.outcome === 'sent' ? noteSent(s, family, id) : noteFailure(s, family, id, r.error ?? 'L’envoi n’a pas abouti.');
   const analysed = (s: WorkspaceSession, a: ConnectorAnalysis) => {
     if (noteAnalysis(s, a)) seenAnalysis(s, a);
   };
@@ -105,7 +106,12 @@ export function withHealth(ctx: ModuleContext, base: BaseHandlers): ConnectorHan
     'connectors.agendaApply': noted('connectors.agendaApply', 'agenda', read('agenda')),
     'connectors.mailTest': noted('connectors.mailTest', 'mail', tested('mail')),
     'connectors.mailTestSend': noted('connectors.mailTestSend', 'mail', sent('mail')),
-    'connectors.mailMessages': noted('connectors.mailMessages', 'mail', read('mail')),
+    'connectors.mailMessages': noted('connectors.mailMessages', 'mail', (s, list, id) => {
+      noteOk(s, 'mail', id);
+      noteSeen(s, 'mail', id, listingMarks(list));
+    }),
+    'connectors.mailSetSecret': noted('connectors.mailSetSecret', 'mail', (s, _r, id) => resumeWatch(s, 'mail', id)),
+    'connectors.mailSetFolder': noted('connectors.mailSetFolder', 'mail', (s, _r, id) => restartWatch(s, 'mail', id)),
     'connectors.mailReplies': noted('connectors.mailReplies', 'mail', read('mail')),
     'connectors.mailSend': noted('connectors.mailSend', 'mail', sent('mail')),
     'connectors.m365Test': noted('connectors.m365Test', 'm365', tested('m365')),
@@ -158,10 +164,10 @@ export function withHealth(ctx: ModuleContext, base: BaseHandlers): ConnectorHan
       locked: a.secret === 'locked' || (a.secret === 'none' && !a.server && locked),
       blocked: !own.has(a.id) ? 'Relié sous un autre profil : cette personne seule peut le lire.' : a.secret === 'missing' ? 'Saisissez le mot de passe de l’agenda.' : a.account?.removed ? 'Choisissez un autre compte dans les réglages de l’agenda.' : a.accountId && lost.has(a.accountId) ? `Reconnectez le compte « ${a.account?.label ?? ''} ».` : null,
     }));
-    const mails = (await base['connectors.mailAccounts'](p)).map((m): Entry => {
+    const mails = (await base['connectors.mailAccounts'](p)).filter((m) => !m.archivedAt).map((m): Entry => {
       const needs = !!m.imap || !!m.smtp?.username;
       return {
-        family: 'mail', id: m.id, label: m.label, what: 'Messagerie', projectId: m.projectId, projectName: ctx.requireSession().projects.get(m.projectId).name, endsAt: m.login?.endsAt ?? null, canEnd: needs && !m.login, canCheck: true, watchable: false,
+        family: 'mail', id: m.id, label: m.label, what: 'Messagerie', projectId: m.projectId, projectName: ctx.requireSession().projects.get(m.projectId).name, endsAt: m.login?.endsAt ?? null, canEnd: needs && !m.login, canCheck: true, watchable: !!m.imap,
         locked: needs && locked,
         blocked: !needs || m.hasSecret ? null : m.login ? 'Reconnectez le compte.' : 'Saisissez le mot de passe de la messagerie.',
       };
@@ -206,7 +212,9 @@ export function withHealth(ctx: ModuleContext, base: BaseHandlers): ConnectorHan
   function stoppedReason(e: Entry, r: CheckRow | undefined): string | null {
     // Un projet clôturé n'est plus relu : rien à reconnecter.
     if (!r?.watch || e.locked || (e.projectId && ctx.requireSession().projects.get(e.projectId).status !== 'active')) return null;
-    return e.blocked ?? (stoppedByRefusal(r) ? 'Mot de passe ou jeton refusé : saisissez le nouveau.' : null);
+    // Une boîte ouverte par un compte n'a pas de mot de passe à saisir.
+    const again = e.family === 'mail' && !e.canEnd ? 'Accès refusé : reconnectez le compte.' : 'Mot de passe ou jeton refusé : saisissez le nouveau.';
+    return e.blocked ?? (stoppedByRefusal(r) ? again : null);
   }
 
   async function list(projectId?: string): Promise<ConnectionHealth[]> {
@@ -262,7 +270,7 @@ export function withHealth(ctx: ModuleContext, base: BaseHandlers): ConnectorHan
       const s = ctx.requireSession();
       setWatch(s, p.family, p.id, p.watch);
       // Le relevé de départ est pris tout de suite : un changement fait dès maintenant sera annoncé.
-      if (p.watch) await lookAt(s, base, ctx.secrets, checkRow(s, p.family, p.id)!);
+      if (p.watch) await lookAt(s, base, ctx, checkRow(s, p.family, p.id)!);
       return again(p);
     },
     'connectors.healthSetEnd': async (p) => {

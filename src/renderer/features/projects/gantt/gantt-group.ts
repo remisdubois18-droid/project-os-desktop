@@ -6,7 +6,6 @@
 import type { Item } from '../../../../core/contracts/entities';
 import { countWorkdays, isWorkday, type WorkCalendar } from '../../../../core/domain/workdays';
 import { dayNumber } from '../../../../core/domain/dates';
-import { SHIFT_MAX } from '../../../../core/domain/successor-shift';
 import { schedulingOf } from '../../../../core/domain/task-constraint';
 import { limitWarnings } from '../scheduling-text';
 import * as M from './gantt-messages';
@@ -95,7 +94,6 @@ export function planGroup(ctx: ShiftContext & { parentIds: ReadonlySet<string> }
     spans.push({ id, start: plan.start, end: plan.end });
     warnings.push(...limitWarnings(item.ref, schedulingOf(item), plan, cal));
   }
-  if (writes.length > SHIFT_MAX) return { ok: false, why: M.groupTooMany(SHIFT_MAX) };
   if (writes.length === 0) return { ok: false, why: [M.GROUP_NOTHING, M.keptSentence(left)].filter(Boolean).join(' ') };
   const planTasks = ctx.model.planTasks.map((t) => (stay.has(t.id) && t.category !== 'done' && t.category !== 'cancelled' ? { ...t, category: 'active' as const } : t));
   const after = successorWrites({ ...ctx, model: { ...ctx.model, planTasks } }, spans);

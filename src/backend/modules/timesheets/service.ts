@@ -205,6 +205,11 @@ export class TimesheetsService {
     return toIsoDate(new Date(this.s.now()));
   }
 
+  /** Éléments qui ont des sous-éléments, comme `items.setProgress` les compte. */
+  private parentsOf(projectId: string): Set<string> {
+    return new Set(this.s.db.all<{ id: string }>('SELECT DISTINCT parent_id AS id FROM items WHERE project_id = ? AND parent_id IS NOT NULL AND deleted_at IS NULL', projectId).map((r) => r.id));
+  }
+
   /**
    * Étape 2 — restes à faire connus du projet pour la **charge** (clé `TIMESHEETS_REMAINING_SERVICE`, lue par `finance.workload`) : par élément ouvert qui a des temps comptés ou un reste réestimé, son reste
    * (`remainingByItem`, même calcul que le tableau), et le jour **local** du poste (comme les réunions et les rapports). Des nombres par élément, rien d'autre : ni personne, ni
@@ -218,10 +223,11 @@ export class TimesheetsService {
       if (!workload) return null;
       const entries = this.s.db.all<EntryRow>('SELECT item_id, person_id, day, quantity, unit FROM timesheets_entries WHERE project_id = ?', projectId).map(toEntry);
       const estimates = this.s.db.all<RemainingRow>('SELECT item_id, remaining, unit, updated_at, updated_by FROM timesheets_remaining WHERE project_id = ?', projectId).map(toEstimate);
-      const ids = [...new Set([...entries.map((e) => e.itemId), ...estimates.map((e) => e.itemId)])];
-      // Seuls les éléments qui portent un temps ou une réestimation sont chargés (éléments supprimés écartés par `summarize`).
+      const started = this.s.db.all<{ id: string }>('SELECT id FROM items WHERE project_id = ? AND deleted_at IS NULL AND percent_complete > 0', projectId).map((r) => r.id);
+      const ids = [...new Set([...entries.map((e) => e.itemId), ...estimates.map((e) => e.itemId), ...started])];
+      // Seuls les éléments qui portent un temps, une réestimation ou un avancement (D-1365) sont chargés (éléments supprimés écartés par `summarize`).
       const items = ids.length > 0 ? this.s.items.listReadable({ projectId, ids }) : [];
-      return { asOf: this.today(), byItem: remainingByItem(summarize(def, workload, items, entries, estimates).rows) };
+      return { asOf: this.today(), byItem: remainingByItem(summarize(def, workload, items, entries, estimates, this.parentsOf(projectId)).rows) };
     } catch {
       return null;
     }
@@ -382,7 +388,7 @@ export class TimesheetsService {
       .all<RemainingRow>('SELECT item_id, remaining, unit, updated_at, updated_by FROM timesheets_remaining WHERE project_id = ?', projectId)
       .filter((e) => read.has(e.item_id))
       .map(toEstimate);
-    const core = summarize(sc.def, sc.workload, items, entries, estimates);
+    const core = summarize(sc.def, sc.workload, items, entries, estimates, this.parentsOf(projectId));
     // Temps d'une autre unité : un **nombre de saisies** (personne × jour).
     const otherUnit = (itemId?: string): number => entries.filter((e) => e.unit !== sc.workload!.unit && (itemId === undefined || e.itemId === itemId)).length;
     const nameOf = new Map(dir.people.map((p) => [p.id, p.name]));

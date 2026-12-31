@@ -235,7 +235,7 @@ Cette rubrique réunit les marchés de tous vos projets actifs, et les coordonn�
 - Chaque ligne montre le montant actuel, le commandé, le facturé et le reste, comme dans **Marchés et achats** du projet.
 - Filtrez par projet ou par fournisseur, cherchez un mot, ou cochez **Avec une alerte**. Les totaux du haut suivent vos filtres.
 - Cliquez sur un marché pour ouvrir sa fiche. En la fermant, vous revenez à la liste.
-- **Exporter…** enregistre les marchés affichés en PDF ou en Excel.
+- **Exporter…** enregistre les marchés affichés en PDF ou en Excel. Dans Excel, chaque montant porte la devise de son projet.
 
 ### Fournisseurs
 

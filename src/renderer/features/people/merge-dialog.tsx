@@ -76,16 +76,16 @@ export function MergeDialog({
       onClose={onClose}
       footer={
         <>
-          <Button variant="primary" onClick={confirm} disabled={busy} data-people="confirmer-fusion">
-            Fusionner
+          <Button onClick={onClose} disabled={busy} data-autofocus>
+            Ne rien fusionner
           </Button>
           {refusable && (
             <Button onClick={refuse} disabled={busy} data-people="personnes-differentes">
               {DISTINCT_BUTTON}
             </Button>
           )}
-          <Button onClick={onClose} disabled={busy} data-autofocus>
-            Ne rien fusionner
+          <Button variant="primary" onClick={confirm} disabled={busy} data-people="confirmer-fusion">
+            Fusionner
           </Button>
         </>
       }

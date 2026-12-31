@@ -12,7 +12,8 @@ import type { Item, Link } from '../contracts/entities';
 import type { MethodDefinition } from '../contracts/method';
 import { RESERVE_LINK_KIND } from '../deliverables/follow-up';
 import { findState, findType, findWorkflow, roleDate, stateCategory, typesWithTrait } from '../domain/method-model';
-import type { QualityConfig } from './config';
+import { plural } from '../domain/text';
+import { resolveQualityConfig, type QualityConfig } from './config';
 
 export type Outcome = 'passed' | 'failed' | 'todo' | 'cancelled';
 export const OUTCOME_LABELS: Readonly<Record<Outcome, string>> = { passed: 'Réussi', failed: 'En échec', todo: 'À exécuter', cancelled: 'Abandonné' };
@@ -296,4 +297,28 @@ export function compareCampaigns(a: CampaignOrder, b: CampaignOrder): number {
     return da < db ? 1 : -1;
   }
   return b.ref.localeCompare(a.ref, 'fr', { numeric: true });
+}
+
+/** Cas de test à proposer pour une campagne : un test abandonné ne se rejoue pas (D-1379). */
+export const testsToPlan = (def: MethodDefinition, config: QualityConfig, tests: readonly Item[]): Item[] => (config.tests ? tests.filter((t) => outcomeOf(def, config.tests!, t) !== 'cancelled') : [...tests]);
+
+/**
+ * À dire avant de terminer une campagne : tests en échec ou jamais exécutés, anomalies encore ouvertes et leur gravité (D-1379). Rien n'est refusé, et
+ * aucune gravité n'est jugée à la place de la personne. `null` : rien à dire. `items` n'est lu que pour une campagne.
+ */
+export function campaignWarning(def: MethodDefinition, campaign: Pick<Item, 'id' | 'typeKey'>, items: () => readonly Item[]): string | null {
+  if (!def.modules?.quality) return null;
+  const { config } = resolveQualityConfig(def);
+  if (!config || config.campaigns?.typeKey !== campaign.typeKey) return null;
+  const members = campaignMembership(def, config, items())(campaign.id);
+  const exec = config.executions;
+  const { failed, todo } = countOutcomes(exec ? members.executions.map((e) => outcomeOf(def, exec, e)) : []);
+  const { open, bySeverity } = countAnomalies(def, config, members.anomalies);
+  const graded = bySeverity.filter((s) => s.count > 0).map((s) => `${s.label} : ${s.count}`);
+  const parts = [
+    failed > 0 && plural(failed, 'test en échec', 'tests en échec'),
+    todo > 0 && plural(todo, 'test à exécuter', 'tests à exécuter'),
+    open > 0 && `${plural(open, 'anomalie ouverte', 'anomalies ouvertes')}${bySeverity.some((s) => s.key !== null && s.count > 0) ? ` (${graded.join(', ')})` : ''}`,
+  ].filter((x): x is string => typeof x === 'string');
+  return parts.length === 0 ? null : `Il reste dans cette campagne : ${parts.join(', ')}.`;
 }

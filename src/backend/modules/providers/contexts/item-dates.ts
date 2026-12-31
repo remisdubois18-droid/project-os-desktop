@@ -32,9 +32,11 @@ type Dated = Pick<Item, 'typeKey' | 'state' | 'fields'>;
 
 export const limitOf = (m: DatedMethod, item: Dated, today: string): DecisionLimit | null => decisionLimit(m.method, m.raid, item, today);
 
-export function itemDates(m: DatedMethod, item: Dated, today: string): { dates: { role: string; value: string }[]; late: boolean } {
+/** `aside` : carte cochée « Terminé » ou archivée sur le tableau (`isSetAside`) ; elle n'est alors plus ouverte, donc jamais en retard. */
+export function itemDates(m: DatedMethod, item: Dated, today: string, aside = false): { dates: { role: string; value: string }[]; late: boolean; open: boolean } {
   const type = findType(m.method, item.typeKey);
   const limit = limitOf(m, item, today);
+  const facts = searchFacts(m.method, item, today, aside);
   // L'échéance d'une décision est sa date limite : un seul mot, et jamais deux fois la même date.
   const decision = type?.traits.includes('decision') === true;
   return {
@@ -46,6 +48,7 @@ export function itemDates(m: DatedMethod, item: Dated, today: string): { dates: 
       }),
       ...(limit ? [{ role: DECISION_LIMIT_LABEL, value: limit.date }] : []),
     ],
-    late: searchFacts(m.method, item, today).late || limit?.late === true,
+    late: facts.late || (!aside && limit?.late === true),
+    open: facts.open,
   };
 }

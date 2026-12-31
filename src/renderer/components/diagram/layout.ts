@@ -6,7 +6,8 @@
  * Seul ce dossier importe dagre (`scripts/dependency-scopes.mjs`).
  */
 import dagre from '@dagrejs/dagre';
-import { aroundSteps, DIAGRAM_LIMITS, isTreeKind, LANE_PADDING, nodeBox, type DiagramModel } from '../../../core/diagrams';
+import { printedTextSize } from '../../../core/documents/diagram-sheets';
+import { aroundSteps, DIAGRAM_LIMITS, diagramVersionOf, isTreeKind, LANE_HEADER, LANE_PADDING, nodeBox, type DiagramModel } from '../../../core/diagrams';
 
 const NODE_SEP = 24;
 const RANK_SEP = 80;
@@ -83,19 +84,116 @@ function withinBounds(model: DiagramModel): DiagramModel {
 }
 
 /**
- * `down` : procédure de haut en bas (D-961) ; sans effet quand elle a des couloirs, qui sont des bandes couchées. Dans une procédure, une
- * flèche qui passerait derrière une autre étape devient à angle droit et la contourne (D-1276).
+ * `down` : procédure de haut en bas (D-961) ; sans effet quand elle a des couloirs, qui sont des bandes couchées. `rows` : procédure à couloirs
+ * sur plusieurs rangées (D-1423), assez pour bien remplir une page. Dans une procédure, une flèche qui passerait derrière une autre étape
+ * devient à angle droit et la contourne (D-1276).
  */
-export function layoutDiagram(model: DiagramModel, down = false): DiagramModel {
-  const placed = withinBounds(arrange(model, down));
-  return placed.kind === 'procedure' ? aroundSteps(placed) : placed;
+export const layoutDiagram = (model: DiagramModel, way: 'across' | 'down' | 'rows' = 'across'): DiagramModel => layoutRows(model, way).model;
+
+/** La disposition, et son nombre de rangées : l'écran le dit. */
+export function layoutRows(model: DiagramModel, way: 'across' | 'down' | 'rows'): Laid {
+  const laid = arrange(model, way);
+  const placed = withinBounds(laid.model);
+  return { model: placed.kind === 'procedure' ? aroundSteps(placed) : placed, rows: laid.rows };
 }
 
-function arrange(model: DiagramModel, down: boolean): DiagramModel {
-  if (model.nodes.length === 0) return model;
-  if (model.kind === 'orgchart') return layoutOrgChart(model);
+export interface Laid {
+  model: DiagramModel;
+  rows: number;
+}
+const inOneRow = (model: DiagramModel): Laid => ({ model, rows: 1 });
+
+/** Entre deux rangées : la flèche qui passe de l'une à l'autre s'y voit. */
+const ROW_GAP = 40;
+const MAX_ROWS = 12;
+
+type Placed = DiagramModel['nodes'][number];
+interface Column {
+  left: number;
+  right: number;
+  nodes: Placed[];
+}
+interface LaneRow {
+  columns: Column[];
+  w: number;
+  h: number;
+}
+
+/** Colonnes coupées en rangées dont aucune ne dépasse cette largeur. */
+function cut(columns: readonly Column[], most: number): Column[][] {
+  const rows: Column[][] = [];
+  for (const c of columns) {
+    const row = rows.at(-1);
+    if (row && c.right - row[0]!.left <= most) row.push(c);
+    else rows.push([c]);
+  }
+  return rows;
+}
+
+/** Hauteur d'une colonne dans un couloir : ses étapes empilées. */
+const stackHeight = (model: DiagramModel, nodes: readonly Placed[]): number => nodes.reduce((h, n) => h + nodeBox(model, n).h + STACK_GAP, -STACK_GAP);
+
+/**
+ * Procédure à couloirs : l'abscisse vient de dagre, l'ordonnée est refaite pour que chaque couloir soit une bande, dans l'ordre des couloirs
+ * puis les étapes sans couloir. `several` : le nombre de rangées qui se lit le mieux sur une page couchée ; chaque rangée reprend les couloirs
+ * qui y ont une étape.
+ */
+function layoutLanes(model: DiagramModel, columns: Column[], several: boolean): Laid {
+  const order = [...(model.lanes ?? []).map((l) => l.id), NO_LANE];
+  const laneOf = (n: Placed) => (n.lane !== undefined && order.includes(n.lane) ? n.lane : NO_LANE);
+  const stacks = new Map(columns.map((c) => [c, new Map(order.map((lane) => [lane, c.nodes.filter((n) => laneOf(n) === lane)]))]));
+  const heightOf = (row: readonly Column[], lane: string) => Math.max(0, ...row.map((c) => stackHeight(model, stacks.get(c)!.get(lane)!)));
+  const sized = (list: Column[][]): LaneRow[] =>
+    list.map((row) => ({
+      columns: row,
+      w: row.at(-1)!.right - row[0]!.left,
+      h: order.reduce((sum, lane) => sum + (heightOf(row, lane) > 0 ? heightOf(row, lane) + 2 * LANE_PADDING + STACK_GAP : 0), 0),
+    }));
+  let rows = sized([columns]);
+  if (several) {
+    const scale = (list: LaneRow[]) => printedTextSize({ width: Math.max(...list.map((r) => r.w)) + LANE_HEADER + 2 * LANE_PADDING, height: list.reduce((sum, r) => sum + r.h + ROW_GAP, -ROW_GAP) }, 'a4');
+    const whole = rows[0]!.w;
+    const widest = Math.max(...columns.map((c) => c.right - c.left));
+    for (let count = 2; count <= Math.min(MAX_ROWS, columns.length); count += 1) {
+      // Largeur la plus petite qui donne ce nombre de rangées : elles sont alors de longueurs voisines.
+      let [low, high] = [Math.max(widest, whole / count), whole];
+      while (high - low > 1) {
+        const half = (low + high) / 2;
+        if (cut(columns, half).length <= count) high = half;
+        else low = half;
+      }
+      const next = sized(cut(columns, high));
+      if (scale(next) > scale(rows)) rows = next;
+    }
+  }
+  const at = new Map<string, { x: number; y: number; row: number }>();
+  let top = 0;
+  for (const [k, row] of rows.entries()) {
+    for (const lane of order) {
+      const height = heightOf(row.columns, lane);
+      if (height === 0) continue;
+      for (const c of row.columns) {
+        let y = top;
+        for (const n of stacks.get(c)!.get(lane)!) {
+          at.set(n.id, { x: n.x - row.columns[0]!.left, y, row: k });
+          y += nodeBox(model, n).h + STACK_GAP;
+        }
+      }
+      top += height + 2 * LANE_PADDING + STACK_GAP;
+    }
+    top += ROW_GAP;
+  }
+  const rowOf = (id: string) => at.get(id)?.row;
+  // Une flèche qui change de rangée passe entre les deux, à angle droit : tout droit, elle barrerait le dessin.
+  const edges = rows.length > 1 ? model.edges.map((e) => (rowOf(e.from) !== rowOf(e.to) ? { ...e, route: 'elbow' as const } : e)) : model.edges;
+  return { model: { ...model, nodes: model.nodes.map((n) => ({ ...n, x: at.get(n.id)!.x, y: at.get(n.id)!.y })), edges, schemaVersion: diagramVersionOf({ ...model, edges }) }, rows: rows.length };
+}
+
+function arrange(model: DiagramModel, way: 'across' | 'down' | 'rows'): Laid {
+  if (model.nodes.length === 0) return inOneRow(model);
+  if (model.kind === 'orgchart') return inOneRow(layoutOrgChart(model));
   const g = new dagre.graphlib.Graph();
-  const falls = down && model.kind === 'procedure' && (model.lanes ?? []).length === 0;
+  const falls = way === 'down' && model.kind === 'procedure' && (model.lanes ?? []).length === 0;
   g.setGraph({ rankdir: falls ? 'TB' : 'LR', nodesep: NODE_SEP, ranksep: falls ? LEVEL_SEP : RANK_SEP, marginx: 0, marginy: 0 });
   g.setDefaultEdgeLabel(() => ({}));
   const ids = new Set(model.nodes.map((n) => n.id));
@@ -110,39 +208,19 @@ function arrange(model: DiagramModel, down: boolean): DiagramModel {
     for (const e of model.edges) if (ids.has(e.from) && ids.has(e.to)) g.setEdge(e.from, e.to);
   }
   dagre.layout(g);
-  const placed = model.nodes.map((n) => {
+  const columns = new Map<number, Column>();
+  const placed = model.nodes.map((n): Placed => {
     const b = nodeBox(model, n);
     const at = g.node(n.id) as { x: number; y: number };
-    return { ...n, x: Math.round(at.x - b.w / 2), y: Math.round(at.y - b.h / 2) };
+    const own = { ...n, x: Math.round(at.x - b.w / 2), y: Math.round(at.y - b.h / 2) };
+    // Une colonne se reconnaît à son milieu : un début et une étape n'ont pas la même largeur.
+    const column = columns.get(at.x) ?? { left: Infinity, right: -Infinity, nodes: [] };
+    column.nodes.push(own);
+    columns.set(at.x, { left: Math.min(column.left, own.x), right: Math.max(column.right, own.x + b.w), nodes: column.nodes });
+    return own;
   });
-  const lanes = model.kind === 'procedure' ? (model.lanes ?? []) : [];
-  if (lanes.length === 0) return { ...model, nodes: placed };
-
-  // Bandes : une par couloir dans l'ordre du modèle, puis les nœuds sans couloir. Dans une bande, les nœuds d'une même
-  // colonne (même abscisse) s'empilent dans l'ordre que dagre leur a donné.
-  const order = [...lanes.map((l) => l.id), NO_LANE];
-  const y = new Map<string, number>();
-  let top = 0;
-  for (const lane of order) {
-    const inLane = placed.filter((n) => (n.lane ?? NO_LANE) === lane);
-    if (inLane.length === 0) continue;
-    const columns = new Map<number, typeof inLane>();
-    for (const n of inLane) {
-      const column = columns.get(n.x);
-      if (column) column.push(n);
-      else columns.set(n.x, [n]);
-    }
-    let height = 0;
-    for (const column of columns.values()) {
-      column.sort((a, b) => a.y - b.y);
-      let at = top;
-      for (const n of column) {
-        y.set(n.id, at);
-        at += nodeBox(model, n).h + STACK_GAP;
-      }
-      height = Math.max(height, at - STACK_GAP - top);
-    }
-    top += height + 2 * LANE_PADDING + STACK_GAP;
-  }
-  return { ...model, nodes: placed.map((n) => ({ ...n, y: y.get(n.id) ?? n.y })) };
+  if (model.kind !== 'procedure' || (model.lanes ?? []).length === 0) return inOneRow({ ...model, nodes: placed });
+  const inOrder = [...columns].sort(([a], [b]) => a - b).map(([, c]) => c);
+  for (const c of inOrder) c.nodes.sort((a, b) => a.y - b.y);
+  return layoutLanes(model, inOrder, way === 'rows');
 }

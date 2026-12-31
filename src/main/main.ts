@@ -35,7 +35,8 @@ import { createCommunicationsHandlers, createShellHandlers } from './shell-handl
 import { cleanStalePrivateDirs } from '../backend/util/private-dir';
 import { deferQuitForSecret, SecretClipboard } from './secret-clipboard';
 import { CloseFlush } from './close-flush';
-import { LOCK_TICK_MS, ShelterRequest, WorkspaceLock } from './workspace-lock';
+import { askedByInstaller, InstallerClose } from './installer-close';
+import { LOCK_TICK_MS, ShelterRequest, WorkspaceLock, type ShelterAnswer } from './workspace-lock';
 import { cutNameLookups, withNameLookups } from './name-lookups';
 import { proxyFinder, PROXY_SESSION } from './proxy-finder';
 import { devUrlOk, IPC_PARAMS_MAX_BYTES, isTrustedSender as trustedUrl, measureIpcBytes, nativeModuleProblem, noNetworkProxy, packagedLaunchRefusal, pageRequestRefused, weakeningSwitchesPresent } from './trust';
@@ -157,7 +158,18 @@ const SHELTER_REQUEST_CHANNEL = 'pos:workspace-shelter-request';
 const SHELTER_ANSWER_CHANNEL = 'pos:workspace-shelter-answer';
 const LOCK_REFUSED_CHANNEL = 'pos:workspace-lock-refused';
 const LOCK_NOW_CHANNEL = 'pos:workspace-lock-now';
-const shelter = new ShelterRequest((id) => mainWindow!.webContents.send(SHELTER_REQUEST_CHANNEL, id));
+const shelter = new ShelterRequest((id, closing) => mainWindow!.webContents.send(SHELTER_REQUEST_CHANNEL, id, closing));
+/** L'écran met à l'abri la saisie en cours, avant un verrouillage ou, `closing`, avant la fermeture de l'application. */
+function shelterTyping(closing: boolean): Promise<ShelterAnswer> {
+  const wc = mainWindow && !mainWindow.isDestroyed() ? mainWindow.webContents : null;
+  // Verrouillage en cours : une seule demande à la fois à l'écran, sinon sa fin lèverait le voile de celle-ci.
+  if (closing && workspaceLock?.working) return Promise.resolve('busy');
+  // Écran disparu ou planté : il n'y a plus de saisie à mettre à l'abri. En chargement : au prochain essai.
+  if (!wc || wc.isDestroyed() || wc.isCrashed()) return Promise.resolve('ok');
+  return wc.isLoading() ? Promise.resolve('busy') : shelter.ask(closing);
+}
+/** L'installateur demande à l'application de se fermer (D-1425). */
+const installerClose = new InstallerClose({ shelter: () => shelterTyping(true), quit: () => app.quit(), askPerson: () => requestQuit() });
 let workspaceLock: WorkspaceLock | null = null;
 /** Gestes comptés comme activité ; pas les déplacements de souris, que Chromium fabrique aussi quand la page bouge seule. */
 const ACTIVE_INPUT = new Set(['keyDown', 'rawKeyDown', 'char', 'mouseDown', 'mouseWheel', 'touchStart', 'gestureTap']);
@@ -191,6 +203,11 @@ function hideMainWindow(): void {
  * comprise) au lieu d'être cachée par le mode arrière-plan (EP-14). Remis à faux si la personne répond « pas maintenant ».
  */
 let quitRequested = false;
+/**
+ * « Quitter » garde son sens tant que sa question est à l'écran : « Abandonner les modifications » arrête l'application au lieu de cacher
+ * la fenêtre. Oublié à la fermeture suivante : la croix redevient la croix.
+ */
+let quitAsked = false;
 /** Arrière-plan des rappels (EP-14, US-048) : posé après la construction du backend (il lit le réglage du poste). */
 let background: BackgroundMode | null = null;
 /** Ajout d'une tâche depuis n'importe quel logiciel (D-747). */
@@ -640,6 +657,7 @@ function createWindow(): void {
       hideMainWindow();
       return;
     }
+    quitAsked = quitRequested;
     const w = mainWindow;
     if (!w || w.isDestroyed() || wc.isDestroyed() || wc.isCrashed() || wc.isLoading()) return;
     // Retenue : l'écran répond (fermer ou non) ; sans réponse en 3 s, la fenêtre se ferme.
@@ -650,8 +668,9 @@ function createWindow(): void {
   });
   // Fin de session Windows (arrêt, redémarrage, déconnexion) : Electron n'émet ni `before-quit` ni `will-quit`. L'application
   // reste désormais ouverte toute la journée (arrière-plan, EP-14) : l'espace est fermé ici, verrou et base libérés.
-  mainWindow.on('session-end', () => {
+  mainWindow.on('session-end', (e) => {
     saveWindowNow();
+    if (askedByInstaller(e.reasons)) return void installerClose.request(); // La session continue : rien ne presse, la saisie est gardée.
     appQuitting = true;
     extensionHost?.dispose();
     stopSealedPages();
@@ -1052,18 +1071,13 @@ if (launchRefused !== null || !app.requestSingleInstanceLock()) {
     app.once('will-quit', () => clearInterval(lockedTimer));
     // Verrouillage de l'espace (FDP-04, D-465) : session Windows verrouillée, mise en veille, inactivité réglable.
     const lock = new WorkspaceLock({
-      open: () => !appQuitting && b.alive && b.currentInfo !== null && !b.isOpening,
+      open: () => !appQuitting && !installerClose.asking && b.alive && b.currentInfo !== null && !b.isOpening,
       opening: () => !appQuitting && b.alive && b.isOpening,
       afterMinutes: () => b.settings.get().lockAfterMinutes,
       systemIdleSeconds: () => powerMonitor.getSystemIdleTime(),
       projecting: () => publicWindow !== null,
       readiness: () => b.lockReadiness(),
-      shelter: () => {
-        const wc = mainWindow && !mainWindow.isDestroyed() ? mainWindow.webContents : null;
-        // Écran disparu ou planté : il n'y a plus de saisie à mettre à l'abri. En chargement : au prochain essai.
-        if (!wc || wc.isDestroyed() || wc.isCrashed()) return Promise.resolve('ok');
-        return wc.isLoading() ? Promise.resolve('busy') : shelter.ask();
-      },
+      shelter: () => shelterTyping(false),
       lock: (reason) => b.lockWorkspace(reason),
       refused: (why) => {
         if (mainWindow && !mainWindow.isDestroyed()) mainWindow.webContents.send(LOCK_REFUSED_CHANNEL, why);
@@ -1099,7 +1113,7 @@ if (launchRefused !== null || !app.requestSingleInstanceLock()) {
       if (!event.senderFrame || !isTrustedSender(event.senderFrame.url)) return;
       if (!isMainWindowSender(event.sender.id, mainWindow && !mainWindow.isDestroyed() ? mainWindow.webContents.id : null)) return;
       // La croix, en arrière-plan : l'enregistrement est arrêté et gardé, la fenêtre se cache comme d'habitude.
-      if (answer && background?.hidesOnClose(quitRequested)) hideMainWindow();
+      if (answer && background?.hidesOnClose(quitAsked)) hideMainWindow();
       else if (answer) closeMainWindowNow();
       else {
         quitRequested = false;

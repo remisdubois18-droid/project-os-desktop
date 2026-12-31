@@ -330,4 +330,12 @@ export const meetingsMigrations: Migration[] = [
       db.exec(`ALTER TABLE meeting_details ADD COLUMN briefing TEXT CHECK (briefing IS NULL OR length(briefing) <= 20000);`);
     },
   },
+  {
+    id: 'meetings.0016_joined_recordings',
+    description: 'Enregistrements réunis dans un compte rendu, dans leur ordre (D-1409)',
+    up(db) {
+      // Ajout seul, table propre au poste : liste JSON d'identifiants d'enregistrements ; NULL, un seul enregistrement est repris.
+      db.exec(`ALTER TABLE meeting_minutes_choice ADD COLUMN joined_ids TEXT;`);
+    },
+  },
 ];
