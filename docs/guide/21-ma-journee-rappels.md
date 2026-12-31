@@ -94,6 +94,9 @@ message. Elle ouvre la fiche chez une personne qui a le même projet. Vous pouve
 **Choisir mes favoris**, dans le menu de gauche, ouvre la liste des rubriques. Celles que vous cochez restent en haut du menu dans toutes
 les parties de l’application.
 
+Pour garder une rubrique d’un projet précis, comme son budget, ouvrez-la puis cliquez l’étoile à côté de son nom, dans le menu du
+projet. Le nom du projet est écrit sous ce favori.
+
 ### Rattraper ses retards
 
 **À faire aujourd’hui** montre d’abord les retards, du plus ancien au plus récent. Viennent ensuite les éléments à rendre aujourd’hui.

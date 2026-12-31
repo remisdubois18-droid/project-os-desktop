@@ -77,6 +77,9 @@ import { ShortcutsWindow } from '../features/help/shortcuts-help';
 import { SearchWindow } from './SearchWindow';
 import { PORTFOLIO_VIEWS, portfolioChoices } from '../features/portfolio/views';
 import type { FrameAct } from '../features/search/gestures';
+import { seeEntry, startNewMarks, useNewEntries } from './new-marks';
+import { NewDot } from '../components/new-dot';
+import { readProjectFavorite, useProjectFavorites } from './menu/project-favorites';
 import { otherDialogOpen, shortcutOpensSearch } from '../features/search/use-search';
 import { lazyScreen, preloadLazyScreens, preloadScreen } from '../components/lazy-screen';
 import { ErrorBoundary } from '../components/error-boundary';
@@ -177,6 +180,8 @@ export function WorkspaceLayout({ workspace }: { workspace: WorkspaceInfo }) {
   };
   const openEntry = (key: string) => {
     setNavOpen(false);
+    const pinned = readProjectFavorite(key);
+    if (pinned) return go({ kind: 'project', ...pinned });
     const next = routeOf(key);
     if (next.kind === 'section' && route.kind === 'section' && route.key === next.key) {
       void navigator.current!.reselect().then((ok) => {
@@ -202,7 +207,14 @@ export function WorkspaceLayout({ workspace }: { workspace: WorkspaceInfo }) {
   if (routeSpace) lastRouteOf.current.set(routeSpace, routeToRemember(route));
   useEffect(() => keepPlace(workspace, routeToRemember(route)), [workspace, route]);
   const menuStyle = useLook('menu');
-  const favorites = useMemo(() => favoriteEntries(prefs.favorites, available), [prefs.favorites, available]);
+  // D-1418 : sur la racine, pour que les listes des fenêtres suivent aussi.
+  const rows = useLook('rows');
+  useEffect(() => void document.documentElement.toggleAttribute('data-tight-rows', rows === 'tight'), [rows]);
+  const projectFavorites = useProjectFavorites(prefs.favorites);
+  const favorites = useMemo(() => favoriteEntries(prefs.favorites, [...available, ...projectFavorites]), [prefs.favorites, available, projectFavorites]);
+  // D-1415 : fonctions nouvelles signalées jusqu'à l'ouverture de leur rubrique.
+  useEffect(() => startNewMarks(workspace.createdAt), [workspace.createdAt]);
+  const newOnes = useNewEntries(menuStyle);
   const [choosingFavorites, setChoosingFavorites] = useState(false);
   const menuGroups = spaceMenu(space, available, menuStyle);
   const help = available.find((e) => e.key === SHELL_KEYS.help);
@@ -357,6 +369,7 @@ export function WorkspaceLayout({ workspace }: { workspace: WorkspaceInfo }) {
   const current = route.kind === 'section' ? sections.find((s) => s.key === route.key) : undefined;
   const activeKey = keyOfRoute(route);
   const markedKey = activeKey === null ? null : menuEntryOf(activeKey, menuStyle);
+  useEffect(() => (markedKey === null ? undefined : seeEntry(markedKey, menuStyle)), [markedKey, menuStyle, newOnes]);
   // D-815 : rubriques réunies dans le menu ; le choix entre elles est en haut de la page.
   const twins = markedKey === null || menuStyle === 'full' ? [] : available.filter((e) => e.key === markedKey || TWIN_ENTRIES[e.key] === markedKey);
   // D-336 (RGAA 8.6, WCAG 2.4.2) : le titre de la fenêtre nomme l'écran affiché, puis l'espace.
@@ -401,10 +414,14 @@ export function WorkspaceLayout({ workspace }: { workspace: WorkspaceInfo }) {
   const lastEntryBeforeHelp = useRef<string | null>(null);
   if (activeKey !== SHELL_KEYS.help) lastEntryBeforeHelp.current = activeKey;
   // Un favori n'est jamais marqué « page affichée » : sa place habituelle, dans les groupes, l'est déjà.
-  const entryButton = (key: string, label: string, favorite = false) => (
+  const entryButton = (key: string, label: string, favorite = false, project?: string) => (
     <button type="button" className={!favorite && markedKey === key ? 'nav-item active' : 'nav-item'} aria-current={!favorite && markedKey === key ? 'page' : undefined} onClick={() => openEntry(key)}>
-      <MenuIcon entryKey={key} />
-      <span className="nav-label">{label}</span>
+      <MenuIcon entryKey={project ? 'partie:projet' : key} />
+      <span className="nav-label">
+        {label}
+        {project && <span className="nav-of"> {project}</span>}
+      </span>
+      {!favorite && <NewDot of={newOnes.get(key)} />}
     </button>
   );
   // Projets actifs (12 au plus) : dans « Ma journée », sous « Projets » dans le portefeuille, et à choisir dans l'espace « Projet »
@@ -573,10 +590,11 @@ export function WorkspaceLayout({ workspace }: { workspace: WorkspaceInfo }) {
               groups={menuGroups}
               marked={markedKey}
               folding={menuStyle === 'groups'}
+              fresh={newOnes}
               onChooseFavorites={() => setChoosingFavorites(true)}
               entry={(e: MenuEntry, favorite) => (
                 <>
-                  {entryButton(e.key, e.label, favorite)}
+                  {entryButton(e.key, e.label, favorite, e.project)}
                   {!favorite && e.key === SHELL_KEYS.projects && menuStyle !== 'short' && projectList(menuStyle !== 'full' && !allProjects ? 3 : 12)}
                 </>
               )}
@@ -626,7 +644,7 @@ export function WorkspaceLayout({ workspace }: { workspace: WorkspaceInfo }) {
         </nav>
         {/* Voile du menu replié (petite fenêtre) : un clic replie ; hors de la tabulation, Échap et « Menu » suffisent. */}
         <button type="button" className="nav-scrim" tabIndex={-1} aria-label="Fermer le menu" onClick={() => setNavOpen(false)} />
-        {choosingFavorites && <FavoritesDialog entries={available.filter((e) => e.key !== SHELL_KEYS.help)} prefs={prefs} onClose={() => setChoosingFavorites(false)} />}
+        {choosingFavorites && <FavoritesDialog entries={available.filter((e) => e.key !== SHELL_KEYS.help)} pinned={projectFavorites} projectId={openProjectId} prefs={prefs} onClose={() => setChoosingFavorites(false)} />}
         {editingName !== null && (
           <Modal
             title="Votre nom"

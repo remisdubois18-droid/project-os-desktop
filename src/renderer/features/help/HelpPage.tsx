@@ -1,6 +1,6 @@
 /**
  * Entrée « Aide » (chantier U, lot U3) : repères pour commencer, « Comment faire… » (fiches des tâches de base, audit du
- * 21/12/2026, NOV-02), « Les fonctions principales » (A1), « Comprendre les champs » pendant la saisie risque/budget (UI-05), les
+ * 21/12/2026, NOV-02), « Toutes les fonctions » (D-1415), « Comprendre les champs » pendant la saisie risque/budget (UI-05), les
  * raccourcis clavier (ERG-18), le guide complet, les nouveautés et les logiciels libres livrés (EFC-13). Toujours dans le menu, jamais masquée (R-51).
  * L'onglet « État de vérification » est retiré de l'application (choix du propriétaire, 21/12/2026) : l'état des fonctions reste
  * dans l'annexe technique `docs/guide/etats.md`, pour l'équipe du produit.
@@ -30,7 +30,7 @@ type Panel = 'start' | 'comment' | 'fonctions' | 'champs' | 'raccourcis' | 'guid
 
 /**
  * `from` : clé de l'entrée du menu d'où l'on vient. Une fiche « Comment faire… » demandée (recherche) ou liée à cette rubrique
- * ouvre cet onglet sur elle ; sinon une rubrique qui correspond à une fonction principale ouvre « Les fonctions principales ».
+ * ouvre cet onglet sur elle ; sinon une rubrique qui correspond à une fonction principale ouvre « Toutes les fonctions ».
  */
 export function HelpPage({ initialPanel, from }: { initialPanel?: Panel; from?: string | null }) {
   // Fiche demandée par la recherche (lue une fois, au premier rendu) : ouverte et sous le curseur. Fiche liée à la rubrique d'où
@@ -42,12 +42,13 @@ export function HelpPage({ initialPanel, from }: { initialPanel?: Panel; from?: 
   const [guide, setGuide] = useState<{ query: string; chapter?: string; request: number }>(
     request && 'guide' in request ? { query: request.guide, request: 1 } : request && 'chapter' in request ? { query: '', chapter: request.chapter, request: 1 } : { query: '', request: 0 },
   );
-  const [panel, setPanel] = useState<Panel>(initialPanel ?? (request && 'news' in request ? 'nouveautes' : guide.request > 0 ? 'guide' : shown.topic ? 'comment' : panelFor(from)));
+  const [panel, setPanel] = useState<Panel>(initialPanel ?? (request && 'news' in request ? 'nouveautes' : request && 'functions' in request ? 'fonctions' : guide.request > 0 ? 'guide' : shown.topic ? 'comment' : panelFor(from)));
   // Aide déjà affichée : une fiche demandée par la recherche s'ouvre ici.
   useEffect(
     () =>
       onHelpRequest((r) => {
         if ('news' in r) return setPanel('nouveautes');
+        if ('functions' in r) return setPanel('fonctions');
         if ('guide' in r || 'chapter' in r) {
           setGuide((g) => ({ ...('guide' in r ? { query: r.guide } : { query: '', chapter: r.chapter }), request: g.request + 1 }));
           setPanel('guide');
@@ -101,7 +102,7 @@ export function HelpPage({ initialPanel, from }: { initialPanel?: Panel; from?: 
         tabs={[
           { key: 'start', label: 'Pour commencer' },
           { key: 'comment', label: 'Comment faire…' },
-          { key: 'fonctions', label: 'Les fonctions principales' },
+          { key: 'fonctions', label: 'Toutes les fonctions' },
           { key: 'champs', label: 'Comprendre les champs' },
           { key: 'raccourcis', label: 'Raccourcis' },
           { key: 'guide', label: 'Guide complet' },
@@ -129,7 +130,7 @@ export function HelpPage({ initialPanel, from }: { initialPanel?: Panel; from?: 
           </section>
         )}
         {panel === 'comment' && <HowToHelp topic={shown.topic} request={shown.request} />}
-        {panel === 'fonctions' && <FunctionsHelp />}
+        {panel === 'fonctions' && <FunctionsHelp from={from} />}
         {panel === 'champs' && (
           <section className="help-champs" data-testid="help-champs">
             <FieldsHelp />

@@ -1,5 +1,6 @@
 # Charte d'apparence de l'interface
 
+- Ce que contient un écran, et dans quel ordre : [modèles d’écran](MODELES_ECRAN.md) (D-1419).
 - Référence visuelle : l'apparence « claire et aérée » choisie par le propriétaire (D-374), relue écran par écran (D-375).
   La charte la décrit ; elle ne la remplace pas.
 - Valeurs : `src/renderer/jetons.css`, seule feuille où une couleur, une taille ou une ombre s'écrit.

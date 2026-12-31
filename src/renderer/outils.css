@@ -155,6 +155,7 @@
 .list-columns-move { display: inline-flex; gap: 4px; }
 .list-saved { display: flex; align-items: center; gap: 8px; }
 .list-saved > :first-child { flex: 1 1 auto; }
+.list-tight { margin: 0 0 16px; }
 
 /* ---------- Kanban : les cartes sous une seule ligne d'outils ; ce qui explique le tableau se lit sous les colonnes ---------- */
 .kanban-foot { display: grid; gap: 4px; margin-top: 12px; }
