@@ -14,7 +14,7 @@ import { expect, test, type Page } from '@playwright/test';
 import { createHash, generateKeyPairSync, sign, type KeyObject } from 'node:crypto';
 import { existsSync, readFileSync, writeFileSync, mkdirSync } from 'node:fs';
 import { join } from 'node:path';
-import { launch, sandbox, shot, type Sandbox } from './app';
+import { launch, reglagesDuPoste, sandbox, shot, type Sandbox } from './app';
 import { rubrique } from './helpers/espaces';
 
 const EMPAQUETE = !!process.env.PROJECT_OS_E2E_EXECUTABLE;
@@ -184,7 +184,7 @@ test('mise à jour faite : dite une fois au lancement suivant, avec les nouveaut
   const { version } = JSON.parse(readFileSync(join(__dirname, '..', '..', 'package.json'), 'utf8')) as { version: string };
   await first.app.close();
   // Note laissée par l'application juste avant de lancer l'installateur.
-  writeFileSync(join(s.userData, 'update-problem.txt'), JSON.stringify({ to: version, message: null, said: false }));
+  writeFileSync(join(reglagesDuPoste(s), 'update-problem.txt'), JSON.stringify({ to: version, message: null, said: false }));
 
   const again = await launch(s);
   const done = again.page.locator('[data-update-done-banner]');
