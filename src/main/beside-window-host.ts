@@ -7,13 +7,13 @@ import { join } from 'node:path';
 import type { ApiResponse } from '../core/contracts/api';
 import { IPC_EVENT_CHANNEL, type AppEventMap } from '../core/contracts/bridge';
 import { UUID_PATTERN } from '../core/domain/ids';
-import { BESIDE_METHODS, BESIDE_MIN, BESIDE_REFUSAL, sideBySide, stillAt, type Rect } from '../core/ui/beside';
+import { BESIDE_METHODS, BESIDE_MIN, BESIDE_REFUSAL } from '../core/ui/beside';
 import { parseBesideRequest, type LaunchRequest } from '../core/ui/launch-request';
 import type { WindowBackground } from '../core/ui/window-background';
 import { isMainWindowSender } from './public-screen';
+import { createScreenShare, type Place } from './screen-share';
 import { offerTextMenu } from './text-menu';
 import { measureIpcBytes } from './trust';
-import { MIN_SIZE } from './window-state';
 
 const OPEN = 'pos:beside-open';
 const INVOKE = 'pos:beside-invoke';
@@ -41,48 +41,18 @@ export interface BesideDeps {
 export interface BesideWindow {
   close(): void;
   tell<E extends keyof AppEventMap>(event: E, payload: AppEventMap[E]): void;
-  /** Place de la fenêtre principale avant le partage de l'écran, tant qu'elle est restée où il l'a mise. */
-  mainBefore(): { bounds: Rect; maximized: boolean } | null;
+  /** Place de la fenêtre principale à garder pour le prochain lancement, tant que l'écran est partagé ou qu'elle ne lui est pas rendue. */
+  mainBefore(): Place | null;
   owns(contentsId: number | undefined): boolean;
 }
 
 export function createBesideWindow(deps: BesideDeps): BesideWindow {
   let win: BrowserWindow | null = null;
-  let shared: { half: Rect; before: { bounds: Rect; maximized: boolean } } | null = null;
   const main = () => {
     const w = deps.mainWindow();
     return w && !w.isDestroyed() ? w : null;
   };
-  const mainBefore = () => {
-    const m = main();
-    return shared && m && !m.isMaximized() && stillAt(m.getNormalBounds(), shared.half) ? shared.before : null;
-  };
-
-  /** Partage l'écran en deux ; `null` : trop étroit, la fenêtre s'ouvre par-dessus et la principale ne bouge pas. */
-  const share = (): Rect | null => {
-    const m = main();
-    if (!m || m.isFullScreen()) return null;
-    const halves = sideBySide(screen.getDisplayMatching(m.getBounds()).workArea);
-    if (!halves) return null;
-    shared = { half: halves.main, before: { bounds: m.getNormalBounds(), maximized: m.isMaximized() } };
-    m.setMinimumSize(BESIDE_MIN.width, BESIDE_MIN.height);
-    if (m.isMaximized()) m.unmaximize();
-    m.setBounds(halves.main);
-    return halves.beside;
-  };
-  /** La fenêtre principale reprend sa place, sauf si la personne l'a déplacée depuis. */
-  const giveBack = () => {
-    const before = mainBefore();
-    const m = main();
-    const had = shared !== null;
-    shared = null;
-    if (!m || !had) return;
-    m.setMinimumSize(MIN_SIZE.width, MIN_SIZE.height);
-    if (!before) return;
-    m.setBounds(before.bounds);
-    // Agrandir une fenêtre réduite ou cachée la ferait revenir à l'écran.
-    if (before.maximized && m.isVisible() && !m.isMinimized()) m.maximize();
-  };
+  const { share, giveBack, kept } = createScreenShare(main, (bounds) => screen.getDisplayMatching(bounds).workArea);
 
   const create = (projectId: string): BrowserWindow => {
     const place = share();
@@ -166,7 +136,7 @@ export function createBesideWindow(deps: BesideDeps): BesideWindow {
     tell: (event, payload) => {
       if (win && !win.isDestroyed()) win.webContents.send(IPC_EVENT_CHANNEL, { event, payload });
     },
-    mainBefore,
+    mainBefore: kept,
     owns: (id) => id !== undefined && !!win && !win.isDestroyed() && win.webContents.id === id,
   };
 }

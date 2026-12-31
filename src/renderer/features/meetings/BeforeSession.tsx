@@ -38,6 +38,7 @@ import { itemWritable } from '../../../core/domain/project-writable';
 import { RICH_LINK_MAX } from '../../../core/domain/rich-text-links';
 import { hoursWithHere } from '../../../core/meetings/here';
 import { meetingPlaceField } from '../../../core/meetings/place';
+import { besideBridge } from '../../api/beside';
 import { call } from '../../api/client';
 import { useQuery } from '../../api/hooks';
 import { FieldInput } from '../../components/FieldInput';
@@ -77,6 +78,7 @@ export const copiedSentence = (seconds: number): string =>
 /**
  * Ligne « modalité et lien » : libellé (« Non précisé » sans modalité), hôte du lien, **Ouvrir le lien** (confirmation du processus
  * principal) et **Copier le lien** (par le processus principal). Utilisée par « Avant la séance » et par l'en-tête de la console.
+ * Dans la fenêtre « à côté » (D-1393), le lien se lit seulement.
  */
 export function AccessLine({ modality, accessLink }: { modality: MeetingModality | null | undefined; accessLink: string | null | undefined }) {
   const [said, setSaid] = useState<string | null>(null);
@@ -105,7 +107,7 @@ export function AccessLine({ modality, accessLink }: { modality: MeetingModality
         ) : (
           (modality === 'remote' || modality === 'hybrid') && <span className="small muted">{BEFORE_SESSION_TEXTS.noLink}</span>
         )}
-        {link && (
+        {link && !besideBridge() && (
           <>
             <Button size="sm" onClick={open} data-access-open>
               {BEFORE_SESSION_TEXTS.open}
