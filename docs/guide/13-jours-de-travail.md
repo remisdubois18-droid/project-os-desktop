@@ -207,4 +207,7 @@ membre les reçoit, dates comprises.
 | Changer les jours de l’équipe | Un administrateur |
 | Changer les jours d’un projet | Une personne qui peut modifier son planning |
 | Noter ses propres jours | Chacun, sous son nom dans l’équipe |
-| Noter les jours d’une autre personne | Un administrateur ou un responsable de projet partagé |
+| Noter les jours d’une autre personne | Un administrateur |
+
+- **Un administrateur change vos jours** : **Rappels** vous dit qui, ce qui a été ajouté et ce qui a été retiré, jusqu’à ce que vous cliquiez sur **J’ai vu ce changement**.
+- **Deux personnes enregistrent en même temps** : les changements de l’une et de l’autre sont gardés.

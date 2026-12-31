@@ -489,7 +489,7 @@ describe('portée de l’équipe', () => {
       // Une ligne qui prend l'identifiant d'un autre sous son propre nom, ou l'inverse.
       expect(team(who, person('Camille Martin', id('Alex Petit')))).toEqual({ code: 'days' });
       expect(team(who, person('Camille Martin'), day('Camille Martin', `${id('Alex Petit')}|off:1`))).toEqual({ code: 'days' });
-      expect(team(who, person('Camille Martin'), row('update', 'workcal_people', [id('Camille Martin')], { name: 'Alex Petit' }))).toEqual({ code: 'days' });
+      expect(team(who, row('update', 'workcal_people', [id('Camille Martin')], { name: 'Alex Petit' }))).toEqual({ code: 'days' });
     }
     // Un lot d'avant cette règle garde la sienne : qui tient la liste des personnes note les jours de tous.
     expect(team(author({}, { owner: true, edition: 3 }), person('Alex Petit'), day('Alex Petit'))).toBeNull();

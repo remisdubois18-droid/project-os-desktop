@@ -98,6 +98,7 @@ Vous partez avec une page à remplir sur place, même sans réseau, puis vous ra
 **À savoir :**
 
 - Reprendre deux fois le même fichier n’ajoute rien en double.
+- En équipe, deux personnes l’ont repris chacune sur son ordinateur ? Un avis nomme les fiches en double, et vous choisissez celle à garder. L’autre va à la corbeille.
 - Si une réserve ressemble à une autre encore à lever, au même endroit, la relecture vous le dit. Décochez-la si c’est la même, par exemple notée par deux téléphones.
 - Gardez une seule page ouverte. Si elle l’est deux fois, celle qui n’a pas les dernières notes vous laisse choisir lesquelles garder.
 - Une entreprise ou un lieu que le projet ne connaît pas n’est pas créé. La relecture vous le dit, et vous le choisissez dans la fiche.
