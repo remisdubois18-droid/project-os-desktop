@@ -71,6 +71,7 @@ import { plural } from '../../components/text';
 import { followupReadOnlyReason } from '../../../core/followups/config';
 import { closedNote, hasItemRight, isBeside, isShared, itemReadOnlyReason, itemRightNote, projectWritable } from '../../../core/domain/project-writable';
 import { teamTabNote } from '../../../core/domain/team-tabs';
+import { vatOf } from '../../../core/vat';
 import { absorbingModule } from '../../../core/ui/register-views';
 import { groupedCreateTypes, primaryCreateType } from './create-menu';
 import { FROM_TASK_TEMPLATE_ENTRY, TaskFromTemplateDialog } from './task-templates/TaskFromTemplateDialog';
@@ -592,6 +593,7 @@ export function ProjectPage({
             teamRights={project.teamRights}
             steps={steps}
             placeable
+            vat={vatOf(project.fields)}
             deleteNote={editingItem ? itemRightNote(project, def, editingItem.typeKey, 'delete') : null}
             onClose={closeEditor}
             onSaved={(saved) => {

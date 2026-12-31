@@ -234,7 +234,7 @@ describe('réceptions (D-776)', () => {
     const { bc, lc, all } = scene({ deliveries: [[6, 1]] });
     const s = run([...all, item('facture', { commande: bc.id, montant: 600, date_echeance: '2026-12-01' }, 'en_cours')]);
     expect(procurementList(s).tables.map((t) => t.heading)).toEqual(['Devis, commandes et factures', 'Paiement des factures', 'Lignes de commande', 'Réceptions', 'Alertes']);
-    expect(procurementCockpitFigures(s)).toMatchObject({ toPay: { count: 1, amount: 600 }, toReceive: 1 });
+    expect(procurementCockpitFigures(s)).toMatchObject({ toPay: { count: 0, amount: 0, toCheck: 1 }, toReceive: 1 });
     const seen = reduceProcurementSummary(s, (id) => id !== lc.id);
     expect(seen.orderLines).toEqual([]);
     expect(seen.receipts[0]!.lines[0]!.orderLineId).toBeNull();

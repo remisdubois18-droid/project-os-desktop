@@ -5,13 +5,13 @@
  */
 import { vatOf } from '../../../core/vat';
 import { findType } from '../../../core/domain/method-model';
-import { useState } from 'react';
+import { Fragment, useState } from 'react';
 import type { ProcurementConfig, ProcurementInvoiceFollowUp, ProcurementPieceRow, ProcurementSummary } from '../../../core/contracts/api/procurement';
 import { formatDateFr, toIsoDate } from '../../../core/domain/dates';
 import { lateText } from '../../../core/domain/late-days';
 import { findWorkflow } from '../../../core/domain/method-model';
 import { itemWritable } from '../../../core/domain/project-writable';
-import { payInvoice, removePart } from '../../../core/procurement';
+import { acceptedNumber, invoiceStage, payInvoice, removePart } from '../../../core/procurement';
 import { formatMoney, roundAmount } from '../../../core/finance/format';
 import { call, withBatch } from '../../api/client';
 import { rowGestureFocus } from '../../components/gesture-focus';
@@ -59,8 +59,8 @@ export function InvoicesPanel({ ctx, s, config }: { ctx: ProjectContext; s: Proc
   const kept = ({ f }: Row) => f.paid && f.retention > 0 && f.retentionReleased === null;
   const is: Record<Show, (r: Row) => boolean> = {
     '': () => true,
-    check: ({ p, f }) => !p.excluded && !f.paid && f.approved === false,
-    pay: ({ p, f }) => !p.excluded && !f.paid && f.approved !== false,
+    check: ({ p, f }) => invoiceStage(p, f) === 'check',
+    pay: ({ p, f }) => invoiceStage(p, f) === 'pay',
     late: ({ f }) => f.lateDays > 0,
     retention: (r) => !r.p.excluded && kept(r),
   };
@@ -72,6 +72,7 @@ export function InvoicesPanel({ ctx, s, config }: { ctx: ProjectContext; s: Proc
   const cut = useSliced()(shown, show);
   const type = s.types.pieces.find((t) => t.kind === 'invoice' && itemWritable(ctx.project, def, t.typeKey));
   const writable = rows.some(({ p }) => itemWritable(ctx.project, def, p.typeKey));
+  const addedBy = (id: string) => ctx.items.find((i) => i.id === id)?.createdBy ?? '';
   const orderRef = (id: string | null) => s.pieces.find((p) => p.id === id);
   const target = asked && rows.find(({ p }) => p.id === asked.id);
   const targetItem = asked && ctx.items.find((i) => i.id === asked.id);
@@ -133,7 +134,8 @@ export function InvoicesPanel({ ctx, s, config }: { ctx: ProjectContext; s: Proc
                   const cfg = cfgOf(p.typeKey);
                   const order = orderRef(p.previousId);
                   const workflow = findWorkflow(def, p.typeKey);
-                  const may = !!item && !p.excluded && itemWritable(ctx.project, def, p.typeKey);
+                  const editable = !!item && itemWritable(ctx.project, def, p.typeKey);
+                  const may = editable && !p.excluded;
                   const open = (workflow?.states ?? []).filter((x) => x.category !== 'done').map((x) => x.key);
                   // Date écrite sans le statut « Payée » : la facture garde ses gestes, la clôture attend les deux.
                   const settled = f.paid && workflow?.states.find((x) => x.key === p.state)?.category === 'done';
@@ -152,6 +154,25 @@ export function InvoicesPanel({ ctx, s, config }: { ctx: ProjectContext; s: Proc
                           </>
                         )}
                         {p.supplier && <div className="small muted">{p.supplier.label}</div>}
+                        {f.sameNumber && (
+                          <div className="small" data-invoice="same-number">
+                            <span className="text-warning">Même numéro que</span>{' '}
+                            {f.sameNumber.map((id) => (
+                              <Fragment key={id}>
+                                <button type="button" className="link-button" onClick={() => ctx.openItem(id)}>
+                                  {orderRef(id)?.ref ?? 'une autre facture'}
+                                </button>
+                                {/* Ajoutée par deux personnes, chacune sur son ordinateur : le nom dit à qui en parler. */}
+                                {addedBy(id) !== addedBy(p.id) && ` (ajoutée par ${addedBy(id)})`}{' '}
+                              </Fragment>
+                            ))}
+                            {may && (
+                              <Button size="sm" variant="ghost" disabled={runner.busy} onClick={() => void runner.run(() => call('items.update', { id: item!.id, rev: item!.rev, fields: acceptedNumber(def, item!) }), `${p.ref} n’est plus signalée comme un doublon.`)}>
+                                Ce n’est pas un doublon<span className="sr-only"> : {p.ref}</span>
+                              </Button>
+                            )}
+                          </div>
+                        )}
                       </td>
                       <td>
                         {order ? (
@@ -189,15 +210,17 @@ export function InvoicesPanel({ ctx, s, config }: { ctx: ProjectContext; s: Proc
                       </td>
                       <td>
                         <StateBadge workflow={workflow} state={p.state} />
+                        {p.raised && <div className="small muted">montant augmenté après le paiement</div>}
                         {p.paidDate && <div className="small muted">{p.credit ? 'réglé' : 'payée'} le {formatDateFr(p.paidDate)}</div>}
                         {p.installments.length > 0 && (
                           <details className="small" data-invoice="installments">
-                            <summary>{plural(p.installments.length, 'paiement partiel', 'paiements partiels')}</summary>
+                            <summary>{p.raised ? plural(p.installments.length, 'paiement', 'paiements') : plural(p.installments.length, 'paiement partiel', 'paiements partiels')}</summary>
                             <ul>
                               {p.installments.map((x, k) => (
                                 <li key={k}>
                                   {formatDateFr(x.date)} : <Money value={x.amount} currency={currency} />{' '}
-                                  {may && !settled && (
+                                  {/* Augmentée après son paiement : il s'annule par le statut, pas ici. Annulée : l'argent est peut-être revenu. */}
+                                  {editable && !settled && !p.raised && (
                                     <Button size="sm" variant="ghost" disabled={runner.busy} onClick={() => void runner.run(() => withBatch((c) => removePart(c, cfg!, item, x, vat)), `Paiement du ${formatDateFr(x.date)} retiré.`)}>
                                       Retirer<span className="sr-only"> le paiement du {formatDateFr(x.date)}</span>
                                     </Button>
@@ -224,7 +247,7 @@ export function InvoicesPanel({ ctx, s, config }: { ctx: ProjectContext; s: Proc
                               )}
                               {cfg?.paymentDateField && !p.paidDate && !settled && f.approved !== false && !f.agreementChange && (
                                 <Button size="sm" onClick={ask('pay')}>
-                                  {p.credit ? 'Régler…' : 'Payer…'}<span className="sr-only"> {p.ref}</span>
+                                  {p.credit ? 'Régler…' : p.raised ? 'Payer le reste…' : 'Payer…'}<span className="sr-only"> {p.ref}</span>
                                 </Button>
                               )}
                               {cfg?.retentionReleasedField && f.paid && f.retention > 0 && !f.retentionReleased && (
@@ -252,7 +275,7 @@ export function InvoicesPanel({ ctx, s, config }: { ctx: ProjectContext; s: Proc
         </>
       )}
       {asked && target && targetItem && asked.kind === 'pay' && (
-        <PayDialog ctx={ctx} cfg={cfgOf(target.p.typeKey)!} piece={target.p} follow={target.f} item={targetItem} currency={currency} onClose={close} />
+        <PayDialog ctx={ctx} cfg={cfgOf(target.p.typeKey)!} piece={target.p} follow={target.f} twins={s.pieces.filter((x) => target.f.sameNumber?.includes(x.id))} item={targetItem} currency={currency} onClose={close} />
       )}
       {asked && target && targetItem && asked.kind === 'credit' && <CreditNoteDialog ctx={ctx} cfg={cfgOf(target.p.typeKey)!} piece={target.p} item={targetItem} currency={s.currency} onClose={close} />}
       {asked && target && targetItem && asked.kind === 'retention' && (

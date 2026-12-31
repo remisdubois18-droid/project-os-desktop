@@ -15,7 +15,7 @@ import { FoldAlerts } from '../../components/fold-alerts';
 import { OtherActions } from '../../components/OtherActions';
 import { HowComputed } from '../../components/MoreHelp';
 import { Fragment } from 'react';
-import type { BudgetAmounts, BudgetGroup, BudgetSummary } from '../../../core/contracts/api/finance';
+import type { BudgetAlert, BudgetAmounts, BudgetGroup, BudgetSummary } from '../../../core/contracts/api/finance';
 import type { ChangeNotice } from '../../../core/contracts/entities';
 import type { Issue } from '../../../core/contracts/errors';
 import { formatMoney } from '../../../core/finance/format';
@@ -128,6 +128,54 @@ function GroupTable({ title, groups, summary, testId }: { title: string; groups:
   );
 }
 
+/** Éléments dont parle une alerte ou une remarque, par leur référence. */
+function ItemLinks({ ctx, ids }: { ctx: ProjectContext; ids: readonly string[] | undefined }) {
+  return (ids ?? []).map((id) => {
+    const item = ctx.items.find((i) => i.id === id);
+    return (
+      item && (
+        <Fragment key={id}>
+          {' '}
+          <button type="button" className="link-button small" title={item.title} onClick={() => ctx.openItem(id)}>
+            {item.ref}
+          </button>
+        </Fragment>
+      )
+    );
+  });
+}
+
+function AlertList({ ctx, alerts }: { ctx: ProjectContext; alerts: readonly BudgetAlert[] }) {
+  return (
+    <ul className="finance-alerts">
+      {alerts.map((a, k) => (
+        <li key={k} className={`finance-alert-${a.level}`}>
+          <span className={`finance-flag finance-flag-${a.level}`}>{budgetAlertLabel(a)}</span> {a.message}
+          {a.itemId && (
+            <>
+              {' '}
+              <button type="button" className="link-button small" onClick={() => ctx.openItem(a.itemId!)}>
+                Ouvrir la fiche
+              </button>
+            </>
+          )}
+          <ItemLinks ctx={ctx} ids={a.itemIds} />
+        </li>
+      ))}
+    </ul>
+  );
+}
+
+/** Ce que le budget ne compte pas, sans que ce soit une alerte (D-1456, D-1460). */
+function Remarks({ ctx, summary }: { ctx: ProjectContext; summary: BudgetSummary }) {
+  return (summary.remarks ?? []).map((r, k) => (
+    <p key={k} className="muted small" data-finance="remarque">
+      {r.message}
+      <ItemLinks ctx={ctx} ids={r.itemIds} />
+    </p>
+  ));
+}
+
 export function BudgetTab({ ctx }: { ctx: ProjectContext }) {
   const concerns = (n: ChangeNotice[]) => n.some((x) => x.projectId === ctx.project.id);
   const q = useQuery(() => call('finance.budget', { projectId: ctx.project.id }), [ctx.project.id], concerns);
@@ -183,6 +231,8 @@ export function BudgetTab({ ctx }: { ctx: ProjectContext }) {
         <VatSetting project={ctx.project} def={ctx.method.definition} items={ctx.items} />
         <div data-finance="lignes">
           <EmptyState title="Aucune ligne budgétaire">Les totaux et la prévision paraissent dès la première ligne.</EmptyState>
+          {s.alerts.length > 0 && <AlertList ctx={ctx} alerts={s.alerts} />}
+          <Remarks ctx={ctx} summary={s} />
         </div>
       </div>
     );
@@ -217,35 +267,9 @@ export function BudgetTab({ ctx }: { ctx: ProjectContext }) {
         {s.alerts.length === 0 ? (
           <p className="muted small">{seenOverruns === 0 ? 'Aucun dépassement.' : `Aucune alerte nouvelle ; ${plural(seenOverruns, 'dépassement déjà vu', 'dépassements déjà vus')}, plus bas.`}</p>
         ) : (
-          <ul className="finance-alerts">
-            {s.alerts.map((a, k) => (
-              <li key={k} className={`finance-alert-${a.level}`}>
-                <span className={`finance-flag finance-flag-${a.level}`}>{budgetAlertLabel(a)}</span> {a.message}
-                {a.itemId && (
-                  <>
-                    {' '}
-                    <button type="button" className="link-button small" onClick={() => ctx.openItem(a.itemId!)}>
-                      Ouvrir la fiche
-                    </button>
-                  </>
-                )}
-                {a.itemIds?.map((id) => {
-                  const item = ctx.items.find((i) => i.id === id);
-                  return (
-                    item && (
-                      <Fragment key={id}>
-                        {' '}
-                        <button type="button" className="link-button small" title={item.title} onClick={() => ctx.openItem(id)}>
-                          {item.ref}
-                        </button>
-                      </Fragment>
-                    )
-                  );
-                })}
-              </li>
-            ))}
-          </ul>
+          <AlertList ctx={ctx} alerts={s.alerts} />
         )}
+        <Remarks ctx={ctx} summary={s} />
       </section>
 
       <BudgetOverrunSection projectId={ctx.project.id} summary={s} def={def} onOpenItem={ctx.openItem} />

@@ -6,6 +6,7 @@ export * from './agreement';
 export * from './payments';
 export * from './invoice-pay';
 export * from './follow-up';
+export * from './same-number';
 export * from './gestures';
 export * from './order-amount';
 export * from './credit-notes';

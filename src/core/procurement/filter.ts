@@ -20,7 +20,12 @@ export function reduceProcurementSummary(s: ProcurementSummary, reads: (id: stri
       .map((p) => ({ ...p, contractId: link(p.contractId), budgetLineId: link(p.budgetLineId), previousId: link(p.previousId), supplier: supplier(p.supplier) })),
     suppliers: s.suppliers.filter((x) => reads(x.id)),
     orders: s.orders.filter((o) => reads(o.id)),
-    invoices: s.invoices.filter((f) => reads(f.id)),
+    invoices: s.invoices
+      .filter((f) => reads(f.id))
+      .map(({ sameNumber, ...f }) => {
+        const same = (sameNumber ?? []).filter(reads);
+        return same.length > 0 ? { ...f, sameNumber: same } : f;
+      }),
     orderLines: s.orderLines.filter((l) => reads(l.id)).map((l) => ({ ...l, orderId: link(l.orderId) })),
     receipts: s.receipts
       .filter((x) => reads(x.id))

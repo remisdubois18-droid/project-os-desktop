@@ -581,6 +581,7 @@ Une dépense suit une autre règle ? Ouvrez sa fiche, puis **Changer la TVA de c
 **À savoir :**
 
 - Les montants écrits dans les fiches ne changent jamais. Seul l’affichage est converti.
+- Dans une fiche, le nom de chaque montant dit comment l’écrire : **(€ HT)** ou **(€ TTC)**.
 - Un article reprend la TVA de sa commande, un avenant celle de son marché.
 - Une facture se paie toujours en TTC, même dans un projet suivi en HT. Un accord porte aussi sur le TTC.
 - Chaque montant converti est arrondi au centime. Un écart qui vient de cet arrondi n’ouvre aucune alerte.
@@ -597,7 +598,9 @@ Dans la Méthode par phases, une commande ou une facture a un champ **Ligne budg
 Une facture sans date de paiement n’est pas comptée comme payée. Un devis n’est jamais compté. Les pièces annulées non plus.
 
 Une facture sans ligne prend celle de sa commande. Si sa commande n’en a pas non plus, le budget l’écrit dans ses alertes, avec la somme qui manque et un lien vers la facture.
-Ouvrez-la, puis choisissez sa **Ligne budgétaire**.
+Ouvrez-la, puis choisissez sa **Ligne budgétaire**. Une commande ou une facture encore à payer, sans ligne, est rappelée sous les alertes.
+
+Annuler une ligne ou une facture déjà payée retire sa somme du payé. Un message le dit avant le changement de statut, puis une alerte reste dans le budget.
 
 Sous la ligne, une phrase donne le nombre de commandes, le montant facturé et la part payée.
 
@@ -1398,7 +1401,7 @@ Le tableau de bord du projet résume les risques, le budget et les marchés. Vou
 |---|---|---|
 | **Risques principaux** | Le nombre de risques ouverts et les cinq plus critiques, avec la personne en charge | **Voir la matrice et le registre** |
 | **Budget** | Le prévu, le commandé, le payé, l’enveloppe et les quatre premières alertes | **Voir le budget détaillé** |
-| **Marchés et achats** | Le nombre de marchés ouverts, leur consommé, leur facturé et quatre alertes au plus | **Voir les marchés et achats** |
+| **Marchés et achats** | Le nombre de marchés ouverts, leur consommé, leur facturé, ce qui reste à payer et quatre alertes au plus | **Voir les marchés et achats** |
 
 La place de ces encarts dépend de la méthode :
 
@@ -1410,6 +1413,7 @@ La place de ces encarts dépend de la méthode :
 - Un encart paraît seulement si la méthode du projet suit ce sujet.
 - L’encart des risques ne compte pas les opportunités. Il dit aussi combien de risques n’ont pas de cotation complète.
 - Dans l’encart des marchés, le **consommé** est le plus grand des deux montants : commandé ou facturé.
+- **Factures à payer** compte celles qui ont leur bon à payer, et ce qu’il reste à payer dessus. Celles à vérifier sont comptées à part.
 - **Exporter…** met toutes les alertes dans le fichier, même celles que l’encart n’affiche pas.
 - Dans ce fichier, une ligne payée au-delà de sa commande est notée « Dépassement à expliquer » ou « Dépassement du commandé ».
   La première demande une cause, la seconde non.
@@ -1508,6 +1512,12 @@ montre alors ses paiements et ce qui reste.
 
 La date d’un paiement ne peut pas être à venir. Écrite d’avance dans la fiche, elle ouvre une alerte : la somme compte déjà dans le payé.
 
+**Le montant augmente après le paiement ?** La facture redevient à payer, pour la différence seulement. Redonnez l’accord si l’application le demande, puis cliquez sur **Payer le reste…** :
+le premier paiement garde sa date et sa somme.
+
+**Deux factures ont le même numéro et le même fournisseur ?** Chacune nomme l’autre, et la fenêtre de paiement le rappelle. Annulez celle qui est en trop, ou cliquez sur
+**Ce n’est pas un doublon**.
+
 Si un montant change après l’accord, l’application le signale. Cliquez sur **Redonner l’accord…** si le nouveau montant vous convient.
 
 | Champ | Ce qu’il fait |
@@ -1588,6 +1598,9 @@ En haut du suivi, la liste **Alertes** réunit celles de tous les marchés. **Ou
 | **Attention** | Une commande est passée ou une facture est reçue alors que le marché n’est pas encore signé |
 | **Attention** | La date de paiement d’une facture est écrite, mais son statut n’a pas suivi, ou cette date est à venir |
 | **Alerte** | L’échéance de paiement d’une facture est passée |
+| **Attention** | Le montant d’une facture a augmenté après son paiement, ou son numéro sert deux fois chez le même fournisseur |
+| **Attention** | Une facture payée est annulée, ou sa commande l’est |
+| **Attention** | L’acompte ou les pénalités dépassent la facture |
 | **Attention** | Une livraison est en retard, une retenue est à rendre, un ancien matériel n’est pas repris, ou un numéro de série sert deux fois |
 | **Attention**, si la méthode le règle | Le plafond ou le préavis approche, le montant ou la part des avenants atteint la limite fixée |
 

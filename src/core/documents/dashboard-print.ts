@@ -30,7 +30,7 @@ import { applyOverlay, composedCardIds, ownChartId } from '../ui/dashboard';
 import type { DashboardOverlay } from '../ui/layout';
 import { formatMoney } from '../finance/format';
 import { paidOverrunAlertLabel } from '../finance/budget-export';
-import { procurementCockpitFigures } from '../procurement/screen';
+import { procurementCockpitFigures, toPayText } from '../procurement/screen';
 import { complianceFigures, complianceOverview } from '../compliance/compute';
 import { resolveComplianceConfig } from '../compliance/config';
 import { followupsFigures, followupsOverview } from '../followups/compute';
@@ -398,7 +398,7 @@ function procurementTables(s: ProcurementSummary | undefined): PrintTable[] {
         ['Marchés ouverts', String(f.openContracts)],
         ['Consommé (marchés ouverts)', amount(f.consumed)],
         ['Facturé (marchés ouverts)', amount(f.invoiced)],
-        ...(f.toPay ? [['Factures non payées', `${f.toPay.count} (${amount(f.toPay.amount)})`]] : []),
+        ...(f.toPay ? [['Factures à payer', toPayText(f.toPay, f.currency)]] : []),
         ...(f.toReceive !== null ? [['Commandes à recevoir', String(f.toReceive)]] : []),
       ],
     },

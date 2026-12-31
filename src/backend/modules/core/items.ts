@@ -14,6 +14,7 @@ import { applyFieldPatch, missingRequired, withoutToday } from '../../../core/do
 import { dependentIssues } from '../../../core/domain/field-rules';
 import { evaluateRules } from '../../../core/domain/rules';
 import { findType, findWorkflow, stateCategory } from '../../../core/domain/method-model';
+import { ProjectMoney } from '../../../core/procurement/passage-warning';
 import { futureDecisionWarning } from '../../../core/decisions/future-date';
 import { campaignWarning } from '../../../core/quality/campaigns';
 import { waveWarning } from '../../../core/rollout/waves';
@@ -539,22 +540,31 @@ export class ItemService {
     });
   }
 
-  availableTransitions(id: string): TransitionOption[] {
+  /** `money` : calculs partagés entre les éléments d'une même demande, par projet. */
+  availableTransitions(id: string, money = new Map<string, ProjectMoney>()): TransitionOption[] {
     const item = this.get(id);
-    const { def, type } = this.context(item.projectId, item.typeKey);
+    const { project, def, type } = this.context(item.projectId, item.typeKey);
     const workflow = findWorkflow(def, type.key);
     if (!workflow || item.deletedAt) return [];
     const options = transitionOptions(workflow, item, type.fields, type.key, itemLinkedResolver(this.s, def, item), passageWhoOf(this.s, def, item.projectId, () => this.lastStateAuthor(item)));
     // Une vague ou une campagne se termine quand même avec des lignes ouvertes, des tests en échec… ; une décision se prend avec une date à venir. La personne le sait avant (D-864, D-1379, D-1384).
     const items = () => this.listReadable({ projectId: item.projectId });
     const warning = waveWarning(def, item, items) ?? campaignWarning(def, item, items) ?? futureDecisionWarning(def, item, toIsoDate(new Date(this.s.now())));
-    return warning === null ? options : options.map((o) => (stateCategory(def, type.key, o.to) === 'done' ? { ...o, warning } : o));
+    // De l'argent déjà payé quitte les totaux avec ce qui est annulé, et une facture se paie parfois deux fois (D-1456, D-1461).
+    const sums = money.get(item.projectId) ?? new ProjectMoney(def, project.fields, toIsoDate(new Date(this.s.now())), items);
+    money.set(item.projectId, sums);
+    return options.map((o) => {
+      const to = stateCategory(def, type.key, o.to);
+      const told = (to === 'done' ? warning : null) ?? sums.warning(item, to);
+      return told === null ? o : { ...o, warning: told };
+    });
   }
 
   listTransitions(ids: readonly string[]): { id: string; options: TransitionOption[] }[] {
+    const money = new Map<string, ProjectMoney>();
     return [...new Set(ids)].flatMap((id) => {
       try {
-        return [{ id, options: this.availableTransitions(id) }];
+        return [{ id, options: this.availableTransitions(id, money) }];
       } catch (e) {
         // Une ligne disparue ne prive pas les autres de leurs boutons : l'écran la redemande seule, et dit son refus.
         if (e instanceof PosError) return [];
