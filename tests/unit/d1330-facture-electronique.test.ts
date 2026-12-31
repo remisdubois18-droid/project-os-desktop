@@ -212,5 +212,7 @@ describe('ce qui se retrouve seul', () => {
     expect(double(piece('fa-1', 'invoice', 'Avoir sur Facture F-2026-118', { credit: true }))).toBeNull();
     expect(guessEInvoice(def, s([piece('fa-1', 'invoice', 'Facture F-7'), piece('av-1', 'invoice', 'Avoir sur F-7', { credit: true })]), [], [], read({ type: '381', previous: 'F-7' }))).toMatchObject({ originalId: 'fa-1', double: null });
     expect([cites('F-1184', 'F-118'), cites('n° F-118, écrans', 'f-118')]).toEqual([false, true]);
+    // Une référence d'un ou deux signes se retrouve seule, pas au milieu d'un texte.
+    expect([cites('12', '12'), cites('Lot 12', '12'), cites('', '')]).toEqual([true, false, false]);
   });
 });

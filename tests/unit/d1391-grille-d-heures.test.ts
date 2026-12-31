@@ -36,6 +36,10 @@ describe('D-1391 — côte à côte et chevauchements', () => {
     const lanes = lanesOf([block('a', '09:00', '10:00'), block('b', '09:30', '10:30'), block('c', '10:00', '11:00'), block('d', '14:00', '15:00')]);
     expect(Object.fromEntries(lanes)).toEqual({ a: { lane: 0, lanes: 2 }, b: { lane: 1, lanes: 2 }, c: { lane: 0, lanes: 2 }, d: { lane: 0, lanes: 1 } });
   });
+  it('ce qui commence quand tout le reste finit reprend toute la largeur', () => {
+    const lanes = lanesOf([block('a', '09:00', '10:00'), block('b', '09:30', '10:00'), block('c', '10:00', '11:00')]);
+    expect(Object.fromEntries(lanes)).toEqual({ a: { lane: 0, lanes: 2 }, b: { lane: 1, lanes: 2 }, c: { lane: 0, lanes: 1 } });
+  });
   it('deux tâches de cinq minutes qui se suivent ne se recouvrent pas à l’écran', () => {
     expect([...lanesOf([block('a', '09:00', '09:05'), block('b', '09:05', '09:10')]).values()]).toEqual([{ lane: 0, lanes: 2 }, { lane: 1, lanes: 2 }]);
   });

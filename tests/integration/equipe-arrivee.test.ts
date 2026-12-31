@@ -3,6 +3,7 @@ import { mkdirSync } from 'node:fs';
 import { join } from 'node:path';
 import { describe, expect, it } from 'vitest';
 import { admet, ana, env, equipeAssemblee, membre, ordinateur, passage, profil, tour, type Ordinateur } from '../helpers/equipe-assemblee';
+import { dansJours } from '../helpers/jours-a-venir';
 
 equipeAssemblee();
 
@@ -155,7 +156,7 @@ describe('projet déjà présent des deux côtés', () => {
   }
 
   it('prêté : ni l’un ni l’autre ne le partage avant le retour', async () => {
-    const { bo, projet } = await remis('2027-06-30');
+    const { bo, projet } = await remis(dansJours(180));
     await expect(partage(ana, bo, projet)).rejects.toThrow('Ce projet est prêté à Bo.');
     await expect(partage(bo, ana, projet)).rejects.toThrow('Ce projet vous est prêté par Ana.');
   });
@@ -183,7 +184,7 @@ describe('projet déjà présent des deux côtés', () => {
   });
 
   async function rendu() {
-    const { bo, projet } = await remis('2027-06-30');
+    const { bo, projet } = await remis(dansJours(180));
     const { folderPath, fileName } = await bo.call('projectfile.handBack', { projectId: projet, plain: true });
     await recoit(ana, join(folderPath, fileName), 'Bo');
     await partage(ana, bo, projet);
