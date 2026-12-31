@@ -490,6 +490,16 @@ copier-coller au lieu de diffuser ; accès à ses projets depuis n'importe quel 
 | D-1502 | Le lien d’une réunion s’écrit sans « https:// », et le lieu d’une invitation reçue est repris | Audit du 31/12, corrections demandées par le propriétaire, forme choisie par la session, réversible. [détail](decisions/D-1502.md) |
 | D-1503 | Une date écrite dans un fichier ou un message est celle de l’ordinateur | Audit du 31/12, corrections demandées par le propriétaire, forme choisie par la session, réversible. [détail](decisions/D-1503.md) |
 | D-1504 | Les mots d’une réunion et d’une visite disent ce qui est sûr | Audit du 31/12, corrections demandées par le propriétaire, forme choisie par la session, réversible. [détail](decisions/D-1504.md) |
+| D-1505 | « Ma journée » montre d'abord le travail du jour | Audit du 31/12, choix de la session, réversible. [détail](decisions/D-1505.md) |
+| D-1506 | Un geste trouvé par la recherche mène à la page qui le porte | Idem. [détail](decisions/D-1506.md) |
+| D-1507 | Entrée ouvre la première réponse | Idem. [détail](decisions/D-1507.md) |
+| D-1508 | « Charge partagée » ne doute plus d'une personne connue | Idem. [détail](decisions/D-1508.md) |
+| D-1509 | Le titre garde sa place, un retard s'écrit en court et en ambre | Idem. [détail](decisions/D-1509.md) |
+| D-1510 | Une rubrique porte le nom de ce qu'elle contient | Idem. [détail](decisions/D-1510.md) |
+| D-1511 | Le contenu principal d'abord, un seul défilement par page | Idem. [détail](decisions/D-1511.md) |
+| D-1512 | L'application reste utilisable sur la moitié d'un écran | Idem. [détail](decisions/D-1512.md) |
+| D-1513 | Les mots, les comptes et l'enregistrement disent la même chose partout | Idem. [détail](decisions/D-1513.md) |
+| D-1514 | Un seul geste principal par page, un départ plus léger | Idem. [détail](decisions/D-1514.md) |
 | D-1515 | Les fichiers produits se lisent avec un lecteur d’écran : PDF balisés, vrais titres et langue dans les fichiers Word | Audit du 31/12, corrections demandées par le propriétaire, forme choisie par la session, réversible. [détail](decisions/D-1515.md) |
 | D-1516 | À 400 %, aucune des cinq parties ne défile de côté | Audit du 31/12, corrections demandées par le propriétaire, forme choisie par la session, réversible. [détail](decisions/D-1516.md) |
 | D-1517 | Une action se nomme pareil dans le Journal et dans l’Historique d’un projet, jamais par son code | Audit du 31/12, corrections demandées par le propriétaire, forme choisie par la session, réversible. [détail](decisions/D-1517.md) |
