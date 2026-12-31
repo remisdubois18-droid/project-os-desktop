@@ -7,7 +7,7 @@ import { deliverableMove } from '../../../core/deliverables/follow-up';
 import { toIsoDate } from '../../../core/domain/dates';
 import { findType, findWorkflow } from '../../../core/domain/method-model';
 import { findsName } from '../../../core/domain/person-name';
-import { itemWritable } from '../../../core/domain/project-writable';
+import { itemRightNote, itemWritable } from '../../../core/domain/project-writable';
 import { declinedStateOf, DOOR_NOTES, expectedAt, GUEST_STATUS_LABELS, guestFigures, guestsOverview, inOrder, isAtDoor, programmeOverview, resolveGuestsConfig, toInvite, type GuestRow, type GuestsPart, type GuestStatus } from '../../../core/guests';
 import { call } from '../../api/client';
 import { formatDate } from '../../components/dates';
@@ -17,6 +17,7 @@ import { PageActions } from '../../components/page-actions';
 import { RegisterExportButton } from '../../components/print/RegisterExportButton';
 import { SpaceCard } from '../../components/SpaceCard';
 import { plural } from '../../components/text';
+import { TwinCardsNotice } from '../../components/TwinCardsNotice';
 import { Badge, Button, EmptyState, ErrorBanner, FormField, Tabs } from '../../components/ui';
 import { useRunner } from '../../components/use-runner';
 import type { ProjectContext } from '../types';
@@ -290,6 +291,17 @@ export function GuestsTab({ ctx }: { ctx: ProjectContext }) {
         </p>
       </MoreHelp>
       {guests && guests.counts.guests > 0 && <KeyFigures figures={guestFigures(guests)} label="Invités en bref" testId="invites" />}
+      {mayGuest && guests && (
+        <TwinCardsNotice
+          module="guests"
+          project={ctx.project}
+          items={ctx.items}
+          nameOf={(i) => String(i.fields[part!.nameField] || i.title)}
+          lead={(n) => plural(n, 'personne est notée deux fois', 'personnes sont notées deux fois')}
+          whyNot={(i) => itemRightNote(ctx.project, def, i.typeKey, 'delete')}
+          openItem={ctx.openItem}
+        />
+      )}
       {tabs.length > 1 ? (
         <Tabs tabs={tabs} active={tab} onChange={setTab} label="Programme, invités ou accueil">
           {body()}

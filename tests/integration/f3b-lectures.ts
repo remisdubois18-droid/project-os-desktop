@@ -16,6 +16,9 @@ export const READ_METHODS: ReadonlySet<string> = new Set([
   // D-1406 : même chose pour la liste d'accueil et les arrivées relues.
   'guests.exportDoor',
   'guests.readArrivals',
+  // D-1481 : fiches nées deux fois du même fichier, relues.
+  'guests.twins',
+  'visits.twins',
   'analysis.exportPdf',
   'analysis.get',
   'analysis.list',
@@ -409,6 +412,8 @@ export const READ_METHODS: ReadonlySet<string> = new Set([
   'vault.status',
   'workcal.get',
   'workcal.people',
+  // Jours changés par un collègue (D-1482) : lus dans les envois signés.
+  'workcal.inTeam',
   'workspace.cancelOpening',
   'workspace.close',
   'workspace.current',

@@ -144,6 +144,9 @@ corrige rien. La page n’est pas protégée et porte les noms des invités.
 Une fois les arrivées notées dans Project OS, ouvrez **Reprendre ou effacer** dans la page et touchez **Tout effacer**. Supprimez ensuite les
 fichiers du téléphone. Supprimer la page seule ne suffit pas : les noms ajoutés à la porte resteraient dans son navigateur.
 
+En équipe, deux personnes ont repris le même fichier chacune sur son ordinateur ? Un avis nomme les fiches en double. Cliquez sur **Garder** devant celle
+qui reste : l’autre va à la corbeille.
+
 **À savoir :**
 
 - Dans un tableau collé, un prénom et un nom rangés dans deux colonnes sont réunis. Sans titres, vérifiez la case **La deuxième colonne

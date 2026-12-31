@@ -966,7 +966,8 @@ class Pass {
     const projectId = this.projects.get(e.scope) ?? null;
     // Les écrans relisent la liste des personnes quand l'Espace de travail change.
     const kind = e.table.name === 'events' ? String(row.entity_kind) : isCardTable(e.table.name) || e.table.name === CITED || e.table.scope === 'admins' ? 'workspace' : 'project';
-    const notice: ChangeNotice = e.table.name === 'events' ? { entityKind: kind as EntityKind, entityId: String(row.entity_id), projectId, action: String(row.action) } : { entityKind: kind as EntityKind, entityId: projectId ?? 'team', projectId, action: 'updated' };
+    const days = workdaysNotice(e.table.name, row, projectId);
+    const notice: ChangeNotice = days ?? (e.table.name === 'events' ? { entityKind: kind as EntityKind, entityId: String(row.entity_id), projectId, action: String(row.action) } : { entityKind: kind as EntityKind, entityId: projectId ?? 'team', projectId, action: 'updated' });
     const text = JSON.stringify(notice);
     if (this.told.has(text)) return;
     this.told.add(text);
@@ -1020,6 +1021,15 @@ interface Aside {
   by_key: string | null;
   wanted: string;
 }
+
+/** Des jours de travail arrivés s'annoncent comme ceux d'ici : les écrans qui comptent avec eux se relisent (D-1480). */
+function workdaysNotice(table: string, row: Row, projectId: string | null): ChangeNotice | null {
+  if (table.startsWith('workcal_team')) return { entityKind: 'workcal_team', entityId: 'workcal_team', projectId, action: 'workcal.team_set' };
+  if (table === 'workcal_project_days') return { entityKind: 'workcal_project', entityId: String(row.project_id), projectId, action: 'workcal.project_set' };
+  if (table === 'workcal_people' || table.startsWith('workcal_person_')) return { entityKind: 'workcal_person', entityId: String(row.person ?? row.id), projectId, action: 'workcal.person_set' };
+  return null;
+}
+
 const DISPUTED: ReadonlySet<string> = new Set(['number', 'text', 'twin']);
 /** La ligne attend un parent, ou a vidé l'une de ces colonnes faute de lui. */
 const citesIn = (a: Aside, columns: readonly string[]): boolean => a.reason === 'parent' || columns.some((c) => a.wanted.includes(`"${c}":`));

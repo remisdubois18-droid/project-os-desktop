@@ -6,7 +6,8 @@
  * n'ajoute aucune lecture au tableau de bord. Les écrans de CAL-d à CAL-j l'importent ; aucun écran n'est livré par CAL-b.
  */
 import type { ApiParams } from '../../core/contracts/api';
-import type { WorkcalState } from '../../core/contracts/api/workcal';
+import type { WorkcalInTeam, WorkcalState } from '../../core/contracts/api/workcal';
+import type { ChangeNotice } from '../../core/contracts/entities';
 import { calendarsForProject, LentCopyError, projectsWithDays } from '../../core/domain/workcal-lent';
 import { calendarFor, calendarsOf, type ResolvedCalendar, type WorkcalCalendars } from '../../core/domain/workcal-resolve';
 import { call } from './client';
@@ -80,6 +81,12 @@ export async function loadCalendarsByProject(): Promise<CalendarsByProject> {
   }
   return { common: calendarsOf(state), byProject, state };
 }
+
+/** Ce que l'équipe sait des jours des personnes (D-1482) : qui les a changés, qui peut le faire. Sert à la page des jours et aux « Rappels ». */
+export const readWorkdaysInTeam = (): Promise<WorkcalInTeam> => call('workcal.inTeam');
+const inTeamAgain = (notices: ChangeNotice[]): boolean => notices.some((n) => n.projectId === null);
+export const useWorkdaysNews = (): QueryState<WorkcalInTeam> => useQuery(readWorkdaysInTeam, [], inTeamAgain);
+export const useWorkdaysInTeam = (): WorkcalInTeam | undefined => useWorkdaysNews().data;
 
 /** Chargement avec rafraîchissement après un changement des jours de travail. */
 export function useWorkcal(): QueryState<WorkcalView> {

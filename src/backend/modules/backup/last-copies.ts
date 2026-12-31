@@ -142,7 +142,7 @@ export function watchBackup(db: Db) {
           .all<{ name: string | null }>(
             `SELECT file_name AS name FROM card_files WHERE sha256 = ? UNION SELECT file_name FROM meeting_attachments WHERE sha256 = ?
              UNION SELECT json_extract(e.data, '$.original.fileName') FROM stored_contents c JOIN document_versions v ON v.id = c.owner_id JOIN events e ON e.entity_id = v.document_id
-              WHERE c.use = ? AND c.sha256 = ? AND json_extract(e.data, '$.original.versionId') = v.id
+              WHERE c.use = ? AND c.sha256 = ? AND e.action IN ('documents.imported', 'documents.version_imported') AND json_extract(e.data, '$.original.versionId') = v.id
              UNION SELECT 'Fichier mis de côté à la reprise d’un projet' FROM project_files_aside WHERE sha256 = ?`,
             sha256, sha256, DOCUMENT_USES.original, sha256, sha256,
           )

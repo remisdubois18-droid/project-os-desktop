@@ -13,6 +13,8 @@ function createHandlers(ctx: ModuleContext): Handlers<keyof VisitsApi & string> 
     'visits.exportSheet': (p) => svc().exportSheet(p),
     'visits.readNotes': (p) => svc().readNotes(p),
     'visits.importNotes': (p) => svc().importNotes(p),
+    'visits.twins': (p) => svc().twins(p.projectId),
+    'visits.keepTwins': (p) => svc().keepTwins(p),
   };
 }
 

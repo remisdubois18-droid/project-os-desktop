@@ -1,5 +1,6 @@
 /** Brouillon de la fenêtre « Jours de travail du projet » (D-1367), sans React : mêmes formes et mêmes contrôles que les jours d'une personne. */
 import type { WorkcalProjectDays } from '../../../core/contracts/api/workcal';
+import { mergeSpans, mergeValue } from '../../../core/domain/workcal-merge';
 import { formatDate } from '../../components/dates';
 import { draftOf, draftProblem, emptyRhythm, paramsOfDraft, type PersonDraft, type RhythmDraft, type SpanDraft } from './people-workdays-messages';
 
@@ -28,6 +29,20 @@ export function draftOfProject(days: WorkcalProjectDays): ProjectDraft {
 export function paramsOfProjectDraft(d: ProjectDraft): WorkcalProjectDays {
   const { rhythms, off, worked } = paramsOfDraft(asPerson(d));
   return { rhythm: rhythms[0]?.rhythm ?? null, closed: off, worked, openOnClosures: d.openOnClosures, openOnHolidays: d.openOnHolidays, everyone: d.ownWeek && d.everyone };
+}
+
+/** Les jours du projet viennent d'être changés ailleurs pendant une saisie : l'état reçu, et ce que la personne en a changé (D-1480). */
+export function rebaseProjectDraft(draft: ProjectDraft, was: WorkcalProjectDays, now: WorkcalProjectDays): ProjectDraft {
+  const [base, next] = [draftOfProject(was), draftOfProject(now)];
+  return {
+    ownWeek: mergeValue(base.ownWeek, draft.ownWeek, next.ownWeek),
+    week: mergeValue(base.week, draft.week, next.week),
+    everyone: mergeValue(base.everyone, draft.everyone, next.everyone),
+    openOnClosures: mergeValue(base.openOnClosures, draft.openOnClosures, next.openOnClosures),
+    openOnHolidays: mergeValue(base.openOnHolidays, draft.openOnHolidays, next.openOnHolidays),
+    closed: mergeSpans(base.closed, draft.closed, next.closed),
+    worked: mergeSpans(base.worked, draft.worked, next.worked),
+  };
 }
 
 /** Phrase de refus avant l'envoi ; `null` : rien à dire. */
