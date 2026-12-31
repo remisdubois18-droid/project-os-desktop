@@ -33,6 +33,7 @@ import { formatMoney, roundAmount } from '../finance/format';
 import { withUnit } from '../domain/spacing';
 import { amountRoundings, invoiceAmounts, num, orderPending } from './amounts';
 import { CREDIT_LABEL, isCreditNote } from './credit-notes';
+import { openedInvoices } from './invoice-pay';
 import { installmentsOf, lastPaymentOf } from './payments';
 import { basisCurrency, convertedIds, exceeds, remainder, trackedCurrency, trackedItems, VAT_BASIS_LABELS, vatSlack, type Vat } from '../vat';
 import { computeFollowUp, EMPTY_FOLLOW_UP, type AgreementHistory } from './follow-up';
@@ -124,7 +125,7 @@ export function computeProcurement(def: MethodDefinition, state: ProcurementConf
   if (!config) return emptySummary(def, state, today);
   const currency = trackedCurrency(procurementCurrency(def, config), vat);
   const money = (n: number) => withUnit(formatMoney(n), currency);
-  const written = items.filter((i) => !i.deletedAt);
+  const { items: written, raised } = openedInvoices(config, items.filter((i) => !i.deletedAt), vat);
   // D-1151 : montants dans la base du suivi ; l'accord et le paiement, eux, partent de ce qui est écrit.
   const live = trackedItems(def, written, vat);
   const turned = convertedIds(def, written, vat);
@@ -230,6 +231,7 @@ export function computeProcurement(def: MethodDefinition, state: ProcurementConf
         withoutOrder: cfg.kind === 'invoice' && !!cfg.orderField && previous.id === null,
         followed: null,
         ...(credit ? { credit: true as const } : {}),
+        ...(raised.has(i.id) ? { raised: true as const } : {}),
       };
     })
     .sort(byRef);

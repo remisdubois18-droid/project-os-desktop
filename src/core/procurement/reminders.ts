@@ -10,17 +10,18 @@
  *   l'équipe), comme les revues de risques ; sans calendrier lu, les jours du calendrier.
  * - Le groupe, l'écart et le compte affichés sont posés par `computeReminders` (une seule règle) ; un marché déjà placé dans un groupe
  *   précédent (sa fin proche ou passée) n'y revient pas.
- * - Livraisons attendues et retenues de garantie à rendre (D-774 à D-776) : mêmes règles, passées ou proches ; l'échéance d'une facture est déjà
- *   celle de son type (rôle « échéance »).
+ * - Livraisons attendues, retenues de garantie à rendre (D-774 à D-776) et reste d'une facture augmentée après son paiement (D-1455) : mêmes règles,
+ *   passées ou proches ; l'échéance d'une autre facture est déjà celle de son type (rôle « échéance »).
  * Import des seuls fichiers sans dépendance du centre (`work.ts`, `module-deadlines.ts`) : aucun cycle avec `compute.ts`.
  */
-import type { Item } from '../contracts/entities';
+import type { FieldValues, Item, Link } from '../contracts/entities';
 import type { MethodDefinition } from '../contracts/method';
 import { dayNumber } from '../domain/dates';
 import type { ModuleDeadline } from '../reminders/module-deadlines';
 import { assigneeOf, reminderWork, SOON_DAYS, type CalendarOfPerson } from '../reminders/work';
 import { resolveProcurementConfig } from './config';
 import { computeProcurement } from './compute';
+import { vatOf } from '../vat';
 
 /** Titre de la ligne du centre « Rappels ». */
 export const noticeReminderTitle = (title: string): string => `Préavis du marché : ${title}`;
@@ -28,11 +29,13 @@ export const noticeReminderTitle = (title: string): string => `Préavis du march
 export const deliveryReminderTitle = (title: string): string => `Livraison attendue : ${title}`;
 export const retentionReminderTitle = (title: string): string => `Retenue de garantie à rendre : ${title}`;
 
-export function procurementNoticeDeadlines(def: MethodDefinition, items: readonly Item[], today: string, calOf: CalendarOfPerson | null): ModuleDeadline[] {
+export const restReminderTitle = (title: string): string => `Reste à payer : ${title}`;
+
+export function procurementNoticeDeadlines(def: MethodDefinition, items: readonly Item[], today: string, calOf: CalendarOfPerson | null, _links?: readonly Link[], projectFields: FieldValues = {}): ModuleDeadline[] {
   const state = resolveProcurementConfig(def);
   if (!state.config) return [];
   const byId = new Map(items.map((i) => [i.id, i]));
-  const s = computeProcurement(def, state, [...items], today);
+  const s = computeProcurement(def, state, [...items], today, undefined, vatOf(projectFields));
   const near = (id: string, date: string | null, title: (t: string) => string): ModuleDeadline[] => {
     const it = byId.get(id);
     if (!it || date === null) return [];
@@ -43,10 +46,13 @@ export function procurementNoticeDeadlines(def: MethodDefinition, items: readonl
     }
     return [{ item: it, date, title: title(it.title) }];
   };
+  const raised = new Set(s.pieces.filter((p) => p.raised).map((p) => p.id));
   const cancelled = new Set(s.pieces.filter((p) => p.excluded).map((p) => p.id));
   return [
     ...s.contracts.flatMap((c) => (c.open && c.noticeDaysLeft !== null ? near(c.id, c.noticeDeadline, noticeReminderTitle) : [])),
     ...s.orderLines.flatMap((l) => (!l.excluded && (l.status === 'waiting' || l.status === 'partial') ? near(l.id, l.expected, deliveryReminderTitle) : [])),
     ...s.invoices.flatMap((f) => (!cancelled.has(f.id) && f.retention > 0 && f.retentionReleased === null ? near(f.id, f.retentionDue, retentionReminderTitle) : [])),
+    // Augmentée après son paiement (D-1455) : son statut la dit encore payée, son échéance ordinaire ne se rappelle donc plus.
+    ...s.invoices.flatMap((f) => (!cancelled.has(f.id) && raised.has(f.id) && !f.paid ? near(f.id, f.due, restReminderTitle) : [])),
   ];
 }

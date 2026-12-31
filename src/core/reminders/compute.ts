@@ -6,7 +6,7 @@
 import { withProjectCode } from '../domain/qualified-ref';
 import type { DependencyConflictKind, DependencyEdge } from '../contracts/api/portfolio';
 import type { MeetingHours } from '../contracts/api/meetings';
-import type { Item, Link, PhaseState } from '../contracts/entities';
+import type { FieldValues, Item, Link, PhaseState } from '../contracts/entities';
 import type { MethodDefinition } from '../contracts/method';
 import { computeCockpit } from '../domain/cockpit';
 import { OPEN_STATE_CATEGORIES } from '../domain/dashboard';
@@ -74,6 +74,8 @@ export interface ReminderProject {
   code?: string | null;
   definition: MethodDefinition;
   items: readonly Item[];
+  /** Champs du projet : sa TVA y est réglée (D-1455) ; absents, les montants se lisent tels qu'écrits. */
+  fields?: FieldValues;
   phases?: ReminderPhases | null;
   /** Liens de remplacement des décisions (D-572) ; absents : aucune décision n'est tenue pour remplacée. */
   links?: readonly Link[];
@@ -239,7 +241,7 @@ export function computeReminders(projects: readonly ReminderProject[], today: st
 
     // 6. Échéances des modules : les aides de `MODULE_DEADLINES`, après tous les autres groupes.
     for (const helper of MODULE_DEADLINES) {
-      for (const d of helper(def, items, today, calOf, p.links)) {
+      for (const d of helper(def, items, today, calOf, p.links, p.fields)) {
         if (!byId.has(d.item.id)) continue;
         if (placed.has(d.item.id)) {
           // Somme déjà en retard ou proche : sa ligne dit le justificatif à remettre, s'il y en a un (D-796).

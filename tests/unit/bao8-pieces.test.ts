@@ -57,7 +57,10 @@ describe('BAO-8 4c-3 — branchement des pièces dans `projectBudget`', () => {
     const sansLigne = item('commande', { montant: 4321, date_piece: '2026-05-05' });
     const devis = item('devis', { montant: 50 });
     const items = [l, sansLigne, devis];
-    expect(projectBudget(def, items, {})).toEqual(without(def, items));
+    // D-1460 : la commande sans ligne se dit en remarque ; rien d'autre ne change.
+    const { remarks, ...budget } = projectBudget(def, items, {});
+    expect(budget).toEqual(without(def, items));
+    expect(remarks!.map((r) => r.itemIds)).toEqual([[sansLigne.id]]);
     expect(projectBudget(def, items, {}).lines[0]!.linked).toBeUndefined();
   });
 

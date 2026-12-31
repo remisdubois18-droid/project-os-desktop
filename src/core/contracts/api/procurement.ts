@@ -293,6 +293,8 @@ export interface ProcurementPieceRow {
   installments: ProcurementInstallment[];
   /** Facture payée : somme du dernier paiement, si elle a été écrite (D-818). */
   lastPaid: number | null;
+  /** Facture augmentée après son dernier paiement (D-1455) : il est dans `installments`, `paidDate` est vide et le reste est à payer. */
+  raised?: true | undefined;
   /** Marché lié (retenu) ; null si aucun, supprimé ou d'un type hors du bloc. */
   contractId: string | null;
   /** Ligne budgétaire liée (retenue) ; null sinon. */
@@ -422,6 +424,8 @@ export interface ProcurementInvoiceFollowUp {
   left: number | null;
   /** `null` : pas de « bon à payer », ou montant inchangé depuis. */
   agreementChange: ProcurementAgreementChange | null;
+  /** Factures du projet qui portent le même numéro chez le même fournisseur, doublon non écarté (D-1461). Absent : aucune. */
+  sameNumber?: string[];
   /** TVA gérée (D-1153) : ce qui se paie, en TTC. Absent : les montants ci-dessus. */
   pay?: ProcurementInvoicePay;
 }
@@ -480,6 +484,11 @@ export type ProcurementAlertKind =
   | 'paid_not_closed'
   | 'agreement_changed'
   | 'paid_over_due'
+  | 'paid_short'
+  | 'paid_cancelled'
+  | 'paid_on_cancelled'
+  | 'deposit_over'
+  | 'same_number'
   | 'paid_ahead'
   | 'retention_due'
   | 'delivery_late'
@@ -580,7 +589,12 @@ export interface ProcurementBudgetFeed {
   lines: ProcurementFeedLine[];
   unattached: ProcurementFeedSource[];
   /** D-1219 : factures payées liées à aucune ligne, ni par elles-mêmes ni par leur commande, avec ce qui en est payé. */
-  unattachedPaid: { itemId: string; amount: number }[];
+  unattachedPaid: { itemId: string; amount: number; /** Annulée après un paiement (D-1456), liée ou non à une ligne. */ cancelled?: true }[];
+  /**
+   * D-1460 : ce qui reste à payer sur des pièces liées à aucune ligne. Une commande passée y est pour elle et ses factures, sans rien compter deux
+   * fois ; une facture sans commande, dès son « bon à payer ».
+   */
+  unattachedOpen: { itemId: string; kind: 'order' | 'invoice'; amount: number }[];
 }
 
 /** Forme du paramètre `extra` de `computeBudget` : celle du contrat du budget, reprise telle quelle (une seule forme, CH-12 ; D-274). */

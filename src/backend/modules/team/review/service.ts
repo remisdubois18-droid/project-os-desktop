@@ -1021,7 +1021,7 @@ export class TeamReview {
       const { rev } = this.s.items.get(id);
       if (one.column === 'title') this.s.items.update({ id, rev, title: String(one.value) });
       else if (one.column === 'phase') this.s.items.update({ id, rev, phase: one.value === null ? null : String(one.value) });
-      else this.s.items.update({ id, rev, fields: { [one.key!]: one.value === null ? null : (JSON.parse(String(one.value)) as string) } });
+      else this.s.items.update({ id, rev, fields: { [one.key!]: one.value === null ? null : (JSON.parse(String(one.value)) as string) }, asWritten: true });
       return;
     }
     if (table === 'people' && one.column === 'name') {

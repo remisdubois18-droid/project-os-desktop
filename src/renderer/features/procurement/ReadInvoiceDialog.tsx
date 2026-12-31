@@ -8,7 +8,7 @@ import type { SupplierCard } from '../../../core/contracts/api/suppliers';
 import { formatDateFr } from '../../../core/domain/dates';
 import { findType } from '../../../core/domain/method-model';
 import { itemWritable } from '../../../core/domain/project-writable';
-import { addCreditNote, eInvoiceBasis, eInvoiceCredit, eInvoiceDeposit, eInvoiceFields, eInvoiceOddDue, eInvoiceTitle, guessEInvoice, sameCurrency } from '../../../core/procurement';
+import { acceptedNumber, addCreditNote, eInvoiceBasis, eInvoiceCredit, eInvoiceDeposit, eInvoiceFields, eInvoiceOddDue, eInvoiceTitle, guessEInvoice, sameCurrency } from '../../../core/procurement';
 import { supplierKey } from '../../../core/suppliers';
 import { bareCurrency, vatOf, type VatBasis } from '../../../core/vat';
 import { call, withBatch } from '../../api/client';
@@ -133,7 +133,9 @@ function ReadInvoiceDialog({ ctx, s, config, typeKey, invoice: inv, sourcePath, 
             basis: chosen,
           };
           if (credit) return addCreditNote(c, ctx.project.id, cfg, ctx.items.find((i) => i.id === original) ?? null, eInvoiceCredit(def, cfg, vat, inv, choice), vat);
-          return c('items.create', { projectId: ctx.project.id, typeKey, title: eInvoiceTitle(inv), fields: eInvoiceFields(def, cfg, vat, inv, { ...choice, amounts, deposit }) });
+          const written = { typeKey, title: eInvoiceTitle(inv), fields: eInvoiceFields(def, cfg, vat, inv, { ...choice, amounts, deposit }) };
+          // « L'ajouter quand même » : la personne a vu l'autre facture, l'alerte du doublon ne la lui redit pas.
+          return c('items.create', { projectId: ctx.project.id, ...written, fields: { ...written.fields, ...(twice ? acceptedNumber(def, written) : {}) } });
         });
         // Le fichier se joint à la facture une fois créée, sans rendre la main : s'il ne se copie pas, la facture reste et la personne le sait.
         await call('cardfile.add', { itemId: x.id, sourcePath }).catch(() => {
