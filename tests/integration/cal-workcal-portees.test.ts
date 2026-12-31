@@ -15,11 +15,13 @@ describe('CAL-b : déclarations de portée', () => {
   it('chaque table est répliquée, de portée espace, avec un `id` d’une seule colonne ; aucune classée « carried » par F1A', () => {
     const mod = BACKEND_MODULES.find((m) => m.id === 'workcal')!;
     expect(mod).toBeDefined();
-    expect([...(mod.replication?.replicatedTables ?? [])].sort()).toEqual([...TABLES].sort());
+    expect([...(mod.replication?.replicatedTables ?? [])].sort()).toEqual([...TABLES, 'workcal_project_days'].sort());
     // CAL-i : la copie des jours portée par un prêt est de portée projet directe ; elle n'est pas dans la liste des six tables d'espace.
     expect(mod.tableScopes).toEqual({
       ...Object.fromEntries(TABLES.map((t) => [t, { kind: 'workspace' }])),
       workcal_project_copies: { kind: 'project', project: { column: 'project_id' } },
+      // D-1367 : les jours propres à un projet voyagent avec lui.
+      workcal_project_days: { kind: 'project', project: { column: 'project_id' } },
     });
     const db = new SqliteDb(':memory:');
     try {

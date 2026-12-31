@@ -78,6 +78,7 @@ function withSpan(type: ObjectTypeDef, item: ProjectTemplateItem, span: Template
     scheduling: {
       constraint: c && { ...c, day: c.day === null ? null : inRange(c.day + (c.type === 'snet' || c.type === 'snlt' || c.type === 'mso' ? later : laterEnd)) },
       deadline: s.deadline === null ? null : inRange(s.deadline + laterEnd),
+      ...(s.halves ? { halves: s.halves } : {}),
     },
   };
 }

@@ -65,6 +65,17 @@ describe('BAO-4 étape 2 : le reste à faire dans la charge du projet', () => {
     expect(await w.workload()).toEqual(before);
   });
 
+  it('D-1365 : 80 % achevé, il reste 2 j sur 10 dans la charge du projet et dans la charge partagée ; le tableau « Temps » garde son calcul', async () => {
+    const w = await solo();
+    const a = await w.action('Migration', { responsable: 'Claire', charge: 10, echeance: FAR });
+    await w.app.call('items.setProgress', { id: a.id, percentComplete: 80, actualStart: PAST, actualEnd: null });
+    expect(totals(await w.workload())).toEqual([['Claire', 2, 0]]);
+    const shared = (await w.app.call('portfolio.workload', {})) as SharedWorkload;
+    expect(JSON.stringify(shared)).toContain('10 jours faits à 80 % comptent pour 2');
+    const row = (await w.app.call('timesheets.summary', { projectId: w.alpha })).rows[0]!;
+    expect(row).toMatchObject({ remaining: 10, variance: 0, progress: { percent: 80, left: 2 } });
+  });
+
   it('reste réestimé : il passe avant le calcul ; réestimation retirée : le calcul revient ; élément sans temps : charge entière', async () => {
     const w = await solo();
     const a = await w.action('Migration', { responsable: 'Claire', charge: 10, echeance: FAR });
@@ -156,7 +167,7 @@ describe('BAO-4 relance 6 (R5-D1 b) : la charge partagée du portefeuille suit l
     expect(shared.groups[0]!.unscheduled.map((c) => [c.itemId, c.load])).toEqual([[late.id, 10]]);
     expect(shared.explanations.find((e) => e.includes(PORTFOLIO_LATE))).toContain('avant le 19/11/2026');
     // D15 faite (BAO-5 étape 2, D-267 ; accordé par la coordination, demande D10 de BAO-5) : le portefeuille reprend les restes à faire — la phrase le dit.
-    expect(shared.explanations.some((e) => e.includes('un objet qui a des temps passés ou un reste à faire réestimé (rubrique « Temps ») compte pour son reste à faire'))).toBe(true);
+    expect(shared.explanations.some((e) => e.includes('un objet qui a des temps passés, un reste à faire réestimé ou un « % achevé » compte pour son reste à faire'))).toBe(true);
   });
 
 });

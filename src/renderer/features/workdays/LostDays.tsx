@@ -30,8 +30,8 @@ const spanText = (s: { start: string; end: string }): string => (s.start === s.e
 type Found = { before: WorkcalState; after: WorkcalState; lost: LostDays };
 type Done = { text: string; undos: DatesUndo[]; refs: Map<string, string>; failed?: string };
 
-/** `check` : à appeler après chaque enregistrement ; `node` : à poser sous le bouton d'enregistrement. */
-export function useLostDays(): { check(before: WorkcalState, after: WorkcalState): Promise<void>; node: ReactNode } {
+/** `check` : à appeler après chaque enregistrement ; `node` : à poser sous le bouton d'enregistrement. `only` : le projet dont les jours se règlent. */
+export function useLostDays(only?: string): { check(before: WorkcalState, after: WorkcalState): Promise<void>; node: ReactNode } {
   const [searching, setSearching] = useState(false);
   const [found, setFound] = useState<Found | null>(null);
   const [done, setDone] = useState<Done | null>(null);
@@ -46,7 +46,7 @@ export function useLostDays(): { check(before: WorkcalState, after: WorkcalState
     const mine = ++turn.current;
     setSearching(true);
     try {
-      const lost = await tasksLosingDays(call as CallFn, before, after, toIsoDate(new Date()));
+      const lost = await tasksLosingDays(call as CallFn, before, after, toIsoDate(new Date()), only);
       const some = count(lost) + lost.unread > 0;
       if (mine === turn.current) {
         waiting.current = null;

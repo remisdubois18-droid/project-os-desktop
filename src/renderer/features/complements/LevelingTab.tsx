@@ -93,6 +93,7 @@ export function LevelingTab({ ctx }: { ctx: ProjectContext }) {
   };
   const refOf = (id: string): string => itemById.get(id)?.ref ?? G.OTHER_PROJECT_END;
   const gcall = call as unknown as GanttCall;
+  const atomic = withBatch as unknown as Atomic<GanttCall>;
   const today = toIsoDate(new Date());
 
   /** Résolveur des jours de la charge et jours de chaque élément (sa personne responsable, sinon l'équipe). */
@@ -140,7 +141,7 @@ export function LevelingTab({ ctx }: { ctx: ProjectContext }) {
     const w = levelingWrites(def, result.proposals, checked, currentItem, (item) => calendarOf(item) ?? team);
     if (!w.ok) return setMessage((m) => ({ ...m, text: w.why }));
     void run(async () => {
-      const r = await writeShift(gcall, w.writes, keep, withBatch as unknown as Atomic<GanttCall>);
+      const r = await writeShift(gcall, w.writes, keep, atomic);
       const undo: GanttUndo = { kind: 'shift', steps: r.steps };
       setResult(null);
       if (r.failed && r.rolledBack) return G.shiftRefused(refOf(r.failed.itemId), r.failed.why);
@@ -157,7 +158,7 @@ export function LevelingTab({ ctx }: { ctx: ProjectContext }) {
     const u = message.undo;
     if (!u) return;
     void run(async () => {
-      const r = await undoChange(gcall, u, keep);
+      const r = await undoChange(gcall, u, keep, atomic);
       if (!r.ok) return { text: G.undoRefused(r.why), undo: u };
       const report = r.value;
       return { text: report ? G.undoReport(report.restored, report.kept.map((k) => ({ ref: refOf(k.itemId), why: k.why }))) : G.announceUndone, undo: null };

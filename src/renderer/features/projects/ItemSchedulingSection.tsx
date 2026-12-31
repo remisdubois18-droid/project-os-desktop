@@ -9,10 +9,12 @@ import type { Item, Link } from '../../../core/contracts/entities';
 import type { MethodDefinition } from '../../../core/contracts/method';
 import { dateDrivers, type DateDrivers, type DriverLink, type LatestPlace } from '../../../core/domain/date-drivers';
 import { formatDateFr, toIsoDate } from '../../../core/domain/dates';
-import { effectiveTiming, timingLong, type TimedTask } from '../../../core/domain/link-timing';
+import { halvesOver, halvesText, WHOLE_DAYS, type DayHalves } from '../../../core/domain/day-halves';
+import { effectiveTiming, isMilestoneType, timingLong, type TimedTask } from '../../../core/domain/link-timing';
 import { stateCategory } from '../../../core/domain/method-model';
 import { codedRef, withProjectCode } from '../../../core/domain/qualified-ref';
-import { checkScheduling, CONSTRAINT_LABELS, CONSTRAINT_TYPES, needsDate, NO_CONSTRAINT_LABEL, schedulingOf, type ConstraintType, type TaskScheduling } from '../../../core/domain/task-constraint';
+import { checkScheduling, CONSTRAINT_LABELS, CONSTRAINT_TYPES, hasScheduling, needsDate, NO_CONSTRAINT_LABEL, schedulingOf, storedScheduling, type ConstraintType, type TaskScheduling } from '../../../core/domain/task-constraint';
+import { plural } from '../../../core/domain/text';
 import { planningSpan } from '../../../core/domain/workday-spans';
 import type { WorkCalendar } from '../../../core/domain/workdays';
 import { DEPENDENCY_KIND, REPLACEMENT_END_LABEL, timedTaskOf } from '../../../core/portfolio/dependencies';
@@ -33,17 +35,19 @@ export const SCHEDULING_EDIT = 'Imposer une date…';
 export const SCHEDULING_WHY = 'Pourquoi cette date ?';
 const SCHEDULING_HINT = 'Enregistrer ne déplace pas l’élément. « Recalculer le planning… » applique ensuite la contrainte, après votre accord.';
 const SCHEDULING_IDLE = 'Cette contrainte n’agit plus : les dates suivent les sous-éléments.';
+const SCHEDULING_BOTH_HALVES = 'La tâche tient sur un seul jour : cochez l’une ou l’autre, les deux ensemble comptent la journée entière.';
 const SCHEDULING_PARENT = 'Ses dates suivent ses sous-éléments : seule une date limite se pose ici.';
 
 /** Texte de ce qui est imposé : « Ne pas commencer avant le 04/01/2027. Date limite : 01/02/2027. » */
 export function schedulingSummary(s: TaskScheduling): string {
-  if (!s.constraint && !s.deadline) return SCHEDULING_NONE;
-  return [s.constraint ? `${constraintText(s.constraint)}.` : null, s.deadline ? `Date limite : ${formatDateFr(s.deadline)}.` : null].filter(Boolean).join(' ');
+  if (!hasScheduling(s)) return SCHEDULING_NONE;
+  const halves = s.halves && halvesText(s.halves);
+  return [s.constraint ? `${constraintText(s.constraint)}.` : null, s.deadline ? `Date limite : ${formatDateFr(s.deadline)}.` : null, halves ? `${halves[0]!.toUpperCase()}${halves.slice(1)}.` : null].filter(Boolean).join(' ');
 }
 
-export const showsScheduling = (def: MethodDefinition, item: Item): boolean => planningSpan(def, item) !== null || !!item.constraintType || !!item.deadline;
+export const showsScheduling = (def: MethodDefinition, item: Item): boolean => planningSpan(def, item) !== null || hasScheduling(schedulingOf(item));
 
-const days = (n: number): string => `${n} jour${n > 1 ? 's' : ''} de travail`;
+const days = (n: number): string => plural(n, 'jour de travail', 'jours de travail');
 
 /** Ce que dit la fiche d'une contrainte, après son nom. */
 function constraintLine(c: NonNullable<DateDrivers['constraint']>): string {
@@ -141,7 +145,8 @@ export async function readWhy(item: Item, def: MethodDefinition, projectItems: r
   const spanOf = (i: Item): TimedTask | null => {
     const spans = items.filter((c) => c.parentId === i.id).flatMap((c) => spanOf(c) ?? []);
     if (spans.length === 0) return timedTaskOf(i, def);
-    return { start: spans.map((x) => x.start).sort()[0]!, end: spans.map((x) => x.end).sort().at(-1)!, milestone: false };
+    const bar = { start: spans.map((x) => x.start).sort()[0]!, end: spans.map((x) => x.end).sort().at(-1)! };
+    return { ...bar, milestone: false, halves: halvesOver(spans, bar) };
   };
   // Les liens « fin → début » et « début → début » d'un parent valent pour ses sous-éléments (D-329).
   const parents: Item[] = [];
@@ -165,9 +170,10 @@ interface Draft {
   type: ConstraintType | '';
   date: string;
   deadline: string;
+  halves: DayHalves;
 }
 /** Ce que le formulaire enregistrerait. */
-const schedulingIn = (d: Draft): TaskScheduling => ({ constraint: d.type === '' ? null : { type: d.type, date: needsDate(d.type) ? d.date || null : null }, deadline: d.deadline || null });
+const schedulingIn = (d: Draft): TaskScheduling & { halves: DayHalves } => ({ constraint: d.type === '' ? null : { type: d.type, date: needsDate(d.type) ? d.date || null : null }, deadline: d.deadline || null, halves: d.halves });
 
 export function ItemSchedulingSection({ item, def, items, readOnly = false }: { item: Item; def: MethodDefinition; items: readonly Item[]; /** Fiche en consultation : ce qui est imposé et pourquoi, sans rien changer. */ readOnly?: boolean }) {
   const now = schedulingOf(item);
@@ -212,9 +218,12 @@ export function ItemSchedulingSection({ item, def, items, readOnly = false }: { 
     });
   };
   // Cette section ne s'enregistre pas toute seule, contrairement au reste de la fiche : sa saisie se garde comme celle d'un formulaire (planning-11).
-  useDirtyGuard(() => draft !== null && !readOnly && (JSON.stringify(schedulingIn(draft)) !== JSON.stringify(now) || form.current?.checkValidity() === false), save);
+  useDirtyGuard(() => draft !== null && !readOnly && (JSON.stringify(storedScheduling(schedulingIn(draft))) !== JSON.stringify(now) || form.current?.checkValidity() === false), save);
   if (!showsScheduling(def, item)) return null;
   const parent = items.some((i) => i.parentId === item.id && !i.deletedAt);
+  const milestone = isMilestoneType(def, item.typeKey);
+  const span = planningSpan(def, item);
+  const oneDay = span !== null && span.start === span.end;
   return (
     <section ref={section} data-testid="item-scheduling" aria-label={SCHEDULING_TITLE}>
       <h3>{SCHEDULING_TITLE}</h3>
@@ -234,7 +243,7 @@ export function ItemSchedulingSection({ item, def, items, readOnly = false }: { 
       {draft === null || readOnly ? (
         <p className="item-scheduling-actions">
           {!item.deletedAt && !readOnly && (
-            <button type="button" className="btn btn-secondary btn-sm" onClick={() => setDraft({ type: now.constraint?.type ?? '', date: now.constraint?.date ?? '', deadline: now.deadline ?? '' })} data-testid="item-scheduling-open">
+            <button type="button" className="btn btn-secondary btn-sm" onClick={() => setDraft({ type: now.constraint?.type ?? '', date: now.constraint?.date ?? '', deadline: now.deadline ?? '', halves: now.halves ?? WHOLE_DAYS })} data-testid="item-scheduling-open">
               {SCHEDULING_EDIT}
             </button>
           )}
@@ -279,6 +288,20 @@ export function ItemSchedulingSection({ item, def, items, readOnly = false }: { 
             Date limite
             <input type="date" min="2000-01-01" max="2999-12-31" value={draft.deadline} onChange={(e) => setDraft({ ...draft, deadline: e.target.value })} />
           </label>
+          {!parent && (
+            <fieldset className="item-scheduling-halves">
+              <legend className="small">Demi-journées</legend>
+              {!milestone && (
+                <label className="checkbox">
+                  <input type="checkbox" checked={draft.halves.start} onChange={(e) => setDraft({ ...draft, halves: { ...draft.halves, start: e.target.checked } })} /> Commence l’après-midi
+                </label>
+              )}
+              <label className="checkbox">
+                <input type="checkbox" checked={draft.halves.end} onChange={(e) => setDraft({ ...draft, halves: { ...draft.halves, end: e.target.checked } })} /> {milestone ? 'À midi, et non le soir' : 'Finit à midi'}
+              </label>
+              {draft.halves.start && draft.halves.end && oneDay && <p className="small muted">{SCHEDULING_BOTH_HALVES}</p>}
+            </fieldset>
+          )}
           <p className="small muted">{SCHEDULING_HINT}</p>
           <button type="submit" className="btn btn-secondary btn-sm" disabled={busy} data-testid="item-scheduling-save">
             Enregistrer

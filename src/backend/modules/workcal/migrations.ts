@@ -155,4 +155,25 @@ export const workcalMigrations: Migration[] = [
       db.exec(`DROP TABLE IF EXISTS workcal_leave_requests;`);
     },
   },
+  {
+    id: 'workcal.0007_project_days',
+    description: 'Jours de travail propres à un projet (D-1367) : une ligne par projet réglé, posée par-dessus les jours de l’équipe ; aucun projet existant ne change',
+    up(db) {
+      db.exec(`
+        -- Une ligne par projet, créée au premier réglage ; elle voyage avec le projet. rhythm, closed, worked : textes JSON jugés par le noyau à
+        -- l'écriture et à la lecture (une valeur illisible se dit, elle n'est jamais remplacée par les jours de l'équipe). rhythm NULL = celui de l'équipe.
+        CREATE TABLE workcal_project_days (
+          project_id TEXT PRIMARY KEY REFERENCES projects (id),
+          rhythm TEXT,
+          closed TEXT NOT NULL DEFAULT '[]',
+          worked TEXT NOT NULL DEFAULT '[]',
+          open_on_closures INTEGER NOT NULL DEFAULT 0,
+          open_on_holidays INTEGER NOT NULL DEFAULT 0,
+          everyone INTEGER NOT NULL DEFAULT 0,
+          updated_at TEXT NOT NULL,
+          updated_by TEXT NOT NULL
+        );
+      `);
+    },
+  },
 ];

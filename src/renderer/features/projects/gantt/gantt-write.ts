@@ -14,6 +14,7 @@
  * le recréant (le serveur refuse toujours un cycle).
  */
 import type { FieldValue, Item, Link } from '../../../../core/contracts/entities';
+import { halvesOf, sameHalves, type DayHalves, type HalvesChange } from '../../../../core/domain/day-halves';
 import { isEmptyProgress, progressOf, type ActualProgress } from '../../../../core/domain/actual-progress';
 import { hasScheduling, schedulingOf } from '../../../../core/domain/task-constraint';
 import { effectiveTiming, type DependencyType } from '../../../../core/domain/link-timing';
@@ -37,6 +38,7 @@ export type GanttCall = {
   (method: 'links.update', params: { id: string; dependencyType?: DependencyType; lagDays?: number }): Promise<Link>;
   (method: 'links.list', params: { projectId: string; kind: string }): Promise<Link[]>;
   (method: 'items.setPlanPlace', params: { id: string; parentId?: string | null; planRank: string | null }): Promise<Item>;
+  (method: 'items.setScheduling', params: { id: string; halves: DayHalves }): Promise<Item>;
   (method: 'items.setProgress', params: { id: string; percentComplete: number; actualStart: string | null; actualEnd: string | null }): Promise<Item>;
 };
 
@@ -65,6 +67,8 @@ export interface DatesUndo {
   itemId: string;
   written: Record<string, string | null>;
   before: Record<string, string | null>;
+  /** Demi-journées écrites avec les dates (D-1368). */
+  halves?: HalvesChange;
 }
 export interface LinkCreatedUndo {
   kind: 'link-created';
@@ -133,9 +137,12 @@ export interface UndoReport {
   linkNote?: string;
 }
 
+const sameDates = (a: Record<string, string | null>, b: Record<string, string | null>): boolean => Object.entries(a).every(([k, v]) => b[k] === v);
+
 /**
  * Écrit les dates d'un élément avec son `rev` (le serveur refuse un `rev` dépassé). `onSaved` reçoit l'élément rendu par `items.update` (son `rev` neuf) :
- * la vue le garde pour qu'un second geste rapide parte du bon `rev` avant que la liste des éléments soit relue (I1, relance 1).
+ * la vue le garde pour qu'un second geste rapide parte du bon `rev` avant que la liste des éléments soit relue (I1, relance 1). `halves` (D-1368) : ses
+ * demi-journées, écrites avec les dates ; à passer par un lot, qui écrit les deux ou rien.
  */
 export async function writeDates(
   call: GanttCall,
@@ -143,11 +150,13 @@ export async function writeDates(
   fields: Record<string, string | null>,
   before: Record<string, string | null>,
   onSaved?: (saved: Item) => void,
+  halves?: HalvesChange,
 ): Promise<Outcome<DatesUndo>> {
   try {
-    const saved = await call('items.update', { id: item.id, rev: item.rev, fields });
+    let saved = halves && sameDates(fields, before) ? null : await call('items.update', { id: item.id, rev: item.rev, fields });
+    if (halves) saved = await call('items.setScheduling', { id: item.id, halves: halves.after });
     if (saved && onSaved) onSaved(saved);
-    return { ok: true, value: { kind: 'dates', itemId: item.id, written: { ...fields }, before: { ...before } } };
+    return { ok: true, value: { kind: 'dates', itemId: item.id, written: { ...fields }, before: { ...before }, ...(halves ? { halves } : {}) } };
   } catch (e) {
     return { ok: false, why: why(e) };
   }
@@ -195,6 +204,7 @@ export interface ShiftWrite {
   item: Pick<Item, 'id' | 'rev'>;
   fields: Record<string, string>;
   before: Record<string, string | null>;
+  halves?: HalvesChange;
 }
 
 /**
@@ -215,7 +225,7 @@ export async function writeShift(
       const steps = await atomic(async (inBatch) => {
         const done: DatesUndo[] = [];
         for (const w of writes) {
-          const r = await writeDates(inBatch, w.item, w.fields, w.before, (s) => saved.push(s));
+          const r = await writeDates(inBatch, w.item, w.fields, w.before, (s) => saved.push(s), w.halves);
           if (!r.ok) {
             stop = { itemId: w.item.id, why: r.why };
             throw new Error(r.why);
@@ -232,7 +242,7 @@ export async function writeShift(
   }
   const steps: DatesUndo[] = [];
   for (const w of writes) {
-    const r = await writeDates(call, w.item, w.fields, w.before, onSaved);
+    const r = await writeDates(call, w.item, w.fields, w.before, onSaved, w.halves);
     if (!r.ok) return { steps, failed: { itemId: w.item.id, why: r.why } };
     steps.push(r.value);
   }
@@ -252,7 +262,7 @@ export interface RevertOptions {
   onSaved?: ((saved: Item) => void) | undefined;
   /** Place d'une ligne remise (D-945) : elle ne change pas la révision, la vue la garde à part. */
   onPlaced?: ((saved: Item) => void) | undefined;
-  /** Lot de l'écran : les lignes rangées reviennent toutes, ou aucune. */
+  /** Lot de l'écran : un geste composé, ou les lignes rangées, reviennent en une seule écriture. */
   atomic?: Atomic<GanttCall> | undefined;
   /** « Rétablir » refait le geste : le service le reçoit comme un geste, pas comme une annulation (les automatismes repartent). */
   redo?: boolean | undefined;
@@ -277,9 +287,15 @@ async function revertDates(call: GanttCall, undo: DatesUndo, o: RevertOptions): 
     const now = fresh.fields[key];
     if ((typeof now === 'string' ? now : null) !== value) return no(CHANGED_SINCE);
   }
-  const saved = await call('items.update', { id: undo.itemId, rev: fresh.rev, fields: { ...undo.before }, ...(o.redo ? {} : { undo: true as const }) });
+  const { halves } = undo;
+  if (halves && !sameHalves(halvesOf(fresh), halves.after)) return no(CHANGED_SINCE);
+  const write = async (c: GanttCall): Promise<Item | null> => {
+    const dated = halves && sameDates(undo.written, undo.before) ? null : await c('items.update', { id: undo.itemId, rev: fresh.rev, fields: { ...undo.before }, ...(o.redo ? {} : { undo: true as const }) });
+    return halves ? await c('items.setScheduling', { id: undo.itemId, halves: halves.before }) : dated;
+  };
+  const saved = halves && o.atomic ? await o.atomic(write) : await write(call);
   if (saved && o.onSaved) o.onSaved(saved);
-  return { ok: true, report: null, inverse: { kind: 'dates', itemId: undo.itemId, written: undo.before, before: undo.written } };
+  return { ok: true, report: null, inverse: { kind: 'dates', itemId: undo.itemId, written: undo.before, before: undo.written, ...(halves ? { halves: { before: halves.after, after: halves.before } } : {}) } };
 }
 
 /** Remet l'avant d'un lien changé, seulement s'il porte encore l'après. */
@@ -338,8 +354,24 @@ async function revertLinkDeleted(call: GanttCall, undo: LinkDeletedUndo): Promis
 /**
  * Annule un geste composé (GANTT-LIENS) : à rebours, chaque élément relu et remis s'il porte encore ce qui a été écrit (sinon gardé, et dit) ; puis le
  * lien (retiré s'il a été créé, remis à l'avant s'il a été changé). Ne lève jamais. L'inverse ne porte que ce qui a vraiment été remis.
+ *
+ * Avec le lot de l'écran, tout part en une fois (D-1366) : un grand geste écrit tâche après tâche relisait le planning à chacune, et fermer l'application en
+ * laissait la moitié. Le lot perdu, rien n'est remis et le geste reste à annuler ; les éléments rendus ne servent qu'une fois le lot validé.
  */
 async function revertShift(call: GanttCall, undo: ShiftUndo, o: RevertOptions): Promise<Reverted> {
+  if (!o.atomic || undo.steps.length < 2) return revertSteps(call, undo, o);
+  const saved: Item[] = [];
+  let r: Reverted;
+  try {
+    r = await o.atomic((inBatch) => revertSteps(inBatch, undo, { ...o, atomic: undefined, onSaved: (item) => saved.push(item) }));
+  } catch (e) {
+    return { ok: false, why: why(e), again: true };
+  }
+  if (o.onSaved) for (const item of saved) o.onSaved(item);
+  return r;
+}
+
+async function revertSteps(call: GanttCall, undo: ShiftUndo, o: RevertOptions): Promise<Reverted> {
   const report: UndoReport = { restored: 0, kept: [] };
   const steps: DatesUndo[] = [];
   const waiting: DatesUndo[] = [];
@@ -442,8 +474,8 @@ export async function revertGesture(call: GanttCall, undo: GanttUndo, o: RevertO
  * Annule le dernier changement ; `ok: false` avec la raison si l'annulation n'est pas possible ou échoue. `onSaved` : comme pour `writeDates`. Un geste
  * composé (`shift`) rend son compte rendu (éléments remis, éléments gardés) ; les autres rendent `null`.
  */
-export async function undoChange(call: GanttCall, undo: GanttUndo, onSaved?: (saved: Item) => void): Promise<Outcome<UndoReport | null>> {
-  const r = await revertGesture(call, undo, { onSaved });
+export async function undoChange(call: GanttCall, undo: GanttUndo, onSaved?: (saved: Item) => void, atomic?: Atomic<GanttCall>): Promise<Outcome<UndoReport | null>> {
+  const r = await revertGesture(call, undo, { onSaved, atomic });
   return r.ok ? { ok: true, value: r.report } : { ok: false, why: r.why };
 }
 

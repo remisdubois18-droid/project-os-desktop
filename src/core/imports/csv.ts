@@ -3,6 +3,7 @@
  * et retours à la ligne dans les champs), fins de ligne Windows, Unix ou Mac, lignes vides ignorées et comptées.
  * Chaque enregistrement garde le numéro de sa première ligne physique, pour des erreurs localisables.
  */
+import type { DayHalves } from '../domain/day-halves';
 import type { TaskScheduling } from '../domain/task-constraint';
 import type { PlanningTaskLinks } from './planning-links';
 import type { PlanningMark } from './planning-marks';
@@ -320,6 +321,8 @@ export interface CsvTable {
   planningOrigins?: (PlanningItemOrigin | null)[];
   /** D-1236 : jalon, tâche désactivée ou demi-journées de chaque ligne, dans l'ordre de `rows` (planning seulement) ; absent : rien à dire. */
   planningMarks?: (PlanningMark | null)[];
+  /** D-1368 : demi-journées que disent les heures de chaque ligne, dans l'ordre de `rows` ; `null` : le fichier ne les donne pas. */
+  planningHalves?: (DayHalves | null)[];
   /** D-424 (relecture) : phrase dite dans le bilan des liens quand la table n'en porte aucun (MPX sans colonne de prédécesseurs). */
   planningLinksNote?: string;
   /** Fichier CSV : un nombre y est un texte, dont le séparateur peut être un décimal ou un séparateur de milliers (D-656). */

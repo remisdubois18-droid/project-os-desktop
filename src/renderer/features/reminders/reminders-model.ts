@@ -160,7 +160,7 @@ export function skippedMessages(s: Skipped): string[] {
     ...((s.visas ?? 0) > 0 ? [`Les visas attendus de vous dans ${plural(s.visas!, 'projet', 'projets')} n’ont pas pu être lus.`] : []),
     ...(s.workdaysUnread ? [WORKDAYS_UNREAD] : []),
     ...(s.carried ?? []).map((n) => `Projet « ${n} » : compté avec les jours de travail portés par le prêt.`),
-    ...(s.carriedUnread ?? []).map((n) => `Projet « ${n} » : ses jours de travail portés ne se lisent pas ; ses rappels restent en jours du calendrier.`),
+    ...(s.carriedUnread ?? []).map((n) => `Projet « ${n} » : ses jours de travail ne se lisent pas ; ses rappels restent en jours du calendrier.`),
     ...((s.doneUnread ?? 0) > 0 ? [`Les cartes terminées de ${plural(s.doneUnread!, 'projet', 'projets')} n’ont pas pu être lues : ${own(s.doneUnread!)} cartes ne sont pas rappelées.`] : []),
   ];
 }

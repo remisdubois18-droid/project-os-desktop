@@ -19,7 +19,7 @@ export async function readTaskTemplate(call: CopyCall, projectId: string, itemId
   const { detail, input } = await readProjectSource(call, projectId);
   const { project, method } = detail;
   if (project.copy) return { ok: false, message: PARTIAL_PROJECT };
-  return taskTemplateFrom({ source: input, method: { key: project.methodKey, version: project.methodVersion, name: method.name }, calendar: await readTeamCalendar(call), profiles: await readOpenProfiles(call), rootId: itemId });
+  return taskTemplateFrom({ source: input, method: { key: project.methodKey, version: project.methodVersion, name: method.name }, calendar: await readTeamCalendar(call, projectId), profiles: await readOpenProfiles(call), rootId: itemId });
 }
 
 export interface TaskTarget {
@@ -31,7 +31,7 @@ export interface TaskTarget {
 
 /** Projet qui reçoit la tâche. */
 export async function readTaskTarget(call: CopyCall, projectId: string): Promise<TaskTarget> {
-  const [{ project, method }, { labels }, calendar] = await Promise.all([call('projects.get', { id: projectId }) as Promise<ProjectDetail>, call('label.get', { projectId }) as Promise<LabelState>, readTeamCalendar(call)]);
+  const [{ project, method }, { labels }, calendar] = await Promise.all([call('projects.get', { id: projectId }) as Promise<ProjectDetail>, call('label.get', { projectId }) as Promise<LabelState>, readTeamCalendar(call, projectId)]);
   return { project, method, labels, calendar };
 }
 

@@ -238,12 +238,13 @@ Si le planning contient des jalons, le champ **Type des jalons** paraît sous le
 
 ### Vérifier ce qui change dans l’aperçu
 
-Project OS compte des jours entiers. L’aperçu prévient quand une tâche du fichier ne tombe pas juste :
+Project OS compte des demi-journées. Une tâche qui commence après midi, ou qui finit à midi, garde sa place.
+L’aperçu prévient quand une tâche du fichier ne tombe pas juste :
 
 | Dans le fichier | Dans Project OS |
 |---|---|
-| Une tâche de 2 jours, d’un midi à un midi | Elle occupe 3 jours. |
-| Deux tâches qui se suivent dans la même journée | La seconde sera repoussée au jour suivant par **Recalculer le planning…**. |
+| Une tâche de 2 heures | Elle occupe une demi-journée. |
+| Deux tâches qui se suivent dans la même matinée | La seconde sera repoussée à l’après-midi par **Recalculer le planning…**. |
 | Une tâche marquée « Jalon » qui a une durée | Elle est reprise comme une tâche. |
 | Une tâche désactivée | Elle n’est pas importée. Choisissez **Créer** sur sa ligne pour la reprendre. |
 

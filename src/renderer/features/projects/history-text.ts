@@ -171,7 +171,7 @@ export function linkEventDetail(
 const toolFieldOf = (field: string) => (field.startsWith('fields.') ? toolFieldDef(field.slice('fields.'.length)) : undefined);
 
 /** Avancement réel d'un élément (D-333) : changements inscrits par `items.setProgress`. */
-const ACTUAL_LABELS: Record<string, string> = { percentComplete: '% achevé', actualStart: 'Début réel', actualEnd: 'Fin réelle', constraintType: 'Contrainte de date', constraintDate: 'Date de la contrainte', deadline: 'Date limite' };
+const ACTUAL_LABELS: Record<string, string> = { percentComplete: '% achevé', actualStart: 'Début réel', actualEnd: 'Fin réelle', constraintType: 'Contrainte de date', constraintDate: 'Date de la contrainte', deadline: 'Date limite', startHalf: 'Commence l’après-midi', endHalf: 'Finit à midi' };
 
 type ItemNames = ReadonlyMap<string, Pick<Item, 'ref' | 'title'>>;
 
@@ -197,6 +197,7 @@ export function describeItemEvent(ev: HistoryEvent, type: ObjectTypeDef | undefi
   const fieldOf = (field: string) => defs.find((f) => `fields.${f.key}` === field) ?? toolFieldOf(field);
   const label = (field: string) => (field === 'title' ? 'Titre' : field === 'phase' ? 'Étape' : ACTUAL_LABELS[field] ?? fieldOf(field)?.label ?? field);
   const value = (field: string, v: unknown) => {
+    if (field === 'startHalf' || field === 'endHalf') return v ? 'oui' : 'non';
     if (v === null || v === undefined || v === '') return field === 'percentComplete' ? '0 %' : '(vide)';
     // D-333 : avancement réel (`items.setProgress`), hors des champs de la méthode.
     if (field === 'percentComplete') return `${String(v)} %`;

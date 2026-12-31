@@ -10,10 +10,11 @@
 import { MoreHelp } from '../../components/MoreHelp';
 import { useMemo, useRef, useState, type ReactNode } from 'react';
 import { budgetLineTitle } from '../../../core/changes/report-budget';
-import { reportDays, type OptionApprover, type OptionComparison, type OptionEnd, type OptionMissing, type OptionsComparison, type ReportPlan, type ReportRefusal } from '../../../core/changes/report-plan';
+import { reportDays, type ReportStep, type OptionApprover, type OptionComparison, type OptionEnd, type OptionMissing, type OptionsComparison, type ReportPlan, type ReportRefusal } from '../../../core/changes/report-plan';
 import type { ChangeRow } from '../../../core/changes/impacts';
 import type { Item, Link } from '../../../core/contracts/entities';
 import { formatDateFr, toIsoDate } from '../../../core/domain/dates';
+import { halvesAfterDates } from '../../../core/domain/day-halves';
 import { findState, findWorkflow } from '../../../core/domain/method-model';
 import { projectWritable } from '../../../core/domain/project-writable';
 import { call, notSavedSentence, runAtomically, undoNotSavedSentence, withBatch, atomicWhy, type Atomic } from '../../api/client';
@@ -29,6 +30,11 @@ import { loadDependencyLinks, loadReportedLinks, readFailed } from './load';
 import { budgetReportSetup, budgetTraces, envelopePreviewSentence, itemRefOf, money, planningTraces } from './report-budget';
 import { applyReport, approveLabelOf, compareOf, loadApproverLinks, reportPlanOf, reportRowDays, reportWrites, planWarnings, undoReport, type ReportCall, type ReportData, type ReportOutcome, type ReportUndo, type ReportUndoResult, type ReportWrite } from './report';
 
+/** Nouvelles dates d'un élément repoussé, demi-journées comprises (D-1368). */
+function stepDates(s: Pick<ReportStep, 'start' | 'end' | 'halves'>): string {
+  const [first, last] = halvesAfterDates(s, s.halves);
+  return s.start === s.end ? `${formatDateFr(s.end)}${first}` : `du ${formatDateFr(s.start)}${first} au ${formatDateFr(s.end)}${last}`;
+}
 export const REPORT_RULE_NOTE =
   'Une demande approuvée dont l’impact sur le délai est positif peut être reportée : chaque élément concerné, non terminé et non annulé, est repoussé (début et échéance ensemble) de ce nombre de jours de travail de sa personne en charge (sinon de l’équipe), puis ses successeurs juste assez, comme dans le Gantt. Rien n’est avancé ; les jalons d’étape ne bougent pas ; l’état de la demande et les références ne changent pas. Un seul « Annuler » remet tout.';
 export const REPORT_READONLY = 'Ce projet n’est pas modifiable : le report n’est pas offert.';
@@ -137,7 +143,7 @@ export function ReportPreview({ preview, busy, onConfirm, onClose }: { preview: 
                         <td>{w.direct ? 'concerné par la demande' : 'successeur'}</td>
                         <td data-col="jours">{days(w.days)}</td>
                         <td data-col="dates">
-                          {step ? (step.start === step.end ? formatDateFr(step.end) : `du ${formatDateFr(step.start)} au ${formatDateFr(step.end)}`) : ''}
+                          {step ? stepDates(step) : ''}
                           {warning(w.item.id)}
                         </td>
                       </tr>

@@ -14,7 +14,6 @@ import {
   LENT_COPY_NAME_MAX,
   lentPersonCopySchema,
   lentTeamCopySchema,
-  type WorkcalCarried,
   type WorkcalPerson,
   type WorkcalProjectCalendar,
   type WorkcalRhythmPeriod,
@@ -27,6 +26,7 @@ import {
 import type { MethodDefinition } from '../contracts/method';
 import { resolveFinanceConfig } from '../finance/config';
 import type { ButtonSpec } from './automation-steps';
+import { PROJECT_DAYS_UNREADABLE, withProjectDays } from './workcal-project';
 import { calendarFor, calendarsOf, normalizeName, personNamed, type WorkcalCalendars } from './workcal-resolve';
 
 /** Ligne de la copie telle que la base la range (sans son identifiant, tiré à l'écriture). */
@@ -191,11 +191,20 @@ export function lentCopySummary(copy: WorkcalProjectCalendar): LentCopySummary {
  * - entrée lisible : l'équipe de l'emprunteur reste la base commune, mais **ses personnes ne servent pas** (`people` vide) et le calendrier porté sert
  *   (« Marie compte alors comme Paul ») ;
  * - entrée `null` (copie illisible) : `LentCopyError` — « jours non lus », jamais un repli sur les jours de l'emprunteur ;
- * - pas d'entrée : les calendriers communs.
+ * - pas d'entrée : les calendriers communs ;
+ * - jours propres au projet (D-1367) : posés par-dessus, prêt ou non ; illisibles, `LentCopyError` aussi.
  */
-export function calendarsForProject(state: Pick<WorkcalState, 'team' | 'people' | 'project'> & { carried?: readonly WorkcalCarried[] | undefined }, projectId: string): WorkcalCalendars {
+export function calendarsForProject(state: ProjectDaysState, projectId: string): WorkcalCalendars {
   const entry = state.carried?.find((c) => c.projectId === projectId);
-  if (!entry) return calendarsOf(state);
-  if (entry.calendar === null) throw new LentCopyError();
-  return calendarsOf({ team: state.team, people: [], project: entry.calendar });
+  if (entry?.calendar === null) throw new LentCopyError();
+  const base = entry ? calendarsOf({ team: state.team, people: [], project: entry.calendar }) : calendarsOf(state);
+  const own = state.projects?.find((p) => p.projectId === projectId);
+  if (!own) return base;
+  if (own.days === null) throw new LentCopyError(PROJECT_DAYS_UNREADABLE);
+  return withProjectDays(base, own.days);
 }
+
+type ProjectDaysState = Pick<WorkcalState, 'team' | 'people' | 'project' | 'carried' | 'projects'>;
+
+/** Projets qui ne se comptent pas avec les jours communs : tenus par un prêt, ou avec leurs propres jours. */
+export const projectsWithDays = (state: Pick<WorkcalState, 'carried' | 'projects'>): string[] => [...new Set([...(state.carried ?? []), ...(state.projects ?? [])].map((p) => p.projectId))];

@@ -46,7 +46,7 @@ export const PROJECT_COPY_COPIED: readonly string[] = [
   'Les étiquettes posées sur un élément dupliqué ; les autres étiquettes du projet ne sont pas recréées.',
   'Les contraintes de date et les dates limites des éléments. « Le plus tard possible » est gardé, même si vous videz les dates.',
   'Le rangement des éléments (parent) et les dépendances entre eux, avec leur type et leur décalage.',
-  'Les fins prévues des étapes.',
+  'Les fins prévues des étapes, et les jours de travail propres au projet.',
   'Les déroulés heure par heure, avec leurs étapes, leurs responsables et leurs horaires prévus. Un déroulé garde toujours une date.',
 ];
 
@@ -115,12 +115,14 @@ export function leftOutSentences(people: ProjectCopyResult['peopleLeftOut']): st
 /** Vers un projet partagé où la personne n'écrit pas les déroulés ; vide : rien à dire. */
 export const runsheetsRefusedText = (n: number): string => (n > 0 ? `${plural(n, 'déroulé n’a pas suivi', 'déroulés n’ont pas suivi')} : dans l’autre projet, vous ne pouvez pas écrire les déroulés.` : '');
 
+export const WORKDAYS_UNREAD = 'Les jours de travail propres au projet d’origine ne se lisent pas : le nouveau projet suit ceux de l’équipe.';
+
 /** Phrase finale : dit exactement ce qui est fait et ce qui ne l'est pas. */
 export function projectCopyOutcome(r: ProjectCopyResult, name: string): string {
   const shown = cutName(r.project?.name ?? name, 60);
   if (r.project === null && r.rolledBack && r.stopped) return 'La duplication est arrêtée : rien n’a été créé. Le projet d’origine n’a pas changé.';
   if (r.project === null) return `Le projet n’a pas été créé${r.failure ? ` : ${r.failure.message}` : '.'} Rien n’a été écrit.`;
-  const skipped = [...leftOutSentences(r.peopleLeftOut), ...skippedSentences(r.skipped)];
+  const skipped = [...(r.workdaysUnread ? [WORKDAYS_UNREAD] : []), ...leftOutSentences(r.peopleLeftOut), ...skippedSentences(r.skipped)];
   const tail = skipped.length > 0 ? ` ${skipped.join(' ')}` : '';
   if (r.complete) {
     const imposed = r.schedulingDone > 0 ? ` (dont ${r.schedulingDone} avec une contrainte de date ou une date limite)` : '';

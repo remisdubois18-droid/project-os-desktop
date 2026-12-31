@@ -96,6 +96,22 @@ describe('contenu complété et état noté par un prêt', () => {
     }
   });
 
+  it('état noté entre deux mises à jour : reconnu, avec les ajouts déjà connus alors, même vides (D-1369)', () => {
+    const db = new SqliteDb(':memory:');
+    const last = 'workcal.0007_project_days';
+    try {
+      migrate(db, modules.map((m) => ({ ...m, migrations: m.migrations.filter((x) => x.id !== last) })), 'avant', NOW);
+      migrate(db, modules, 'après', '2026-12-31T10:00:00.000Z');
+      const before = [{ name: 'items', columns: ['id', 'deadline'], rows: [['i1', null]] }, { name: 'flows', columns: ['id'], rows: [] }];
+      const now = (rows: string[][]) => [...before, { name: 'workcal_project_days', columns: ['project_id'], rows }];
+      expect(isSameState(db, now([]), stateSha256(before))).toBe(true);
+      expect(isSameState(db, now([['p1']]), stateSha256(before))).toBe(false);
+      expect(isSameState(db, now([]), stateSha256([{ name: 'items', columns: ['id'], rows: [['i1']] }])), 'depuis la 0.9.1').toBe(true);
+    } finally {
+      db.close();
+    }
+  });
+
   it('état noté par la 0.9.1 : reconnu tant que les ajouts sont vides, refusé dès qu’un seul est rempli', () => {
     const db = base();
     try {
