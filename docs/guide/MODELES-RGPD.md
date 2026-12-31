@@ -21,7 +21,7 @@ temps : ils disent déjà ce que fait Project OS.
 
 À recopier dans le registre de votre organisation. Faites une fiche par but si vous préférez.
 
-**Project OS peut la remplir pour vous.** Dans **Paramètres**, **Durées de conservation**, cliquez sur **Enregistrer la fiche du registre remplie…**.
+**Project OS peut la remplir pour vous.** Dans **Paramètres**, groupe **Avancé**, rubrique **Durées de conservation**, cliquez sur **Enregistrer la fiche du registre remplie…**.
 Vous obtenez un fichier Word avec vos durées, vos services d’IA, vos outils reliés et les données que votre Espace de travail contient. Les passages
 surlignés restent à compléter. La fiche décrit cet ordinateur, ce jour-là : refaites-la quand un réglage change.
 
