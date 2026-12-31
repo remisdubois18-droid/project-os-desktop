@@ -7,6 +7,7 @@ import '@fontsource-variable/inter/wght.css';
 import { App } from './App';
 import { altNeedsHolding, keepAltFromMenu } from './shell/alt-menu';
 import { followScreens } from './shell/arrival-focus';
+import { watchDateFields } from './shell/date-fields';
 import { installTheme } from './shell/theme';
 import { installTextSize } from './shell/text-size';
 import { ErrorBoundary } from './components/error-boundary';
@@ -15,6 +16,7 @@ installTheme();
 installTextSize();
 if (altNeedsHolding(navigator.userAgent)) keepAltFromMenu(window);
 followScreens(document, document.body);
+watchDateFields(document);
 
 createRoot(document.getElementById('root')!).render(
   <StrictMode>

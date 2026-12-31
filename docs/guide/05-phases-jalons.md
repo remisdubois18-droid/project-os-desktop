@@ -231,7 +231,8 @@ Pour tenir la réunion et noter les présences, voir le [chapitre 9](09-reunions
 
 ## Ce que la méthode crée d’office
 
-Une méthode peut créer elle-même des documents et des réunions attendus. Ce choix se fait dans le Studio, pour chacun d’eux.
+Une méthode peut créer elle-même des documents et des réunions attendus. Ce choix se fait dans le Studio, pour chacun d’eux. Aucune méthode
+fournie ne le fait au départ : adaptez-en une ([chapitre 3](03-methodes-studio.md#documents-et-réunions-attendus)).
 
 | Quand | Ce qui se passe |
 |---|---|
@@ -323,7 +324,8 @@ Pendant l’absence, le jalon et **Mon travail** disent qui peut décider.
 - Chaque absence affiche son état : « En vigueur », « À venir », « Passée », « Retirée » ou « Sans effet ».
 - « Sans effet » veut dire que la personne ne tient plus le rôle. L’absence compte de nouveau si elle le reprend.
 - **Retirer** annule une absence. Elle reste affichée, marquée « Retirée ».
-- Seul un rôle dont l’approbation est réservée peut avoir un délégataire. Si la méthode n’en prévoit pas, la fenêtre le dit.
+- Seul un rôle dont l’approbation est réservée peut avoir un délégataire. Les méthodes fournies n’en prévoient aucun, et la fenêtre le dit.
+  Pour en ajouter, voyez [Régler les jalons dans le Studio](#régler-les-jalons-dans-le-studio).
 - Aucun motif n’est demandé.
 - Le bouton **Absence du titulaire…** n’apparaît que si une personne tient le rôle.
 - Les délégataires sont ceux du jour de la déclaration. Pour les mettre à jour, retirez l’absence puis déclarez-la de nouveau.
@@ -762,6 +764,7 @@ Elle signale aussi les exigences sans cas de test et les cas de test sans exigen
 - Un cas de test jamais exécuté reste **À exécuter**. Dans le **Cycle en V**, son propre statut donne alors le résultat.
 - Une exigence abandonnée ne paraît plus. Un cas de test abandonné ne compte pas.
 - Le dernier résultat vient de la campagne la plus récente, d’après sa date de fin, sinon sa date de début.
+- Une campagne sans date passe après toutes les autres : son résultat peut rester caché. Donnez une date à chaque campagne.
 - Votre méthode peut relier les anomalies au cas de test, et non à l’exécution. Une anomalie compte alors dans chaque campagne qui a ce cas.
   La colonne le dit : « Anomalies ouvertes sur ses cas de test (toutes campagnes) ».
 

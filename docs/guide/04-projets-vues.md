@@ -11,13 +11,13 @@ Le menu de gauche vous mène à chaque partie du projet. Il montre le nom du pro
 | Volet | À quoi il sert | Rubriques possibles |
 |---|---|---|
 | **Tableau de bord** | Voir ce qui demande votre attention. | Tableau de bord, Points d’avancement, Analyses, Propositions |
-| **Tâches** | Suivre le travail à faire. | Actions, Kanban, Calendrier, Livrables, Suivi des sprints, Réserves et visites, Temps |
-| **Planning** | Voir et ajuster les dates. | Planning, Étapes et jalons, Programme, Références du planning, Déploiement, Dépendances, Charge, Ressources, Lissage, Déroulés |
+| **Tâches** | Suivre le travail à faire. | Actions, Kanban, Calendrier, Livrables, Suivi des sprints, Réserves et visites, Journal de chantier, Temps |
+| **Planning** | Voir et ajuster les dates. | Planning, Étapes et jalons, Programme, Références du planning, Déploiement, Dépendances, Charge, Ressources, Lissage, Déroulés, Matériel et salles |
 | **Risques et décisions** | Suivre les risques et les décisions. | RAID, Registre des décisions, Changements, Exigences et preuves |
-| **Réunions et communication** | Préparer les réunions et informer. | Réunions, Parties prenantes, Communications, Sondages, Formulaires |
-| **Budget et achats** | Suivre l’argent. | Budget, Marchés et achats |
-| **Documents** | Ranger et produire les documents. | Documents, Schémas, Recette, Imports, Mises en production |
-| **Fiche projet** | Décrire le projet, le régler et retrouver son passé. | Fiche projet, Historique, Enseignements, Assistant IA, Connecteurs, Automatismes, Éléments supprimés |
+| **Réunions et communication** | Préparer les réunions et informer. | Réunions, Parties prenantes, Communications, Invités et programme, Formations, Sondages, Formulaires |
+| **Budget et achats** | Suivre l’argent. | Budget, Marchés et achats, Argent à recevoir |
+| **Documents** | Ranger et produire les documents. | Documents, Registre des documents, Schémas, Recette, Imports, Mises en production |
+| **Fiche projet** | Décrire le projet, le régler et retrouver son passé. | Fiche projet, Historique, Enseignements, Suites du projet, Assistant IA, Connecteurs, Automatismes, Éléments supprimés |
 
 - Cliquez un volet : ses rubriques paraissent sous son nom, et la dernière consultée s’affiche.
 - Cliquez une autre rubrique pour l’afficher à droite.
@@ -952,6 +952,8 @@ projet** pour les autres :
 | **Version de la méthode** | Passer à une autre version, ou comparer avec un autre projet ([chapitre 3](03-methodes-studio.md)) |
 | **Partage avec l’équipe** | Voir vos droits et ouvrir le projet à des collègues, si vous êtes dans une équipe ([chapitre 17](17-equipe.md)) |
 | **Dossier du projet** | Donner au projet son propre dossier ([chapitre 8](08-documents-modeles.md)) |
+| **Ce que l’IA peut recevoir** | Interdire ce projet aux IA en ligne, ou choisir les mots toujours masqués ([chapitre 12](12-connecteurs-assistants.md)) |
+| **Modèle de projet** | Garder ses tâches et leur ordre pour en créer d’autres : voir « Partir d’un modèle de projet » plus bas |
 | **Archive du projet** | Enregistrer une archive à lire sans Project OS ([chapitre 2](02-espace-sauvegarde.md)) |
 | **Clôture du projet** | Clôturer, archiver ou rouvrir le projet ([chapitre 5](05-phases-jalons.md)) |
 | **Supprimer ce projet** | Retirer le projet de vos listes : voir « Supprimer un projet » plus bas |
@@ -1017,6 +1019,8 @@ Une tâche notée au mauvais endroit, ou qui change de projet, se déplace avec 
   Ce que vos collègues ont posé pour eux-mêmes reste avec l’élément d’origine.
 - **Ce qui reste** : les commentaires, les pièces jointes, le temps passé, l’historique et ses dates dans les variantes du planning.
   Après un déplacement, ils sont dans la corbeille du projet d’origine, avec l’élément.
+- **Après le geste**, un élément déplacé depuis sa fiche s’ouvre dans le projet d’arrivée. Sinon, vous restez où vous êtes : **Ouvrir**, dans le
+  message, y mène.
 - **Annuler**, dans le message, défait tout, tant que rien n’a changé dans l’autre projet.
 - Une réunion reste dans son projet.
 
