@@ -468,11 +468,25 @@ copier-coller au lieu de diffuser ; accès à ses projets depuis n'importe quel 
 | D-1437 | Une date tapée au clavier est la date voulue | Audit du 30/12, choix de la session, réversible. [détail](decisions/D-1437.md) |
 | D-1438 | Les images du Départ rapide montrent le menu de départ | Audit du 30/12, choix de la session, réversible. [détail](decisions/D-1438.md) |
 | D-1439 | Ce qui manquait au guide est écrit, là où l’on en a besoin | Audit du 30/12, choix de la session, réversible. [détail](decisions/D-1439.md) |
+| D-1440 | Un projet gelé garde aussi ses sons, ses transcriptions et sa corbeille ; un projet en cours se gèle | Audit du 31/12, choix de la session, réversible. [détail](decisions/D-1440.md) |
+| D-1441 | L'effacement automatique d'un son est annoncé à l'écran au moins sept jours avant | Audit du 31/12, choix de la session, réversible. [détail](decisions/D-1441.md) |
+| D-1442 | « Annuler ce lot » dit le travail ajouté depuis l'import, et attend qu'il ait été lu | Audit du 31/12, choix de la session, réversible. [détail](decisions/D-1442.md) |
+| D-1443 | Anciennes réponses lues par l'index ; un invité qui porte d'autres fiches n'est pas effacé | Audit du 31/12, choix de la session, réversible. [détail](decisions/D-1443.md) |
 | D-1445 | Les essais ne vieillissent plus avec le calendrier | Audit du 31/12, choix de la session, réversible. [détail](decisions/D-1445.md) |
 | D-1446 | Une question à la base ne relit pas toute une table pour chaque ligne | Audit du 31/12, choix de la session, réversible. [détail](decisions/D-1446.md) |
 | D-1447 | Les sessions de formation qui se croisent se cherchent jour par jour | Audit du 31/12, choix de la session, réversible. [détail](decisions/D-1447.md) |
 | D-1448 | Un installateur d'essai part d'un code dont les vérifications sont vertes | Audit du 31/12, choix de la session, réversible. [détail](decisions/D-1448.md) |
 | D-1449 | Les listes se rangent par groupe sans être recopiées, et les fichiers trop longs se découpent | Audit du 31/12, choix de la session, réversible. [détail](decisions/D-1449.md) |
+| D-1455 | Une facture augmentée après son paiement redevient à payer, pour la différence seulement | Audit du 31/12, corrections demandées par le propriétaire, forme choisie par la session, réversible. [détail](decisions/D-1455.md) |
+| D-1456 | L’argent déjà payé ne sort plus du budget sans un mot | Audit du 31/12, corrections demandées par le propriétaire, forme choisie par la session, réversible. [détail](decisions/D-1456.md) |
+| D-1457 | Au tableau de bord, « Factures à payer » donne ce qui reste à payer | Audit du 31/12, corrections demandées par le propriétaire, forme choisie par la session, réversible. [détail](decisions/D-1457.md) |
+| D-1458 | L’export du tableau de bord donne la bonne devise aux factures à payer | Audit du 31/12, corrections demandées par le propriétaire, forme choisie par la session, réversible. [détail](decisions/D-1458.md) |
+| D-1459 | Quand la TVA est gérée, chaque montant dit s’il s’écrit en HT ou en TTC | Audit du 31/12, corrections demandées par le propriétaire, forme choisie par la session, réversible. [détail](decisions/D-1459.md) |
+| D-1460 | Le budget dit aussi ce qui reste à payer hors de ses lignes | Audit du 31/12, corrections demandées par le propriétaire, forme choisie par la session, réversible. [détail](decisions/D-1460.md) |
+| D-1461 | Deux factures du même fournisseur avec le même numéro se signalent | Audit du 31/12, corrections demandées par le propriétaire, forme choisie par la session, réversible. [détail](decisions/D-1461.md) |
+| D-1462 | Deux cas d’argent à vérifier reçoivent une alerte | Audit du 31/12, corrections demandées par le propriétaire, forme choisie par la session, réversible. [détail](decisions/D-1462.md) |
+| D-1463 | La valeur acquise dit ce qu’elle ne compte pas | Audit du 31/12, corrections demandées par le propriétaire, forme choisie par la session, réversible. [détail](decisions/D-1463.md) |
+| D-1464 | Le texte ordinaire d’une facture électronique n’est plus abîmé | Audit du 31/12, corrections demandées par le propriétaire, forme choisie par la session, réversible. [détail](decisions/D-1464.md) |
 | D-1465 | Une demande de changement reportée sur un élément découpé repousse ses sous-éléments, jamais ses dates propres | Audit du 31/12, corrections demandées par le propriétaire, forme choisie par la session, réversible. [détail](decisions/D-1465.md) |
 | D-1466 | Hors du projet aussi, un élément découpé a les dates de ses sous-éléments | Audit du 31/12, corrections demandées par le propriétaire, forme choisie par la session, réversible. [détail](decisions/D-1466.md) |
 | D-1467 | Une tâche qui a épuisé son temps prévu sans être finie reste dans la charge, pour la part qui n’est pas faite | Audit du 31/12, corrections demandées par le propriétaire, forme choisie par la session, réversible. [détail](decisions/D-1467.md) |
@@ -480,6 +494,11 @@ copier-coller au lieu de diffuser ; accès à ses projets depuis n'importe quel 
 | D-1475 | Un agenda relié par l’adresse d’un serveur se choisit sur chaque ordinateur | Audit du 31/12, corrections demandées par le propriétaire, forme choisie par la session, réversible. [détail](decisions/D-1475.md) |
 | D-1476 | Une exécution planifiée d’extension s’accorde sur chaque ordinateur | Audit du 31/12, corrections demandées par le propriétaire, forme choisie par la session, réversible. [détail](decisions/D-1476.md) |
 | D-1477 | La récupération d’un Espace de travail relit seulement les tables écrites comme une liste de colonnes | Audit du 31/12, corrections demandées par le propriétaire, forme choisie par la session, réversible. [détail](decisions/D-1477.md) |
+| D-1480 | Des jours de travail enregistrés n’effacent plus ceux qu’une autre personne vient de noter | Audit du 31/12, choix de la session, réversible. [détail](decisions/D-1480.md) |
+| D-1481 | Le même fichier de téléphone importé par deux personnes : un avis, et une seule fiche gardée | Audit du 31/12, choix de la session, réversible. [détail](decisions/D-1481.md) |
+| D-1482 | En équipe, les jours d’une personne se notent par elle ou un administrateur, et elle apprend qui les a changés | Applique D-136. [détail](decisions/D-1482.md) |
+| D-1483 | Dans un projet partagé, chaque nom d’auteur est celui de la personne qui a fait le geste | Audit du 31/12, choix de la session, réversible. [détail](decisions/D-1483.md) |
+| D-1484 | Des jours de travail illisibles n’entrent plus dans l’équipe, et l’écran dit où les régler | Audit du 31/12, choix de la session, réversible. [détail](decisions/D-1484.md) |
 | D-1485 | Un modèle installé sur le poste, mais qui s’exécute ailleurs, est traité comme une IA en ligne, quel que soit son nom | Audit du 31/12, corrections demandées par le propriétaire, forme choisie par la session, réversible. [détail](decisions/D-1485.md) |
 | D-1486 | Un agenda surveillé qui ne se lit plus est annoncé dans « Rappels » | Audit du 31/12, corrections demandées par le propriétaire, forme choisie par la session, réversible. [détail](decisions/D-1486.md) |
 | D-1487 | Dans une question à une IA en ligne, un prénom ou un nom seul désigne la bonne personne, ou le doute est dit | Audit du 31/12, corrections demandées par le propriétaire, forme choisie par la session, réversible. [détail](decisions/D-1487.md) |
