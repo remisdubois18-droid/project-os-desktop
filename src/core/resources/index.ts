@@ -276,10 +276,14 @@ export interface StoredPart {
  * Le module `resources` l'inscrit sous cette clé ; sans lui, rien n'est partagé.
  */
 export const ITEM_SHARES_SERVICE = 'resources.shares';
+/** Part gardée pour une annulation, avec l'empreinte du nom : la personne se retrouve même si sa fiche a été fusionnée entre-temps. */
+export interface KeptPart extends StoredPart {
+  readonly nameKey: string;
+}
 /** Parts d'un élément avant et après une écriture, pour pouvoir l'annuler. */
 export interface SharesChange {
-  readonly before: readonly StoredPart[];
-  readonly after: readonly StoredPart[];
+  readonly before: readonly KeptPart[];
+  readonly after: readonly KeptPart[];
 }
 export interface ItemSharesPort {
   /** Remplace les parts des éléments donnés ; `name` : nom exact d'une personne de la liste. Rend ce qui a changé. */

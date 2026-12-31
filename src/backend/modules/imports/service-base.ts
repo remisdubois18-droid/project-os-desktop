@@ -353,7 +353,11 @@ export abstract class ImportServiceBase {
          AND (e.changes LIKE '%"percentComplete"%' OR e.changes LIKE '%"actualStart"%' OR e.changes LIKE '%"actualEnd"%') LIMIT 1`,
       b.id,
     );
-    return changed ? ['L’avancement réel repris par cet import restera : ce lot est trop ancien pour le rendre. L’historique de chaque élément montre ses valeurs d’avant.'] : [];
+    const shared = !this.mayShare(b.project_id) && this.s.db.get(`SELECT 1 FROM import_rows WHERE batch_id = ? AND outcome = 'updated' AND json_extract(before, '$.shares') IS NOT NULL LIMIT 1`, b.id);
+    return [
+      ...(changed ? ['L’avancement réel repris par cet import restera : ce lot est trop ancien pour le rendre. L’historique de chaque élément montre ses valeurs d’avant.'] : []),
+      ...(shared ? ['Le partage de la charge repris par cet import restera : vous n’avez pas le droit de le changer dans ce projet.'] : []),
+    ];
   }
 
   protected toBatch(b: BatchRow, rows: RowRecord[]): ImportBatch {

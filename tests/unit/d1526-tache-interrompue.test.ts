@@ -70,6 +70,19 @@ describe('tâche interrompue', () => {
     expect(marks({ finish: TWO_WEEKS, hours: 48, ...own(week([1, 4, 6, 7])) })).toBeNull();
   });
 
+  it('calendrier propre à la tâche : le travail est le temps commun avec la personne', () => {
+    const four = `<Calendar><UID>3</UID><IsBaseCalendar>1</IsBaseCalendar><BaseCalendarUID>-1</BaseCalendarUID>${week([1, 6, 7])}</Calendar>`;
+    const own = (inside: string) => ({
+      calendars: `${STANDARD}${four}<Calendar><UID>2</UID><IsBaseCalendar>0</IsBaseCalendar><BaseCalendarUID>1</BaseCalendarUID>${inside}</Calendar>`,
+      resources: '<Resource><UID>1</UID><Name>Camille Martin</Name><Type>1</Type><CalendarUID>2</CalendarUID></Resource>',
+      assignments: '<Assignment><TaskUID>1</TaskUID><ResourceUID>1</ResourceUID></Assignment>',
+      extra: '<CalendarUID>3</CalendarUID>',
+    });
+    // Du lundi au jeudi, la deuxième semaine en congé : huit jours du 1er au 18 mars.
+    expect(marks({ finish: '2027-03-18T17:00:00', hours: 64, ...own(exceptions(span('2027-03-08', '2027-03-12'))) })).toBeNull();
+    expect(marks({ finish: '2027-03-18T17:00:00', hours: 64, ...own('') })?.interrupted).toMatchObject({ days: 8, taken: 12 });
+  });
+
   it('les arrêts se lisent dans les jours travaillés, comme Microsoft Project les écrit', () => {
     const worked = (days: [string, string, number][]) => ({ assignments: `<Assignment><TaskUID>1</TaskUID><ResourceUID>-65535</ResourceUID>${days.map(([from, to, h]) => `<TimephasedData><Type>1</Type><Start>${from}</Start><Finish>${to}</Finish><Unit>2</Unit><Value>PT${h}H0M0S</Value></TimephasedData>`).join('')}</Assignment>` });
     // Microsoft Project compte ses journées d'une fin à l'autre après un premier arrêt.

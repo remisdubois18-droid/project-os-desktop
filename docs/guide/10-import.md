@@ -90,14 +90,14 @@ Une case peut nommer plusieurs personnes, par exemple « Camille Martin ; Hugo B
 
 - **La première personne** devient responsable. À la mise à jour, le responsable actuel le reste si le fichier le cite encore.
 - **Les autres** reçoivent une part égale de la charge. L’aperçu écrit par exemple « charge partagée : Camille Martin 50 %, Hugo Bernard 50 % ».
-- **Un partage réglé à la main** reste, tant que le fichier cite les mêmes personnes.
+- **Un partage réglé à la main** reste, si le fichier cite les mêmes personnes sans donner leur part.
 
 Les parts se lisent et se changent dans **Affectations des éléments** (voir le [chapitre 6](06-risques-budget.md)).
 
 **À savoir :**
 
 - Séparez les noms par un point-virgule ou un retour à la ligne : c’est le plus sûr. Une virgule est comprise entre deux noms complets.
-- « Martin, Camille » reste une seule personne. En cas de doute, l’aperçu prévient : lisez l’avertissement avant d’importer.
+- « Martin, Camille » reste une seule personne. Quand la lecture n’est pas sûre, l’aperçu prévient : lisez l’avertissement avant d’importer.
 - Pour un élément sans charge, comme un risque, seule la première personne est reprise. L’aperçu nomme les autres.
 - Si votre méthode a un champ « Plusieurs personnes », reliez-lui la colonne : il garde tous les noms.
 - La liste **Mon travail** montre l’élément au responsable seulement.
