@@ -1,5 +1,5 @@
 /**
- * D-1513 et D-1511 — sur l'application assemblée : la fiche projet s'enregistre champ par champ, sans envoi en boucle ni question à la sortie (UC-02) ;
+ * D-1513 et D-1511 — sur l'application assemblée : la fiche projet s'enregistre champ par champ, sans envoi en boucle ni question à la sortie (UC-05) ;
  * les tableaux du portefeuille descendent avec la page, et un tableau trop large garde sa barre à portée dans une fenêtre étroite.
  */
 import { expect, test } from '@playwright/test';
