@@ -4,7 +4,7 @@
  *
  * Effet, et rien d'autre : dans le processus de l'essai, « maintenant » est avancé du nombre de jours donné (`new Date()`, `Date.now()`, `Date()`). Une
  * date écrite reste la même, les minuteurs aussi. Ce que l'essai lance à part (autre processus, `datetime('now')` de SQLite) et l'heure des fichiers du
- * disque gardent le vrai jour : les deux essais qui les comparent sont nommés dans `HORS` (scripts/essais-plus-tard.mjs).
+ * disque gardent le vrai jour : les essais qui les comparent sont nommés dans `HORS` (scripts/essais-plus-tard.mjs).
  */
 const texte = process.env.POS_DANS_JOURS ?? '';
 if (!/^-?\d{1,5}$/.test(texte)) throw new Error(`POS_DANS_JOURS est un nombre de jours (reçu « ${texte} »).`);
