@@ -64,7 +64,15 @@ export interface GestureSources {
 
 type ProjectTabs = CurrentProjectNav['groups'][number]['tabs'];
 
-interface ProjectGesture {
+/**
+ * Phrases qu'on écrit pour ce geste (UXE-25), séparées par « | » : elles le mettent en tête, avant les gestes dont
+ * le nom contient un des mots. Une phrase de plusieurs mots vaut dans une saisie plus longue ; un mot seul doit être toute la saisie.
+ */
+interface Asked {
+  asked?: string;
+}
+
+interface ProjectGesture extends Asked {
   label: string;
   words: string;
   /** Rubrique du projet qui porte le geste, choisie parmi celles du projet ; `undefined` : geste absent ici. */
@@ -106,7 +114,7 @@ export const SPACE_NAMES = {
   followups: 'Suites du projet',
 } as const;
 
-interface AppGesture {
+interface AppGesture extends Asked {
   label: string;
   words: string;
   /** Rubrique de l'application qui porte le geste. */
@@ -137,9 +145,10 @@ export const PROJECT_GESTURES: readonly ProjectGesture[] = [
   { label: 'Noter une hypothèse', words: 'hypothese supposition incertitude verifier raid', tab: hasTab('tab:raid'), space: 'assumptions' },
   { label: 'Enregistrer une décision', words: 'decision decider arbitrage arbitrer registre', tab: firstOf('tab:decisions', 'view:decisions'), space: 'decisions' },
   { label: 'Demander un changement', words: 'changement demande impact derive avenant', tab: firstOf('view:changements', 'tab:changes'), space: 'changes' },
-  { label: 'Planifier une réunion', words: 'reunion comite copil ordre jour convoquer compte rendu proces verbal rendez vous invitation inviter', tab: hasTab('tab:meetings'), space: 'meetings' },
+  { label: 'Planifier une réunion', words: 'reunion comite copil ordre jour convoquer compte rendu proces verbal rendez vous invitation inviter', asked: 'inviter quelqu’un|inviter une personne', tab: hasTab('tab:meetings'), space: 'meetings' },
+  { label: 'Enregistrer le son d’une réunion', words: 'micro microphone audio parole voix transcrire transcription compte rendu', asked: 'enregistrer une réunion|enregistrer la réunion|enregistrer réunion', tab: hasTab('tab:meetings'), space: 'meetings' },
   { label: 'Exporter vers MS Project', words: 'ms microsoft project mpp mpx xml exporter planning', tab: viewIn('planning') },
-  { label: 'Voir le Gantt et ajuster les dates', words: 'gantt diagramme planning dates frise decaler retard changer date tache echeance delai duree calendrier', tab: viewIn('planning') },
+  { label: 'Voir le Gantt et ajuster les dates', words: 'gantt diagramme planning dates frise decaler retard changer date tache echeance delai duree calendrier', asked: 'plan', tab: viewIn('planning') },
   { label: 'Recalculer le planning, chemin critique', words: 'recalculer chemin critique marge planning', tab: viewIn('planning') },
   { label: 'Enregistrer une référence du planning', words: 'reference baseline ecart comparer planning initial', tab: hasTab('baselines') },
   { label: 'Décider un jalon, passer à l’étape suivante', words: 'jalon etape phase valider passage go', tab: hasTab('phases') },
@@ -167,7 +176,7 @@ export const PROJECT_GESTURES: readonly ProjectGesture[] = [
   { label: 'Suivre un déploiement par vagues', words: 'deploiement deployer vague site poste service migration inventaire installation etape', tab: hasTab('tab:rollout'), space: 'rollout' },
   { label: 'Suivre une exigence, une preuve ou une assurance', words: 'exigence preuve conformite certificat attestation assurance habilitation validite echeance controle renouveler norme', tab: hasTab('tab:compliance'), space: 'compliance' },
   { label: 'Inscrire des personnes à une formation', words: 'formation former session inscription inscrire place presence emargement personne formee convoquer convocation', tab: hasTab('tab:training'), space: 'training' },
-  { label: 'Préparer le programme et inviter des personnes', words: 'programme evenement salle horaire grille invite invitation inviter reponse accueil arrivee convier ceremonie inauguration liste attente table badge', tab: hasTab('tab:guests'), space: 'guests' },
+  { label: 'Préparer le programme et inviter des personnes', words: 'programme evenement salle horaire grille invite invitation inviter reponse accueil arrivee convier ceremonie inauguration liste attente table badge', asked: 'liste d’attente|inviter quelqu’un', tab: hasTab('tab:guests'), space: 'guests' },
   { label: 'Noter ou lever une réserve', words: 'reserve lever levee defaut malfacon chantier travaux visite compte rendu photo plan entreprise liste point controle', tab: hasTab('tab:visits'), space: 'visits' },
   { label: 'Noter la journée du chantier', words: 'journal chantier meteo intemperie effectif', tab: hasTab('tab:sitelog'), space: 'sitelog', since: '0.10.11' },
   { label: 'Suivre ce qui reste après la clôture', words: 'suite cloture garantie contrat preavis resultat mesurer apres', tab: hasTab('tab:followups'), space: 'followups' },
@@ -176,11 +185,14 @@ export const PROJECT_GESTURES: readonly ProjectGesture[] = [
   { label: 'Modifier la fiche du projet', words: 'fiche cadrage objectifs perimetre contexte description modifier autre reglage', tab: hasTab('sheet') },
   { label: 'Clôturer le projet', words: 'cloturer cloture fermer terminer fin projet bilan clore archiver', tab: hasTab('sheet') },
   { label: 'Archiver ou supprimer le projet', words: 'archiver supprimer effacer retirer corbeille clore', tab: hasTab('sheet') },
-  { label: 'Voir l’historique du projet', words: 'historique journal modifie qui quand trace', tab: hasTab('history') },
+  { label: 'Voir l’historique du projet', words: 'historique journal modifie qui quand trace', asked: 'qui a modifié|qui a changé', tab: hasTab('history') },
   { label: 'Reprendre un ancien texte', words: 'reprendre retrouver texte ce efface perdu description note reunion compte rendu avant version precedent historique annuler', tab: hasTab('history'), since: '0.10.12' },
   { label: 'Restaurer un élément supprimé', words: 'restaurer supprime corbeille efface recuperer', tab: hasTab('tab:trash') },
   { label: 'Imprimer ou exporter le planning', words: 'imprimer impression papier pdf excel ms project gantt frise', tab: viewIn('planning') },
   { label: 'Imprimer ou exporter le tableau de bord', words: 'imprimer impression papier pdf excel projet synthese fait depuis le dernier point', tab: hasTab('cockpit') },
+  { label: 'Mettre un graphique dans le tableau de bord', words: 'courbe camembert histogramme diagramme encart statistique chiffre indicateur personnaliser', asked: 'graphique', tab: hasTab('cockpit') },
+  { label: 'Fusionner deux éléments en double', words: 'doublon fusion reunir identique meme fiche repete', tab: workIn('list') },
+  { label: 'Commenter une fiche, y mentionner quelqu’un (@)', words: 'commentaire mention arobase prevenir collegue avis discuter personne', tab: workIn('list') },
   { label: 'Exporter la liste des tâches', words: 'excel tableur csv action imprimer pdf', tab: workIn('list') },
   { label: 'Dessiner un schéma ou un organigramme', words: 'faire creer dessin procedure carte idees mentale tableau blanc logigramme diagramme organisation fleche angle droit forme etape visio chercher oubliee', tab: hasTab('tab:diagrams') },
   { label: 'Automatiser un geste répété', words: 'automatisme automatique regle declencher essayer tester simuler', tab: hasTab('tab:flows') },
@@ -200,11 +212,11 @@ export const PROJECT_GESTURES: readonly ProjectGesture[] = [
   { label: 'Colorer les lignes selon une condition', words: 'couleur colorer condition ligne carte barre surligner mise forme', tab: workIn('list') },
   { label: 'Faire le total d’une colonne', words: 'total somme moyenne colonne nombre additionner', tab: workIn('list') },
   { label: 'Ranger ou élargir les colonnes d’une liste', words: 'colonne largeur elargir etroite ordre deplacer ranger titre tete souris', tab: workIn('list'), since: '0.10.12' },
-  { label: 'Trier ou regrouper une liste sur plusieurs colonnes', words: 'tri trier regrouper regroupement groupe plusieurs niveau puis par responsable statut echeance', tab: workIn('list'), since: '0.10.12' },
+  { label: 'Trier ou regrouper une liste sur plusieurs colonnes', words: 'tri trier regrouper regroupement groupe plusieurs niveau puis par responsable statut echeance grouper', tab: workIn('list'), since: '0.10.12' },
   { label: 'Coller un tableau d’Excel dans la liste', words: 'coller copier excel tableau bloc case recopier vers bas', tab: workIn('list') },
   { label: 'Agir sur une tâche d’un clic droit', words: 'clic droit menu contextuel souris terminer statut responsable echeance corbeille ligne barre calendrier', tab: workIn('list'), since: '0.10.12' },
-  { label: 'Ranger les lignes de l’arbre à la souris', words: 'arbre decoupage glisser ordre ligne sous element parent wbs ranger', tab: workIn('list'), since: '0.10.12' },
-  { label: 'Passer à la fiche suivante, ou garder la fiche à côté de la liste', words: 'fiche suivante precedente cote droite panneau lateral liste ouverte enchainer', tab: workIn('list'), since: '0.10.12' },
+  { label: 'Ranger les lignes de l’arbre à la souris', words: 'arbre decoupage glisser ordre ligne sous element parent wbs ranger', asked: 'sous-tâche', tab: workIn('list'), since: '0.10.12' },
+  { label: 'Passer à la fiche suivante, ou garder la fiche à côté de la liste', words: 'fiche suivante precedente cote droite panneau lateral liste ouverte enchainer', asked: 'deux fiches', tab: workIn('list'), since: '0.10.12' },
   { label: 'Suivre une fiche ou copier son lien', words: 'suivre abonner prevenir changement fiche lien copier adresse cloche', tab: workIn('list') },
   { label: 'Mettre des étiquettes sur les tâches', words: 'etiquette tag couleur carte kanban classer', tab: (groups) => workIn('kanban')(groups) ?? groups.find((g) => g.key === 'taches')?.tabs.find((t) => searchFold(t.label).includes('kanban'))?.key },
   { label: 'Préparer un sprint, suivre une version', words: 'sprint iteration version backlog velocite burndown agile', tab: hasTab('tab:agile') },
@@ -261,7 +273,7 @@ export const APP_GESTURES: readonly AppGesture[] = [
   { label: 'Dupliquer un projet', words: 'dupliquer copier recopier modele projet', entry: 'shell:projects' },
   { label: 'Voir ce qui est en retard ou bloqué', words: 'retard tache bloque depasse urgent echeance aujourd hui', entry: 'shell:my-work' },
   { label: 'Placer mes tâches du jour heure par heure', words: 'heure horaire plan jour journee creneau agenda grille quatorze midi poser', entry: 'shell:my-work', since: '0.10.12' },
-  { label: 'Chercher parmi les tâches de tous les projets', words: 'toute tache action tous projet kanban calendrier planning filtrer retard bloque', entry: 'all-tasks' },
+  { label: 'Chercher parmi les tâches de tous les projets', words: 'toute tache action tous projet kanban calendrier planning filtrer retard bloque grouper regrouper', asked: 'plan', entry: 'all-tasks' },
   { label: 'Voir les risques de tous les projets', words: 'risque probleme tous projet', entry: 'all-risks' },
   { label: 'Voir les décisions de tous les projets', words: 'decision registre arbitrage tous projet', entry: 'decisions' },
   { label: 'Suivre les fournisseurs et marchés de tous les projets', words: 'fournisseur marche contrat entreprise prestataire tous projet', entry: 'suppliers' },
@@ -273,7 +285,7 @@ export const APP_GESTURES: readonly AppGesture[] = [
   { label: 'Brancher l’assistant IA', words: 'ia assistant claude chatgpt openai ollama cle brancher intelligence artificielle', entry: 'providers' },
   { label: 'Choisir une IA à installer sur cet ordinateur', words: 'ia quel modele choisir mesurer cette locale ollama memoire poste temps reponse', entry: 'providers', since: '0.10.12' },
   { label: 'Poser une question à l’assistant', words: 'assistant ia question demander claude chatgpt', entry: 'assistant-ia' },
-  { label: 'Changer l’apparence (clair, sombre)', words: 'apparence theme sombre clair couleur police taille texte caractere police grand taille ecran mode nuit noir contraste', entry: 'apparence' },
+  { label: 'Changer l’apparence (clair, sombre)', words: 'apparence theme sombre clair couleur police taille texte caractere police grand taille ecran mode nuit noir contraste zoom agrandir loupe', entry: 'apparence' },
   { label: 'Serrer les lignes des listes', words: 'ligne serree serre dense compact tableau hauteur petite fenetre liste affichage', entry: 'apparence', since: '0.10.12' },
   { label: 'Changer le menu de gauche', words: 'menu presentation groupe complet liste courte deux colonne barre lateral navigation changer', entry: 'apparence' },
   { label: 'Changer le raccourci qui ajoute une tâche', words: 'raccourci clavier touches ajouter tache ajout rapide couper', entry: 'quick-add' },
@@ -283,7 +295,7 @@ export const APP_GESTURES: readonly AppGesture[] = [
   { label: 'Modèles de documents', words: 'modele document gabarit word note exemple fichier', entry: 'documents' },
   { label: 'Donner la même allure à tous les documents (charte)', words: 'charte graphique logo couleur police entete pied page identite', entry: 'charter' },
   { label: 'Importer un fichier (Excel, MS Project)', words: 'importer import excel csv ms project mpp tableur', entry: 'imports' },
-  { label: 'Travailler en équipe : créer ou rejoindre', words: 'equipe creer rejoindre inviter code recu membre collegue plusieurs travailler ensemble', entry: 'team' },
+  { label: 'Travailler en équipe : créer ou rejoindre', words: 'equipe creer rejoindre inviter code recu membre collegue plusieurs travailler ensemble', asked: 'inviter quelqu’un|inviter une personne', entry: 'team' },
   { label: 'Partager un projet avec l’équipe', words: 'partager ouvrir acces collegue inviter ensemble', entry: 'team' },
   { label: 'Vérifier que deux ordinateurs montrent la même chose', words: 'ecart difference different ordinateur compare comparer relire envoi equipe collegue pas pareil etat du dossier partage version', entry: 'team', since: '0.10.12' },
   { label: 'Partager un projet par fichier', words: 'partager envoyer echanger fichier poste copie', entry: 'sharing' },
@@ -299,18 +311,19 @@ export const APP_GESTURES: readonly AppGesture[] = [
   { label: 'Suivre un programme ou un objectif', words: 'programme objectif gain direction strategie okr', entry: 'portfolio-programs' },
   { label: 'Choisir les projets à lancer selon le budget', words: 'choix budget argent selection retenir lancer portefeuille essai', entry: 'portfolio-selection' },
   { label: 'Enregistrer un arbitrage entre projets', words: 'arbitrage arbitrer comite decision portefeuille', entry: 'portfolio-arbitrations' },
-  { label: 'Compter un champ ou le temps passé dans un rapport', words: 'rapport encart somme moyenne total champ temps passe service lot ranger graphique', entry: 'reports', since: '0.10.12' },
+  { label: 'Compter un champ ou le temps passé dans un rapport', words: 'rapport encart somme moyenne total champ temps passe service lot ranger graphique statistique chiffre indicateur nombre', asked: 'graphique', entry: 'reports', since: '0.10.12' },
   { label: 'Voir qui fait quoi (rapport)', words: 'qui fait quoi responsable repartition personne rapport', entry: 'reports' },
+  { label: 'Protéger l’Espace de travail par un mot de passe', words: 'chiffrer chiffrement securite verrouiller verrou oublier poste souvenir demander ouverture', entry: 'vault' },
   { label: 'Changer le mot de passe de l’Espace de travail', words: 'changer mot passe modifier chiffrement cle secours', entry: 'vault' },
   { label: 'Retrouver ou refaire la clé de secours', words: 'cle secours feuille recuperation oublie perdu mot passe imprimer', entry: 'vault' },
   { label: 'Gérer les mots de passe (coffre)', words: 'coffre mot passe secret identifiant', entry: 'vault' },
   { label: 'S’identifier auprès du proxy du réseau', words: 'proxy reseau identification identifiant mot passe internet bloque', entry: 'vault' },
-  { label: 'Mettre à jour l’application', words: 'mise jour version update installer', entry: 'updates' },
+  { label: 'Mettre à jour l’application', words: 'mise jour version update installer', asked: 'version', entry: 'updates' },
   { label: 'Brancher un connecteur (GLPI, Microsoft 365…)', words: 'connecteur connexion marche panne tester glpi microsoft 365 teams outlook sharepoint planner agenda', entry: 'connectors' },
-  { label: 'Dicter une tâche', words: 'dicter dictee voix micro parler vocal', entry: 'shell:my-work' },
+  { label: 'Dicter une tâche', words: 'dicter dictee voix micro parler vocal', asked: 'micro|microphone', entry: 'shell:my-work' },
   { label: 'Emporter ma journée sur un téléphone', words: 'emporter telephone mobile smartphone page hors ligne deplacement', entry: 'shell:my-work' },
   { label: 'Faire le point sur la semaine', words: 'point semaine bilan replacer revue hebdomadaire', entry: 'shell:my-work' },
-  { label: 'Faire revenir une tâche (tous les lundis…)', words: 'recurrent recurrence repeter repetition lundi mardi mercredi jeudi vendredi semaine mois hebdomadaire mensuel', entry: 'shell:my-work' },
+  { label: 'Faire revenir une tâche (tous les lundis…)', words: 'recurrent recurrence repeter repetition lundi mardi mercredi jeudi vendredi semaine mois hebdomadaire mensuel recurrente tache periodique repetitive', asked: 'tâche récurrente|tâche répétitive|récurrente', entry: 'shell:my-work' },
   { label: 'Ouvrir un projet d’exemple', words: 'exemple demonstration demo essayer decouvrir', entry: 'shell:projects' },
   { label: 'Écrire une formule', words: 'formule calcul calculer tableur champ arrondi', entry: 'studio' },
   { label: 'Revenir à la version d’avant d’une méthode', words: 'methode version avant precedente annuler revenir', entry: 'studio' },
@@ -322,12 +335,12 @@ export const APP_GESTURES: readonly AppGesture[] = [
   { label: 'Choisir combien de temps garder les données d’un projet qui dure', words: 'duree conservation invite reponse courriel envoi question ancien effacer rgpd', entry: 'conservation', since: '0.10.12' },
   { label: 'Remplir la fiche du registre des traitements', words: 'registre traitement rgpd fiche word delegue protection donnees cnil', entry: 'conservation', since: '0.10.12' },
   { label: 'Garder ou retirer le lieu des photos', words: 'photo lieu gps position prise vue image geolocalisation', entry: 'conservation' },
-  { label: 'Voir qui a changé quoi', words: 'journal trace historique audit modification qui quand', entry: 'journal' },
+  { label: 'Voir qui a changé quoi', words: 'journal trace historique audit modification qui quand modifie', asked: 'qui a modifié|qui a changé', entry: 'journal' },
   { label: 'Tout ce qui concerne une personne', words: 'tout ce qui la concerne personne rgpd donnees droit acces', entry: 'people' },
   { label: 'Voir l’état des connexions', words: 'etat connexion enregistrer panne surveiller reconnecter agenda', entry: 'connectors' },
   { label: 'Prévenir automatiquement un autre outil', words: 'prevenir automatiquement canal teams slack mattermost webhook avis message', entry: 'connectors', since: '0.10.11' },
   { label: 'Être prévenu d’un nouveau courriel', words: 'me prevenir d un nouveau message messagerie mail courriel recu rappel surveiller', entry: 'connectors', since: '0.10.12' },
-  { label: 'Transcrire un enregistrement ou une vidéo', words: 'transcription transcrire voix son video enregistrement reunion audio', entry: 'recordings' },
+  { label: 'Transcrire un enregistrement ou une vidéo', words: 'transcription transcrire voix son video enregistrement reunion audio micro enregistrer', asked: 'enregistrer une réunion|enregistrer la réunion|enregistrer réunion', entry: 'recordings' },
 ];
 
 /** Mots trop courants pour dire à eux seuls ce que la personne cherche (D-812) : ils ne suffisent pas à un geste « au plus proche ». */
@@ -345,6 +358,15 @@ function score(words: readonly string[], label: string, extra: string): number {
   return hit(all) ? 1 : 0;
 }
 
+/** Mots d'une phrase, tous gardés, au singulier. */
+const spoken = (text: string) => wordsOf(text).map(singular).join(' ');
+
+/** Saisie qui dit une des phrases du geste (`Asked`) ; un mot seul doit être toute la saisie. */
+export function isAsked(query: string, asked: string | undefined): boolean {
+  const raw = asked ? spoken(query) : '';
+  return raw !== '' && asked!.split('|').map(spoken).some((phrase) => (phrase.includes(' ') ? ` ${raw} `.includes(` ${phrase} `) : raw === phrase));
+}
+
 /** Part reconnue d'une saisie dont un mot au moins ne l'est pas : 2 par mot du nom, 1 par mot voisin ; 0 quand seuls des mots courants le sont. */
 function partial(words: readonly string[], label: string, extra: string): number {
   const inLabel = wordsOf(label).map(singular);
@@ -357,6 +379,8 @@ function partial(words: readonly string[], label: string, extra: string): number
 export const matchScore = score;
 
 type Score = (words: readonly string[], label: string, extra: string) => number;
+/** Règle d'un geste nommé : ses phrases d'abord, puis ses mots. */
+type Rate = (words: readonly string[], g: Asked & { label: string; words: string }) => number;
 
 /** Au plus ce nombre de gestes « au plus proche » : une aide, pas une liste. */
 const CLOSE_MAX = 4;
@@ -389,7 +413,7 @@ const tabOf = (g: ProjectGesture, nav: CurrentProjectNav) => (nav.raidMissing?.s
 export const workTypeOf = (nav: Pick<CurrentProjectNav, 'groups'>, tab: string): string | undefined => nav.groups.flatMap((g) => g.tabs).find((t) => t.key === tab)?.work?.typeKey;
 
 /** Gestes nommés d'un ou de plusieurs projets ; un même geste est proposé dans chaque projet avant le geste suivant. */
-function addProjectGestures(places: readonly ProjectPlace[], add: (g: Gesture, s: number) => void, words: readonly string[], score: Score): void {
+function addProjectGestures(places: readonly ProjectPlace[], add: (g: Gesture, s: number) => void, words: readonly string[], rate: Rate): void {
   for (const g of PROJECT_GESTURES)
     for (const p of places) {
       const tab = tabOf(g, p.nav);
@@ -397,22 +421,22 @@ function addProjectGestures(places: readonly ProjectPlace[], add: (g: Gesture, s
       const typeKey = g.adds && p.nav.add ? workTypeOf(p.nav, tab) : undefined;
       add(
         { id: `projet:${p.nav.projectId}:${g.label}`, label: g.label, where: p.whereOf(tab), route: p.routeOf(tab), ...(typeKey ? { action: { kind: 'add-item' as const, projectId: p.nav.projectId, typeKey } } : {}) },
-        score(words, g.label, g.words),
+        rate(words, g),
       );
     }
 }
 
 /** Rubriques que le projet affiché n'a pas et que la saisie demande : « Ajouter la rubrique « Budget » » (D-812). */
-function addMissingSpaces(place: ProjectPlace, add: (g: Gesture, s: number) => void, words: readonly string[], score: Score): void {
+function addMissingSpaces(place: ProjectPlace, add: (g: Gesture, s: number) => void, words: readonly string[], rate: Rate): void {
   const { nav } = place;
   if (!nav.addSpace) return;
   const where = `Projet « ${nav.projectName} » › Ajouter une rubrique…`;
   const route: Route = { kind: 'project', projectId: nav.projectId };
-  add({ id: 'projet:rubrique', label: ADD_SPACE.label, where, route, action: { kind: 'add-space' } }, score(words, ADD_SPACE.label, ADD_SPACE.words));
+  add({ id: 'projet:rubrique', label: ADD_SPACE.label, where, route, action: { kind: 'add-space' } }, rate(words, ADD_SPACE));
   const best = new Map<keyof typeof SPACE_NAMES, number>();
   for (const g of PROJECT_GESTURES) {
     if (!g.space || tabOf(g, nav)) continue;
-    best.set(g.space, Math.max(best.get(g.space) ?? 0, score(words, g.label, g.words)));
+    best.set(g.space, Math.max(best.get(g.space) ?? 0, rate(words, g)));
   }
   for (const [space, s] of best) add({ id: `projet:rubrique:${space}`, label: `Ajouter la rubrique « ${SPACE_NAMES[space]} »`, where, route, action: { kind: 'add-space', space } }, s);
 }
@@ -421,12 +445,13 @@ function addMissingSpaces(place: ProjectPlace, add: (g: Gesture, s: number) => v
 export function findGestures(query: string, sources: GestureSources, max = 6): Gesture[] {
   const words = queryWords(query);
   if (words.length === 0 || words.every((w) => w.length < 2)) return [];
-  const exact = gather(words, sources, score).slice(0, max);
+  const exact = gather(words, sources, score, query).slice(0, max);
   if (exact.length > 0 || words.length < 2) return exact;
   return gather(words, sources, partial).slice(0, Math.min(max, CLOSE_MAX)).map((g) => ({ ...g, close: true as const }));
 }
 
-function gather(words: readonly string[], sources: GestureSources, score: Score): Gesture[] {
+function gather(words: readonly string[], sources: GestureSources, score: Score, query = ''): Gesture[] {
+  const rate: Rate = (w, g) => (isAsked(query, g.asked) ? 3 : score(w, g.label, g.words));
   const found: (Gesture & { score: number; rank: number })[] = [];
   const seen = new Set<string>();
   const add = (g: Gesture, s: number) => {
@@ -439,8 +464,8 @@ function gather(words: readonly string[], sources: GestureSources, score: Score)
   const project = sources.project;
   if (project) {
     const place = placesOf(project);
-    addProjectGestures([place], add, words, score);
-    addMissingSpaces(place, add, words, score);
+    addProjectGestures([place], add, words, rate);
+    addMissingSpaces(place, add, words, rate);
     for (const group of project.groups)
       for (const t of group.tabs) add({ id: `rubrique:${t.key}`, label: `Ouvrir « ${t.label} »`, where: place.whereOf(t.key), route: place.routeOf(t.key) }, score(words, t.label, t.aliases ? `${group.label} ${t.aliases}` : group.label));
   }
@@ -450,17 +475,17 @@ function gather(words: readonly string[], sources: GestureSources, score: Score)
   const appWhere = (key: string) => `${partOf(key)} › ${entries.get(key)}`;
   for (const g of APP_GESTURES) {
     if (!entries.has(g.entry)) continue;
-    add({ id: `appli:${g.label}`, label: g.label, where: appWhere(g.entry), route: sources.routeOf(g.entry) }, score(words, g.label, g.words));
+    add({ id: `appli:${g.label}`, label: g.label, where: appWhere(g.entry), route: sources.routeOf(g.entry) }, rate(words, g));
   }
   const near = project ? [project] : (sources.recents ?? []);
   for (const g of PROJECT_GESTURES) {
     if (!g.before || !entries.has(g.before) || near.some((nav) => tabOf(g, nav))) continue;
-    add({ id: `appli:${g.label}`, label: g.label, where: appWhere(g.before), route: sources.routeOf(g.before) }, score(words, g.label, g.words));
+    add({ id: `appli:${g.label}`, label: g.label, where: appWhere(g.before), route: sources.routeOf(g.before) }, rate(words, g));
   }
   if (entries.has(HELP_ENTRY)) add({ id: 'appli:nouveautes', label: NEWS.label, where: `${entries.get(HELP_ENTRY)} › Nouveautés`, route: sources.routeOf(HELP_ENTRY), action: { kind: 'news' } }, score(words, NEWS.label, NEWS.words));
   if (entries.has(HELP_ENTRY)) add({ id: 'appli:fonctions', label: FUNCTIONS.label, where: `${entries.get(HELP_ENTRY)} › Toutes les fonctions`, route: sources.routeOf(HELP_ENTRY), action: { kind: 'functions' } }, score(words, FUNCTIONS.label, FUNCTIONS.words));
   for (const g of FRAME_GESTURES) {
-    if (sources.acts?.includes(g.act)) add({ id: `cadre:${g.act}`, label: g.label, where: g.where, route: sources.routeOf('shell:my-work'), action: { kind: 'frame', act: g.act } }, score(words, g.label, g.words));
+    if (sources.acts?.includes(g.act)) add({ id: `cadre:${g.act}`, label: g.label, where: g.where, route: sources.routeOf('shell:my-work'), action: { kind: 'frame', act: g.act } }, rate(words, g));
   }
   add({ id: 'appli:rappels', label: REMINDER_SETTINGS.label, where: 'Rappels', route: sources.routeOf('shell:my-work'), action: { kind: 'reminder-settings' } }, score(words, REMINDER_SETTINGS.label, REMINDER_SETTINGS.words));
   for (const e of sources.entries) {
@@ -474,13 +499,13 @@ function gather(words: readonly string[], sources: GestureSources, score: Score)
     add({ id: `section:${e.key}`, label: `Ouvrir « ${e.label} »`, where: partOf(e.key), route: sources.routeOf(e.key) }, score(words, e.label, partOf(e.key)));
   }
   // UX-01 (D-640) : hors d'un projet, les mêmes gestes dans les derniers projets ouverts, après ceux de l'application.
-  if (!project) addProjectGestures((sources.recents ?? []).map(placesOf), add, words, score);
+  if (!project) addProjectGestures((sources.recents ?? []).map(placesOf), add, words, rate);
   // NOV-02 : fiches « Comment faire… » de l'Aide, après les gestes qui mènent directement à l'écran (score plafonné à 1).
   if (entries.has(HELP_ENTRY)) {
     for (const t of HOW_TO) {
       add(
         { id: `aide:${t.id}`, label: `Aide : ${t.title}`, where: `${entries.get(HELP_ENTRY)} › Comment faire…`, route: sources.routeOf(HELP_ENTRY), helpTopic: t.id },
-        Math.min(1, score(words, t.title, t.words)),
+        isAsked(query, t.asked) ? 3 : Math.min(1, score(words, t.title, t.words)),
       );
     }
   }

@@ -440,7 +440,7 @@ Quatre **Recherches prêtes** sont déjà là : **Ce qui est bloqué**, **Mes é
 5. Cliquez **Créer le projet**.
 
 Le projet s’ouvre sur son **Tableau de bord**. Un cadre **Commencez par** propose trois gestes : ajouter un
-élément, planifier une réunion, compléter la fiche du projet. Chaque geste fait est coché. **Masquer** ferme le cadre.
+élément, planifier une réunion, compléter la fiche du projet. Un geste fait est coché, et le cadre dit alors ce qu’**il reste à** faire. **Masquer** ferme le cadre.
 
 Pour regarder avant de commencer, cliquez **Ouvrir un projet d’exemple** dans **Mon travail**, tant que vous n’avez aucun projet.
 Ensuite, il reste dans **Projets**, sous **Autres façons de créer**.
