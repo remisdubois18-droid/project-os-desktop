@@ -100,20 +100,30 @@ export class BackgroundMode {
   }
 }
 
-/** Inscription réelle (Windows seulement : ailleurs, sans effet). */
+/** Une ligne de la clé Run, telle qu'Electron la rend sous Windows : seulement celles qui ouvrent l'exécutable en cours. */
+interface RunEntry {
+  name: string;
+  scope: string;
+}
+
+/**
+ * Inscription réelle (Windows seulement : ailleurs, sans effet). `openAtLogin`, rendu par Electron, n'est pas lu (D-1450) : il cherche
+ * une valeur au nom de l'AppUserModelID, alors que la nôtre s'appelle « Project OS », et répondait donc toujours « non inscrite ».
+ */
 export function electronLoginItem(
   app: {
     setLoginItemSettings(s: { openAtLogin: boolean; args?: string[]; name?: string }): void;
-    getLoginItemSettings(o?: { args?: string[] }): { openAtLogin: boolean };
+    getLoginItemSettings(): { launchItems: readonly RunEntry[] };
   },
   platform: NodeJS.Platform,
 ): LoginItemPort {
   return {
     set: (openAtLogin) => {
       if (platform !== 'win32') return;
-      // Déjà dans l'état voulu : rien n'est réécrit. Une entrée désactivée par la personne dans le Gestionnaire des tâches
-      // (« Applications de démarrage ») reste désactivée : réécrire l'approuverait de nouveau à chaque lancement.
-      if (app.getLoginItemSettings({ args: [BACKGROUND_ARG] }).openAtLogin === openAtLogin) return;
+      // Refus : toujours retirée, sans rien lire. Sans effet si elle n'y est pas ; retirée aussi si elle ouvre un ancien emplacement.
+      // Acceptée et déjà inscrite pour ce programme : rien n'est réécrit. Une entrée désactivée par la personne dans Windows
+      // (Paramètres, « Démarrage », ou Gestionnaire des tâches) reste désactivée : la réécrire l'approuverait de nouveau.
+      if (openAtLogin && app.getLoginItemSettings().launchItems.some((e) => e.name === LOGIN_ITEM_NAME && e.scope === 'user')) return;
       app.setLoginItemSettings({ openAtLogin, args: [BACKGROUND_ARG], name: LOGIN_ITEM_NAME });
     },
   };
