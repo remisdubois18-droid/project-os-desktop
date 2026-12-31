@@ -35,7 +35,7 @@ test('communications : brouillon gardé en changeant de communication ; message 
   await title.fill('Alerte modifiée, pas encore enregistrée');
 
   // Ouvrir une autre communication, puis revenir : le texte tapé est toujours là.
-  await page.getByRole('button', { name: '+ Communication' }).click();
+  await page.getByRole('button', { name: '+ Communication', exact: true }).click();
   await expect(title).toHaveValue('Nouvelle communication');
   await page.locator('[data-comm="liste"]').getByRole('button', { name: 'Alerte de retard' }).click();
   await expect(title).toHaveValue('Alerte modifiée, pas encore enregistrée');

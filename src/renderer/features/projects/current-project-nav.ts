@@ -11,7 +11,7 @@ export interface NavEntry {
   key: string;
   label: string;
   aliases?: string;
-  views?: readonly { key: string; label: string }[];
+  views?: readonly { key: string; label?: string }[];
   /** Vue du travail courant : sa forme et le type qu'on y ajoute (`workViews`, D-1506). */
   work?: { view: string; typeKey: string };
 }
