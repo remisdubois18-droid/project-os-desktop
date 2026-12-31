@@ -1,0 +1,124 @@
+name: Essais d'installation (temporaire)
+# 31/12 : installateur 0.10.13 à remettre, posé et retiré sur des machines jetables, avec des données d'essai.
+on:
+  push:
+    branches: [claude/project-thread-dallaf]
+permissions:
+  contents: read
+  actions: read
+concurrency:
+  group: essais-installation
+  cancel-in-progress: true
+env:
+  ONE_WASM_MANIFEST_SHA256: dd5c70784eba586196300027c2ff9ae3bf02d5afa35e4916945529a893161386
+  ONE_WASM_MODULE_SHA256: 90341eb0b09f9aaf0ac5bb8de7c13c7c342e1e56698c0a00c241dd14f43e81ba
+jobs:
+  composant-one:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
+        with: { persist-credentials: false, fetch-depth: 1 }
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce
+        with: { node-version: '24.24.0', check-latest: false }
+      - run: bash scripts/windows/preparer-composant-one.sh "$ONE_WASM_MANIFEST_SHA256" "$ONE_WASM_MODULE_SHA256"
+      - uses: actions/cache/save@55cc8345863c7cc4c66a329aec7e433d2d1c52a9
+        with:
+          key: essais-one-win32-x64-${{ github.sha }}-${{ github.run_id }}
+          path: build/one/win32-x64
+          enableCrossOsArchive: true
+  construire:
+    needs: composant-one
+    runs-on: windows-2022
+    timeout-minutes: 90
+    steps:
+      - shell: pwsh
+        run: git config --global core.autocrlf false
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
+        with: { persist-credentials: false, fetch-depth: 1 }
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce
+        with: { node-version: '24.24.0', check-latest: false }
+      - shell: pwsh
+        run: |
+          npm.cmd ci --no-audit --no-fund
+          if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+          node node_modules/electron/install.js
+          exit $LASTEXITCODE
+      - shell: pwsh
+        run: |
+          "JAVA_HOME=$env:JAVA_HOME_21_X64" | Out-File -FilePath $env:GITHUB_ENV -Append -Encoding utf8
+          "PROJECT_OS_BUILD_JAVA=$(Join-Path $env:JAVA_HOME_21_X64 'bin\java.exe')" | Out-File -FilePath $env:GITHUB_ENV -Append -Encoding utf8
+      - shell: pwsh
+        run: |
+          node scripts/fetch-local-stt.mjs --source=hf
+          if ($LASTEXITCODE -eq 0) { exit 0 }
+          node scripts/fetch-local-stt.mjs
+          exit $LASTEXITCODE
+      - shell: pwsh
+        run: |
+          node scripts/prepare-composants.mjs
+          exit $LASTEXITCODE
+      - uses: actions/cache/restore@55cc8345863c7cc4c66a329aec7e433d2d1c52a9
+        with:
+          key: essais-one-win32-x64-${{ github.sha }}-${{ github.run_id }}
+          path: build/one/win32-x64
+          enableCrossOsArchive: true
+          fail-on-cache-miss: true
+      - name: Installateur de la branche, puis le même sous le numéro suivant
+        shell: pwsh
+        run: |
+          node scripts/dist-win.mjs
+          if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+          $env:POS_APP_PRETE = Join-Path $PWD 'release/win-unpacked'
+          node node_modules/electron-builder/cli.js --win nsis --x64 --prepackaged release/win-unpacked '-c.directories.output=release-suivant' '-c.extraMetadata.version=0.10.14' --publish never
+          exit $LASTEXITCODE
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9
+        with:
+          name: essais-installateurs
+          path: |
+            release-suivant/Project-OS-Setup-0.10.14.exe
+          retention-days: 3
+          if-no-files-found: error
+  essai:
+    name: ${{ matrix.partie }}
+    needs: construire
+    runs-on: windows-2022
+    timeout-minutes: 55
+    strategy:
+      fail-fast: false
+      matrix:
+        partie: [compte, tous, disque, assistant, remise]
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
+        with:
+          persist-credentials: false
+          sparse-checkout: .github
+      - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333
+        with:
+          name: installateur-version-2-462964123196672194b467be7de804de09cd0eb4
+          run-id: 52912544623
+          github-token: ${{ github.token }}
+          path: C:/essai-installateurs/avant
+      - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333
+        with:
+          name: installateur-version-2-5197a06a62754c7ad2b23c56195419b74a35d552
+          run-id: 52665038404
+          github-token: ${{ github.token }}
+          path: C:/essai-installateurs/plus-ancien
+      - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333
+        with:
+          name: essais-installateurs
+          path: C:/essai-installateurs/apres
+      - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333
+        with:
+          name: installateur-version-2-08cab09a75a6f22f0e22b6e394b2f05425e834f3
+          run-id: 53057648630
+          github-token: ${{ github.token }}
+          path: C:/essai-installateurs/remis
+      - name: Essais
+        shell: pwsh
+        env:
+          ESSAI_DOSSIER: C:/essai-installateurs
+        run: |
+          & ".github/essais-installation/${{ matrix.partie }}.ps1"
+          exit $LASTEXITCODE
