@@ -86,14 +86,17 @@ export function documentXmlOf(blocks: LibraryBlock[]): string {
 }
 
 const XML_HEAD = '<?xml version="1.0" encoding="UTF-8" standalone="yes"?>\n';
-/** Styles du document réduits à sa langue (D-1515) : un lecteur d'écran lit le texte en français, l'aspect ne change pas. */
-const LANGUAGE_ONLY = `${XML_HEAD}<w:styles xmlns:w="${W_NS}"><w:docDefaults><w:rPrDefault><w:rPr><w:lang w:val="fr-FR"/></w:rPr></w:rPrDefault></w:docDefaults></w:styles>`;
+/**
+ * Styles d'un document sans styles à lui (D-1515) : sa langue, pour qu'un lecteur d'écran lise en français. La police et la taille sont
+ * écrites aussi : dès qu'un fichier a des styles qui ne les disent pas, elles passent à Times New Roman 10.
+ */
+const DEFAULT_STYLES = `${XML_HEAD}<w:styles xmlns:w="${W_NS}"><w:docDefaults><w:rPrDefault><w:rPr><w:rFonts w:ascii="Calibri" w:hAnsi="Calibri" w:eastAsia="Calibri" w:cs="Calibri"/><w:sz w:val="22"/><w:szCs w:val="22"/><w:lang w:val="fr-FR"/></w:rPr></w:rPrDefault></w:docDefaults></w:styles>`;
 
 /**
  * Parties minimales d'un paquet DOCX valide (sans `docProps` : aucune métadonnée d'auteur ni d'organisation). `styles` : styles du
- * document, la langue seule par défaut.
+ * document, à défaut sa langue, sa police et sa taille.
  */
-export function minimalPackageParts(documentXml: string, styles: string = LANGUAGE_ONLY): { name: string; text: string }[] {
+export function minimalPackageParts(documentXml: string, styles: string = DEFAULT_STYLES): { name: string; text: string }[] {
   return [
     {
       name: '[Content_Types].xml',

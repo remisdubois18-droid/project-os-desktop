@@ -57,6 +57,15 @@ test('ce qui se perd, ce qui s’ajoute et le clavier après un bouton grisé', 
     await page.keyboard.press('Escape');
     await expect(fenetre).toHaveCount(0);
 
+    // Une fiche a aussi « Supprimer » : elle dit son titre, pas son premier champ.
+    await ongletProjet(page, 'Actions', { exact: true });
+    await page.getByRole('button', { name: 'Une tâche' }).first().click();
+    const tache = page.getByRole('dialog', { name: /Une tâche/ });
+    await expect(tache.getByRole('button', { name: 'Supprimer', exact: true })).toBeVisible();
+    await expect(tache).toHaveAccessibleDescription('');
+    await page.keyboard.press('Escape');
+    await expect(tache).toHaveCount(0);
+
     // 3. Un bouton grisé le temps de son travail : le clavier y revient, Entrée le relance.
     await partie(page, 'Paramètres');
     await rubrique(page, 'Durées de conservation');
@@ -85,6 +94,14 @@ test('ce qui se perd, ce qui s’ajoute et le clavier après un bouton grisé', 
     const ailleurs = (await page.evaluate(`document.activeElement.outerHTML`)) as string;
     await expect(fiche).toBeEnabled();
     expect(await page.evaluate(`document.activeElement.outerHTML`)).toBe(ailleurs);
+
+    // Même un instant : le bouton ne reprend pas un clavier que la personne a posé ailleurs, puis nulle part.
+    await fiche.focus();
+    await page.keyboard.press('Enter');
+    await expect(fiche).toBeDisabled();
+    await page.evaluate(`(() => { const autre = document.querySelector('main button:not([disabled])'); autre.focus(); autre.blur(); })()`);
+    await expect(fiche).toBeEnabled();
+    await expect(fiche).not.toBeFocused();
 
     // 4. Titres de l'Aide : aucun niveau sauté dans « Toutes les fonctions ».
     await page.getByRole('button', { name: 'Aide', exact: true }).click();

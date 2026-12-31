@@ -7,7 +7,7 @@
  * `action` sans préfixe), a un libellé au Journal et dans l'historique d'un projet.
  */
 import { describe, expect, it } from 'vitest';
-import { ACTION_LABELS as JOURNAL_LABELS, journalActionText } from '../../src/renderer/features/projects/action-labels';
+import { ACTION_LABELS as JOURNAL_LABELS, journalActionText, UNKNOWN_ACTION_LABEL } from '../../src/renderer/features/projects/action-labels';
 import { actionLabel, describeProjectEvent } from '../../src/renderer/features/projects/history-text';
 import type { HistoryEvent } from '../../src/core/contracts/entities';
 
@@ -89,12 +89,13 @@ describe('libellés d’historique (MC18-R-3)', () => {
     expect(actions.size).toBeGreaterThan(40);
     for (const a of ['survey.x', 'communications.sent', 'resources.updated', 'runsheet.x']) expect([...actions.keys()].some((k) => k.split('.')[0] === a.split('.')[0]), a).toBe(true);
     // Un module dont chaque action a son libellé n'a pas besoin d'un nom de module : l'action composée (« .x ») y est couverte par eux.
-    const known = (a: string) => (a.endsWith('.x') ? Object.keys(JOURNAL_LABELS).some((k) => k.startsWith(a.slice(0, -1))) : false) || journalActionText(a) !== a;
+    const known = (a: string) => (a.endsWith('.x') ? Object.keys(JOURNAL_LABELS).some((k) => k.startsWith(a.slice(0, -1))) : false) || journalActionText(a) !== UNKNOWN_ACTION_LABEL;
     expect([...actions].filter(([a]) => !known(a)).map(([a, f]) => `${a} (${f})`)).toEqual([]);
     expect(actionLabel(event('survey.answered'))).toBe('sondage');
     expect(actionLabel(event('extensions.x'))).toBe('extension');
     expect(actionLabel(event('module_inconnu.fait'))).toBe('autre changement');
     expect(actionLabel(event('inconnue'))).toBe('autre changement');
+    expect(journalActionText('inconnue')).toBe('Autre changement');
   });
 
   it('D-1517 : la fiche projet dit ce qui a changé par son libellé, jamais par son code', () => {
@@ -107,11 +108,25 @@ describe('libellés d’historique (MC18-R-3)', () => {
     expect(detail('closed', [])).toBe('clôture');
   });
 
+  it('D-1517 : l’historique du projet dit le changement d’un élément comme sa fiche, jamais par son code', () => {
+    const definition = { phases: [], objectTypes: [{ key: 'action', label: 'Action', fields: [{ key: 'charge', label: 'Charge', type: 'number' }] }], workflows: [] };
+    const items = new Map([['a1', { id: 'a1', ref: 'A-1', title: 'Relire', typeKey: 'action' }]]);
+    const changes = [
+      { field: 'percentComplete', before: null, after: 40 },
+      { field: 'actualStart', before: null, after: '2026-12-01' },
+      { field: 'fields.charge', before: 1, after: 2 },
+      { field: 'fields.retire', before: null, after: 'x' },
+    ];
+    const ev = { entityKind: 'item', entityId: 'a1', action: 'updated', changes, data: null } as unknown as HistoryEvent;
+    const said = '% achevé : 0 % → 40 % ; Début réel : (vide) → 01/12/2026 ; Charge : 1 → 2 ; Autre information : (vide) → x';
+    expect(describeProjectEvent(ev, { definition } as never, items)).toEqual({ subject: 'A-1 « Relire »', detail: said });
+  });
+
   it('gestes d’équipe (D-548) : l’historique du projet montre la phrase entière et un libellé propre', () => {
     const ev = { entityKind: 'team', entityId: 't', action: 'access_remove', changes: [], data: { summary: 'Ana a retiré l’accès de Cléo à « Site public »', lot: 'x 1' } } as unknown as HistoryEvent;
     expect(describeProjectEvent(ev, { definition: {} } as never, new Map())).toEqual({ subject: 'Équipe', detail: 'Ana a retiré l’accès de Cléo à « Site public »' });
     expect(actionLabel(ev)).toBe('accès retiré');
-    for (const a of ['project_share', 'project_unshare', 'access_give', 'access_owner', 'profile_create', 'profile_change', 'profile_remove', 'act_void']) expect(journalActionText(a, 'team'), a).not.toBe(a);
+    for (const a of ['project_share', 'project_unshare', 'access_give', 'access_owner', 'profile_create', 'profile_change', 'profile_remove', 'act_void']) expect(journalActionText(a, 'team'), a).not.toBe(UNKNOWN_ACTION_LABEL);
   });
   it('modèles d’équipe de l’interface (U3) : libellés propres, jamais le code interne (REP-20261005-1415-U, U-13 (2))', () => {
     expect(journalActionText('ui.template.published', 'ui_template')).toBe('Modèle d’équipe publié');

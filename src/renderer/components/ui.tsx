@@ -14,14 +14,19 @@ type Variant = 'primary' | 'secondary' | 'ghost' | 'danger';
 
 /**
  * Bouton grisé le temps de son travail (D-1518) : le navigateur lui retire le clavier, qui tombe sur la page. Il le retrouve quand il redevient
- * actif, si la personne n'est pas allée ailleurs et si l'écran ne l'a pas placé.
+ * actif, sauf si le clavier est allé ailleurs entre-temps, même un instant.
  */
 function useKeptFocus(button: RefObject<HTMLButtonElement | null>, disabled: boolean): void {
   const held = useRef(false);
   useLayoutEffect(() => {
     if (disabled) {
       held.current = document.activeElement === button.current;
-      return;
+      if (!held.current) return;
+      const moved = () => {
+        held.current = false;
+      };
+      document.addEventListener('focusin', moved);
+      return () => document.removeEventListener('focusin', moved);
     }
     if (held.current && focusLost()) button.current?.focus({ preventScroll: true });
     held.current = false;
@@ -299,8 +304,8 @@ function focusablesOf(root: HTMLElement): HTMLElement[] {
 
 /**
  * Ce que le lecteur d'écran dit à l'ouverture d'une fenêtre, après son titre (D-1314) : la phrase marquée `data-modal-message`, sinon tout le
- * texte s'il est assez court pour être dit d'un trait et sans rien à remplir. Plus longue ou à remplir, une fenêtre dont le geste détruit (bouton
- * rouge) dit au moins sa première phrase (D-1518) : ce qui va être perdu.
+ * texte s'il est assez court pour être dit d'un trait et sans rien à remplir. Plus longue ou à remplir, une fenêtre faite pour détruire (son
+ * dernier bouton est rouge) dit au moins sa première phrase (D-1518) : ce qui va être perdu. Une fiche, qui a aussi « Supprimer », n'en est pas une.
  */
 function saidAtOpening(dialog: Element, bodyId: string): string | null {
   const body = dialog.querySelector(':scope > .modal-body');
@@ -309,9 +314,10 @@ function saidAtOpening(dialog: Element, bodyId: string): string | null {
   const text = body?.textContent?.trim() ?? '';
   const short = text !== '' && text.length <= 400 && !body!.querySelector('input, select, textarea, [contenteditable], [role="status"], [role="alert"], table');
   if (short) return bodyId;
-  if (!body || !dialog.querySelector(':scope > .modal-footer .btn-danger')) return null;
+  const actions = dialog.querySelectorAll(':scope > .modal-footer .btn');
+  if (!body || !actions[actions.length - 1]?.matches('.btn-danger')) return null;
   // Cherché dans la fenêtre seulement : elle peut elle-même être posée dans un cadre replié de l'écran.
-  const setAside = (e: Element): boolean => body.contains(e.closest('label, table, details, [role="status"], [role="alert"]'));
+  const setAside = (e: Element): boolean => body.contains(e.closest('label, table, details, .hint, [role="status"], [role="alert"]'));
   const first = [...body.querySelectorAll('p, li')].find((e) => !setAside(e) && (e.textContent?.trim().length ?? 0) > 0);
   return first && first.textContent!.length <= 400 ? (first.id ||= `${bodyId}-message`) : null;
 }
