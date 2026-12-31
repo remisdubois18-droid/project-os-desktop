@@ -16,7 +16,7 @@ import { ApiError, call } from '../../../api/client';
 import { useQuery } from '../../../api/hooks';
 import { useCharter } from '../../../components/charter';
 import { askConfirm } from '../../../components/confirm-dialog';
-import { DraftNotKept, useDraftCopy, WaitingDrafts, type DraftCopy } from '../../../components/draft-copy';
+import { DraftNotKept, ownCopy, useDraftCopy, WaitingDrafts, type DraftCopy } from '../../../components/draft-copy';
 import { confirmLeaveGuards, useDirtyGuard } from '../../../components/leave-guard';
 import { PagePictures } from '../../../components/page-picture';
 import { PageEditor } from '../../../components/rich-editor/page/PageEditor';
@@ -501,7 +501,7 @@ function Body({ templateId, minutes = false, backLabel = BACK, onClose, start, r
 
   return (
     <EditorZones.Provider value={zonesValue}>
-    <div ref={root} className="template-studio">
+    <div ref={root} className="template-studio" {...ownCopy(copy)}>
       <header className="template-editor-head">
         <Button variant="ghost" onClick={() => void back()} data-testid="template-back"><Sign kind="back" /> {backLabel}</Button>
         <h1>{start.name}</h1>

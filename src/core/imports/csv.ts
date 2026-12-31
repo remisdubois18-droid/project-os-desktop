@@ -282,12 +282,20 @@ export function isBlankRecord(r: CsvRecord): boolean {
   return r.cells.every((c) => c.trim() === '');
 }
 
+/** Première ligne « sep=; » : elle dit le séparateur à Excel, et n'est pas une ligne du tableau (D-1404). */
+const SEPARATOR_LINE = /^"?sep=([^\r\n"])"?[;,\t ]*(?:\r\n?|\n|$)/i;
+/** Vrai pour cette ligne, quel que soit le séparateur avec lequel elle a été lue (« sep=; » lu avec « ; » : « sep= » puis des cases vides). */
+export const isSeparatorLine = (r: CsvRecord): boolean => r.line === 1 && /^sep=[^\s]?$/i.test(r.cells[0]!.trim()) && r.cells.slice(1).every((c) => c.trim() === '');
+
 /**
- * Détecte le séparateur sur les premiers enregistrements : celui qui donne le plus souvent le même nombre de
+ * Détecte le séparateur, celui que la première ligne « sep=; » annonce, sinon sur les premiers enregistrements : celui qui donne le plus souvent le même nombre de
  * colonnes (au moins deux). À égalité : point-virgule, puis tabulation, puis virgule (usage français).
  */
 export function detectDelimiter(text: string): { delimiter: ImportDelimiter; confident: boolean } {
-  const sample = text.slice(0, 64 * 1024);
+  const said = SEPARATOR_LINE.exec(text);
+  if (said && said[1]! in DELIMITER_LABELS) return { delimiter: said[1] as ImportDelimiter, confident: true };
+  const start = said?.[0].length ?? 0;
+  const sample = text.slice(start, start + 64 * 1024);
   let best: { delimiter: ImportDelimiter; score: number; width: number } | null = null;
   for (const d of [';', '\t', ','] as ImportDelimiter[]) {
     const recs = parseCsv(sample, d).records.filter((r) => !isBlankRecord(r)).slice(0, 30);
@@ -364,6 +372,7 @@ export function tableFromRecords(parsed: CsvParseResult): CsvTable {
       emptyLines++;
       continue;
     }
+    if (isSeparatorLine(r)) continue;
     if (!header) {
       header = r;
       continue;

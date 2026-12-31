@@ -36,6 +36,8 @@ const JUGEES: Readonly<Record<string, { n: number; lit: readonly (readonly [stri
   'modules/backup/erased-copies.ts': { n: 1, lit: [['workspace', 'backup.created']] },
   'workspace/aside-events.ts': { n: 3, lit: [['project', 'purged'], ['item', 'created']] },
   'workspace/document-contents.ts': { n: 1, lit: [['autre', 'documents.imported']] },
+  // Base abîmée (D-1403) : une fiche ou un projet perdu se refait d'après ses lignes ; les traces y sont écartées.
+  'modules/backup/salvage/repair.ts': { n: 3, lit: [['item', 'created'], ['item', 'updated'], ['item', 'transitioned'], ['item', 'deleted'], ['item', 'restored'], ['project', 'created'], ['project', 'updated'], ['project', 'closed']] },
   'modules/backup/last-copies.ts': { n: 1, lit: [['autre', 'documents.imported']] },
 };
 /** Le reste, et pourquoi une fausse ligne n'y change rien. */

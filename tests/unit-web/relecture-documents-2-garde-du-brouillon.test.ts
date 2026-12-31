@@ -12,10 +12,11 @@ vi.mock('../../src/renderer/api/client', async (orig) => ({
 }));
 vi.mock('../../src/renderer/components/before-close', () => ({ registerBeforeClose: (f: () => unknown) => (world.flush.push(f), () => undefined) }));
 const { DraftKeeper, DRAFT_PACE } = await import('../../src/renderer/components/draft-copy');
+const { answerClose } = await import('../../src/renderer/components/leave-guard');
 
-const make = () => {
+const make = (dropOnExit = false) => {
   const state = { text: '', dirty: false, failed: false };
-  const keeper = new DraftKeeper({ kind: 'document', subjectId: 'doc', baseVersion: 3, dirty: false, read: () => state.text }, (f) => void (state.failed = f));
+  const keeper = new DraftKeeper({ kind: 'document', subjectId: 'doc', baseVersion: 3, dirty: false, read: () => state.text }, (f) => void (state.failed = f), dropOnExit);
   const type = (text: string, dirty = true) => {
     Object.assign(state, { text, dirty });
     keeper.see({ kind: 'document', subjectId: 'doc', baseVersion: 3, dirty, read: () => state.text });
@@ -83,6 +84,31 @@ describe('DraftKeeper', () => {
     type('avant de fermer');
     await world.flush.at(-1)!();
     expect(kept()).toEqual([expect.objectContaining({ content: 'avant de fermer' })]);
+  });
+
+  it('fermeture acceptée sans enregistrer : la copie part avec la saisie, si l’éditeur le veut ; arrêt subi : elle reste (D-1401)', async () => {
+    const { type } = make(true);
+    type('a');
+    await vi.advanceTimersByTimeAsync(DRAFT_PACE.ms);
+    type('ab');
+    answerClose(false);
+    await world.flush.at(-1)!();
+    expect([kept().length, dropped()]).toEqual([2, []]);
+    answerClose(true);
+    await world.flush.at(-1)!();
+    expect(dropped()).toEqual(['copie-1']);
+    // Fenêtre seulement cachée ce jour-là : un arrêt sans question, plus tard, garde ce qui s'écrit.
+    type('abc');
+    await vi.advanceTimersByTimeAsync(60_000);
+    await world.flush.at(-1)!();
+    expect(kept().at(-1)).toMatchObject({ content: 'abc' });
+    expect(dropped()).toHaveLength(1);
+    const other = make();
+    other.type('texte d’un document');
+    answerClose(true);
+    await world.flush.at(-1)!();
+    expect(kept().at(-1)).toMatchObject({ content: 'texte d’un document' });
+    answerClose(false);
   });
 
   it('copie refusée : dite à l’écran, puis reprise à la frappe suivante', async () => {

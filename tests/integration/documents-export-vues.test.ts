@@ -10,7 +10,7 @@ import { afterEach, beforeEach, describe, expect, it } from 'vitest';
 import type { BackendApp } from '../../src/backend/app/backend-app';
 import type { MethodDefinition } from '../../src/core/contracts/method';
 import { parseCsv } from '../../src/core/imports/csv';
-import { readSheet } from '../../src/core/imports/xlsx';
+import { dateStyles, readSheet } from '../../src/core/imports/xlsx';
 import { hasXml10ForbiddenChar, parseXml } from '../../src/core/documents/xml';
 import { DEFAULT_VIEW_TABLE_OPTIONS, viewTable, type ViewTableOptions } from '../../src/core/domain/view-table';
 import { readOdsSheets } from '../../src/core/spreadsheets/ods';
@@ -65,12 +65,15 @@ async function expected(viewKey: string, options: ViewTableOptions = DEFAULT_VIE
 const csvTable = (file: string) => parseCsv(readFileSync(file, 'utf8').replace(/^﻿/, ''), ';').records.map((r) => r.cells);
 const xlsxTable = (file: string) => {
   const sheet = zipEntries(file).find((e) => e.name === 'xl/worksheets/sheet1.xml')!.data.toString('utf8');
-  return { xml: sheet, rows: readSheet(sheet, [], new Set(), false).records.map((r) => r.cells) };
+  const styles = zipEntries(file).find((e) => e.name === 'xl/styles.xml')!.data.toString('utf8');
+  return { xml: sheet, rows: readSheet(sheet, [], dateStyles(styles), false).records.map((r) => r.cells) };
 };
 const odsTable = (file: string) => {
   const content = zipEntries(file).find((e) => e.name === 'content.xml')!.data.toString('utf8');
   return { xml: content, rows: readOdsSheets(parseXml(content))[0]!.result.records.map((r) => r.cells) };
 };
+/** Dans un classeur, une date est une vraie date (D-1402) : le lecteur la rend « AAAA-MM-JJ ». */
+const dated = (rows: string[][]) => rows.map((r) => r.map((c) => c.replace(/^(\d{2})\/(\d{2})\/(\d{4})$/, '$3-$2-$1')));
 /** Cellules vides de fin de ligne retirées (un lecteur ne rend pas toujours les cellules vides finales). */
 const trim = (rows: string[][]) => rows.map((r) => {
   const c = [...r];
@@ -93,24 +96,24 @@ describe('export d’une vue de la méthode (documents.exportView)', () => {
     expect(want.flat()).toContain('Terminée');
   });
 
-  it('XLSX : une feuille, cellules de texte (aucune formule), mêmes valeurs que l’écran (formats:xlsx:export)', async () => {
+  it('XLSX : une feuille, aucune formule, mêmes valeurs que l’écran (formats:xlsx:export)', async () => {
     const target = join(env.root, 'actions.xlsx');
     await app.call('documents.exportView', { projectId, viewKey: 'actions', format: 'xlsx', targetPath: target });
     const { xml, rows } = xlsxTable(target);
     expect(xml).not.toMatch(/<f[\s>]/);
     expect(xml).toContain('=SOMME(A1;A2)');
-    expect(trim(rows)).toEqual(trim(await expected('actions')));
+    expect(trim(rows)).toEqual(trim(dated(await expected('actions'))));
     expect(zipEntries(target)[0]!.name).toBe('[Content_Types].xml');
     expect(zipEntries(target).find((e) => e.name === 'xl/workbook.xml')!.data.toString('utf8')).toContain('name="Actions"');
   });
 
-  it('ODS : une feuille ODF, cellules de texte, en-tête en gras, mêmes valeurs que l’écran (formats:ods:export)', async () => {
+  it('ODS : une feuille ODF, aucune formule, en-tête en gras, mêmes valeurs que l’écran (formats:ods:export)', async () => {
     const target = join(env.root, 'actions.ods');
     await app.call('documents.exportView', { projectId, viewKey: 'actions', format: 'ods', targetPath: target });
     const { xml, rows } = odsTable(target);
     expect(xml).not.toContain('table:formula');
     expect(xml).toContain('office:value-type="string"');
-    expect(trim(rows)).toEqual(trim(await expected('actions')));
+    expect(trim(rows)).toEqual(trim(dated(await expected('actions'))));
     const entries = zipEntries(target);
     expect(entries[0]).toMatchObject({ name: 'mimetype', method: 0 });
     expect(entries[0]!.data.toString()).toBe('application/vnd.oasis.opendocument.spreadsheet');

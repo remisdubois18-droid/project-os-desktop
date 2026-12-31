@@ -719,3 +719,8 @@ copier-coller au lieu de diffuser ; accès à ses projets depuis n'importe quel 
 | D-1437 | Une date tapée au clavier est la date voulue | Audit du 30/12, choix de la session, réversible. [détail](decisions/D-1437.md) |
 | D-1438 | Les images du Départ rapide montrent le menu de départ | Audit du 30/12, choix de la session, réversible. [détail](decisions/D-1438.md) |
 | D-1439 | Ce qui manquait au guide est écrit, là où l’on en a besoin | Audit du 30/12, choix de la session, réversible. [détail](decisions/D-1439.md) |
+| D-1400 | Ce qui s’écrit est gardé toutes les quelques secondes, dans tous les écrans | Améliorations de l’audit du 30/12 lancées par le propriétaire, forme choisie par la session, réversible, 2026-12-30. [détail](decisions/D-1400.md) |
+| D-1401 | Un formulaire, un sondage, une analyse ou un modèle interrompu se reprend d’un clic | Améliorations de l’audit du 30/12 lancées par le propriétaire, forme choisie par la session, réversible, 2026-12-30. [détail](decisions/D-1401.md) |
+| D-1402 | Dans un classeur exporté, un nombre et une date sont de vraies valeurs | Améliorations de l’audit du 30/12 lancées par le propriétaire, forme choisie par la session, réversible, 2026-12-30. [détail](decisions/D-1402.md) |
+| D-1403 | Une base abîmée se récupère dans un nouvel Espace de travail | Améliorations de l’audit du 30/12 lancées par le propriétaire, forme choisie par la session, réversible, 2026-12-30. [détail](decisions/D-1403.md) |
+| D-1404 | Trois refus sans issue : fichier étranger dans le verrou, CSV « sep=; », disque des réglages plein | Améliorations de l’audit du 30/12 lancées par le propriétaire, forme choisie par la session, réversible, 2026-12-30. [détail](decisions/D-1404.md) |

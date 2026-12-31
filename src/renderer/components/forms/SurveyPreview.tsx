@@ -16,6 +16,7 @@ export function SurveyPreview({ questionnaire: q, onClose }: { questionnaire: Qu
         autoComplete="off"
         noValidate
         data-survey="apercu"
+        data-typing-private
         onSubmit={(e) => {
           e.preventDefault();
           setIssues(issuesByPath(checkAnswers(q.questions, values).issues));

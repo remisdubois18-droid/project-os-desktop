@@ -11,8 +11,9 @@ import { useId, useState, type ReactNode } from 'react';
 import { ANALYSIS_KIND_LABELS, SWOT_BOX_LABELS, SWOT_BOXES, type AnalysisData, type DecisionMatrixData, type IshikawaData, type ParetoData, type SwotBox, type SwotData } from '../../../core/analyses/model';
 import type { OpportunityData } from '../../../core/analyses/opportunity';
 import type { AnalysisRecord } from '../../../core/contracts/api/analyses';
-import { call, toApiError, type ApiError } from '../../api/client';
-import { useDirtyGuard } from '../../components/leave-guard';
+import { ApiError, call, toApiError } from '../../api/client';
+import { DraftNotKept, ownCopy, SAME_AS_SAVED, useDraftCopy, WaitingDrafts, type DraftCopy } from '../../components/draft-copy';
+import { useDirtyGuard, useLockSave } from '../../components/leave-guard';
 import { Badge, Button, ErrorBanner } from '../../components/ui';
 import type { ProjectContext } from '../types';
 import { BLANK_LINES_NOTE, cleanIshikawa, cleanMatrix, cleanOpportunity, cleanPareto, cleanSwot, localDayText } from './analyses-text';
@@ -42,6 +43,16 @@ const KIND_EDITORS: Partial<Record<AnalysisRecord['kind'], KindEditor<any>>> = {
   opportunity: { render: (p) => <OpportunityContent {...p} />, clean: cleanOpportunity } satisfies KindEditor<OpportunityData>,
 };
 
+function readKept(draft: DraftCopy): { title: string; data: AnalysisData } {
+  try {
+    const kept = JSON.parse(draft.content) as { title?: unknown; data?: unknown } | null;
+    if (typeof kept?.title === 'string' && typeof kept.data === 'object' && kept.data !== null) return kept as { title: string; data: AnalysisData };
+  } catch {
+    /* Dit plus bas. */
+  }
+  throw new ApiError('VALIDATION', 'Ce brouillon est abîmé. L’analyse enregistrée n’a pas changé.');
+}
+
 export function AnalysisEditor({ ctx, record, canWrite }: EditorProps) {
   const editor = KIND_EDITORS[record.kind];
   // Dernière version connue : celle reçue, ou celle rendue par la dernière écriture de cet éditeur.
@@ -54,9 +65,22 @@ export function AnalysisEditor({ ctx, record, canWrite }: EditorProps) {
   const titleId = useId();
   const editable = canWrite && !current.archived && editor !== undefined;
   const dirty = title !== current.title || JSON.stringify(data) !== JSON.stringify(current.data);
-  // Verrouillage de l'espace (FDP-04) : notes, poids et lignes se règlent par des listes et des boutons, une copie ne les rendrait pas.
+  // D-1401 : tout est gardé pendant l'écriture, notes, poids et lignes compris, et se reprend ici après un arrêt ou un verrouillage.
+  const unsaved = editable && dirty;
+  const kept = JSON.stringify({ title, data });
+  const copy = useDraftCopy({ kind: 'analysis', subjectId: current.id, baseVersion: current.rev, dirty, stamp: kept, dropOnExit: true, read: () => kept });
+  // Copie refusée : une copie des seuls champs ne rendrait pas ce qui se règle par des listes et des boutons, l'espace reste ouvert.
   // Quitter l'onglet ou changer d'analyse demande aussi avant de perdre la saisie.
-  useDirtyGuard(editable && dirty, undefined, 'refuse');
+  useDirtyGuard(unsaved, undefined, 'refuse', copy);
+  useLockSave(unsaved, () => copy.keepNow().then(() => true));
+  const resume = (draft: DraftCopy) => {
+    const back = readKept(draft);
+    if (JSON.stringify(back) === JSON.stringify({ title: current.title, data: current.data })) return SAME_AS_SAVED;
+    setSaved(false);
+    setTitle(back.title);
+    setData(back.data);
+    copy.adopt(draft.id);
+  };
   const adopt = (r: AnalysisRecord) => {
     setCurrent(r);
     setTitle(r.title);
@@ -85,7 +109,8 @@ export function AnalysisEditor({ ctx, record, canWrite }: EditorProps) {
   const restore = () => run(async () => adopt(await call('analysis.restore', { projectId: current.projectId, id: current.id, rev: current.rev })));
 
   return (
-    <article className="analyses-editor" data-analyses="editeur" data-kind={current.kind} data-rev={current.rev}>
+    <article className="analyses-editor" data-analyses="editeur" data-kind={current.kind} data-rev={current.rev} {...ownCopy(copy)}>
+      {editable && !dirty && <WaitingDrafts kind="analysis" subjectId={current.id} latestVersion={current.rev} onResume={resume} />}
       <header className="analyses-head">
         {editable ? (
           <div className="analyses-field">
@@ -102,6 +127,7 @@ export function AnalysisEditor({ ctx, record, canWrite }: EditorProps) {
       </header>
       {editor ? editor.render({ data, editable, onChange: setData, ctx }) : <p className="muted">Cette sorte d’analyse n’est pas encore affichée dans cette version.</p>}
       {current.kind === 'opportunity' && <OpportunityExport record={current} dirty={dirty} />}
+      {editable && <DraftNotKept copy={copy} />}
       <ErrorBanner error={error} />
       {newerElsewhere && dirty && (
         <div className="analyses-row" role="status" data-analyses="version-recente">

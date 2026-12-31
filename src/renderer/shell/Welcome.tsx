@@ -10,7 +10,7 @@ import { useQuery } from '../api/hooks';
 import { focusLost } from '../components/focus-back';
 import { neverChanges } from '../api/refresh';
 import { Button, ErrorBanner, FormField, formatDateTime } from '../components/ui';
-import { RestoreBackupDialog } from '../features/backup';
+import { RestoreBackupDialog, SalvageDialog } from '../features/backup';
 import { isCancelled } from '../features/backup/common';
 import { bindCreationPassword, dropCreationPassword, holdCreationPassword } from '../features/backup/creation-password';
 import { SyncedFolderNotice, useSyncedFolderCheck } from '../features/backup/SyncedFolderNotice';
@@ -74,7 +74,13 @@ function rebuildIn(e: { details?: unknown } | null | undefined): string | null {
   return d?.rebuild === true && typeof d.directory === 'string' ? d.directory : null;
 }
 
-function RestoreAdvice({ busy, onRebuild, onRestore }: { busy: boolean; onRebuild: (() => void) | null; onRestore: () => void }) {
+/** Base abîmée (D-1403) : dossier dont ce qui se lit encore peut être récupéré ; `null` pour tout autre refus. */
+function salvageIn(e: { details?: unknown } | null | undefined): string | null {
+  const d = e?.details as { salvage?: unknown; directory?: unknown } | undefined;
+  return d?.salvage === true && typeof d.directory === 'string' ? d.directory : null;
+}
+
+function RestoreAdvice({ busy, onRebuild, onSalvage, onRestore }: { busy: boolean; onRebuild: (() => void) | null; onSalvage: (() => void) | null; onRestore: () => void }) {
   return (
     <p data-restore-advice>
       {onRebuild && (
@@ -87,6 +93,14 @@ function RestoreAdvice({ busy, onRebuild, onRestore }: { busy: boolean; onRebuil
       <Button onClick={onRestore} disabled={busy}>
         Restaurer une sauvegarde…
       </Button>
+      {onSalvage && (
+        <>
+          {' '}
+          <Button variant="ghost" onClick={onSalvage} disabled={busy}>
+            Récupérer ce qui se lit encore…
+          </Button>
+        </>
+      )}
     </p>
   );
 }
@@ -133,6 +147,7 @@ export function Welcome({ startupError, startupDirectory = null }: { startupErro
   const [cancelled, setCancelled] = useState(false);
   const [busy, setBusy] = useState(false);
   const [restoring, setRestoring] = useState(false);
+  const [salvaging, setSalvaging] = useState<string | null>(null);
   /** « Ouvrir le projet d'un dossier… » (D-485) : la fenêtre du geste s'ouvre une fois l'espace créé ou rouvert. */
   const folderAsked = useOpenFolderAsked();
   /** Dossier de la dernière tentative d'ouverture : sert à proposer la reprise d'un espace ouvert sur un autre poste. */
@@ -373,6 +388,11 @@ export function Welcome({ startupError, startupDirectory = null }: { startupErro
   const rebuildOf = (refusal: { details?: unknown } | null) => {
     const directory = rebuildIn(refusal);
     return directory === null ? null : () => void run(() => open(directory, true));
+  };
+
+  const salvageOf = (refusal: { details?: unknown } | null) => {
+    const directory = salvageIn(refusal);
+    return directory === null ? null : () => setSalvaging(directory);
   };
 
   const openWithPassword = (e: FormEvent) => {
@@ -819,13 +839,13 @@ export function Welcome({ startupError, startupDirectory = null }: { startupErro
         ) : (
           <>
             <ErrorBanner error={startupError} title="Le dernier Espace de travail utilisé n’a pas pu être rouvert." />
-            {!error && restoreAdvised(startupError) && <RestoreAdvice busy={busy} onRebuild={rebuildOf(startupError)} onRestore={() => setRestoring(true)} />}
+            {!error && restoreAdvised(startupError) && <RestoreAdvice busy={busy} onRebuild={rebuildOf(startupError)} onSalvage={salvageOf(startupError)} onRestore={() => setRestoring(true)} />}
           </>
         ))}
       {/* Ouverture refusée, Espace de travail tenu ailleurs : le panneau de reprise le dit déjà. Une reprise refusée, elle, s'explique ici. */}
       {(!foreignLock || foreignLock.changed) && <ErrorBanner error={error} />}
       {leaving && <UpdateWithoutFiles count={leaving.count} busy={busy} onUpdate={() => updateWithoutFiles(leaving.list)} />}
-      {restoreAdvised(error) && <RestoreAdvice busy={busy} onRebuild={rebuildOf(error)} onRestore={() => setRestoring(true)} />}
+      {restoreAdvised(error) && <RestoreAdvice busy={busy} onRebuild={rebuildOf(error)} onSalvage={salvageOf(error)} onRestore={() => setRestoring(true)} />}
       {settingsRepaired && <SettingsRepairedNotice repaired={settingsRepaired} canBrowse={info.data?.desktop ?? false} busy={busy} onReopen={browseOpen} />}
       {keyPrompt && (
         <section className="card" aria-labelledby="ws-key-title" data-workspace-key-prompt>
@@ -1019,6 +1039,17 @@ export function Welcome({ startupError, startupDirectory = null }: { startupErro
       </div>
       {/* « À l'identique » proposé seulement sur un poste réellement sans espace : liste lue et vide, aucune question en cours. */}
       {restoring && <RestoreBackupDialog freshStation={!hasRecent && !prompting && !recent.failed && !startupDirectory} onClose={() => setRestoring(false)} />}
+      {salvaging !== null && (
+        <SalvageDialog
+          source={salvaging}
+          name={nameOf(salvaging) ?? folderName(salvaging)}
+          onRestore={() => {
+            setSalvaging(null);
+            setRestoring(true);
+          }}
+          onClose={() => setSalvaging(null)}
+        />
+      )}
       <footer className="welcome-footer muted">
         {info.data && `${info.data.name} ${info.data.version} · fonctionne hors ligne`}
       </footer>
