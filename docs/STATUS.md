@@ -143,6 +143,7 @@ d'usage. Les preuves citées sont des fichiers de `tests/e2e/`.
 | — | Anomalies, versions et enseignements (branche `version-2`) : anomalies et versions dans les méthodes agiles, registre commun des enseignements, relus à la création d’un projet | D-803 à D-805 |
 | — | Matériel et salles partagés (branche `version-2`) : fiches communes à tous les projets, réservation à l'heure ou à la journée, conflits montrés, équipe ; plusieurs dates en une fois, réservation qui suit sa réunion, conflit rappelé | D-806 à D-808, D-820 à D-822 ; `d806-materiel-salles.spec.ts`, `d820-reservations-series.spec.ts` |
 | — | Recherche des fournisseurs, salles, matériel et déroulés (branche `version-2`) : trois familles de plus dans « Rechercher ou demander », ouvertes à leur place ; rien de plus ne part vers une IA | D-830, D-831 ; `d830-trouver-communs.spec.ts` |
+| — | Reprise d’un tableau Trello ou Planner entier depuis un fichier (branche `version-2`) : colonnes, statuts, étiquettes, cases, personnes, dates, commentaires ; bilan avant d’enregistrer, seconde reprise, annulation ; vrais exports non essayés | D-1530 à D-1534 |
 
 Preuves e2e de ces fusions : `demandes-programmes-arbitrages.spec.ts`, `registre-decisions.spec.ts`,
 `recherche-plein-texte.spec.ts`, `ep14-rappels-arriere-plan.spec.ts`, `planning-recalcul.spec.ts`,

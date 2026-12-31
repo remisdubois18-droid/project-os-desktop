@@ -173,7 +173,8 @@ export function revertText(batch: ImportBatch): string[] {
       : plural(created, 'élément créé par ce lot sera supprimé', 'éléments créés par ce lot seront supprimés');
     out.push(`${removed}. La rubrique « Éléments supprimés » de la Fiche projet permet de tout restaurer.`);
   }
-  if (!documents) {
+  if (batch.board) out.push(`Le tableau « ${batch.board.name} » quittera le menu, et les étiquettes venues avec lui seront retirées, sauf ce qui sert encore à d’autres éléments.`);
+  else if (!documents) {
     if (updated > 0) {
       out.push(
         kept.length > 0

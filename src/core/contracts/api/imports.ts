@@ -14,6 +14,7 @@ import { IMPORT_MAX_ROWS } from '../../imports/limits';
 import { ASSIGNMENT_PARTS_MAX } from '../../resources';
 import type { FieldType } from '../method';
 import { idSchema, type ModuleApi } from './common';
+import { importsBoardParams, type BoardImportPreview, type ImportedBoard } from './imports-board';
 
 /** Encodages reconnus ; `auto` = BOM, sinon UTF-8 s'il est valide, sinon Windows-1252. */
 export const IMPORT_ENCODINGS = ['auto', 'utf-8', 'windows-1252'] as const;
@@ -326,6 +327,7 @@ export const importsParams = {
   /** Enregistre sous un nom (remplace la correspondance du même nom pour ce projet et ce type). */
   'imports.mappings.save': savedMappingParams,
   'imports.mappings.delete': z.strictObject({ projectId: idSchema, id: idSchema }),
+  ...importsBoardParams,
 } as const;
 
 /* ------------------------------------------------------------------ Résultats */
@@ -615,6 +617,8 @@ export interface ImportBatch {
   revertReason: string | null;
   /** Annulation possible, sinon motifs du refus. `kept` : ce qu'une annulation possible ne rendra pourtant pas ; absent : elle rend tout. */
   revertible: { ok: boolean; reasons: string[]; kept?: string[] };
+  /** D-1530 : tableau repris de Trello ou de Planner par ce lot ; absent : import ordinaire. */
+  board?: ImportedBoard;
 }
 
 export interface ImportBatchDetail extends ImportBatch {
@@ -702,6 +706,8 @@ export interface ImportsResults {
   'imports.mappings.list': ImportSavedMapping[];
   'imports.mappings.save': ImportSavedMapping;
   'imports.mappings.delete': { id: string };
+  'imports.previewBoard': BoardImportPreview;
+  'imports.executeBoard': ImportBatchDetail;
 }
 
 export type ImportsApi = ModuleApi<typeof importsParams, ImportsResults>;

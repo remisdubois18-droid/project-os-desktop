@@ -149,6 +149,8 @@ export const GUARDED_PATH_PARAMS: Readonly<Record<string, Readonly<Record<string
   // Imports
   'imports.preview': { sourcePath: R },
   'imports.execute': { sourcePath: R },
+  'imports.previewBoard': { sourcePath: R },
+  'imports.executeBoard': { sourcePath: R },
   'imports.exportReport': { targetPath: W },
   'imports.scanDocuments': { directory: RD },
   'imports.recordDocuments': { directory: RD },
