@@ -53,9 +53,9 @@ export async function fenetreActive(app: ElectronApplication, page: Page): Promi
     await devant(app, page);
     await page.evaluate(`window.__maj = false; window.addEventListener('keyup', (e) => { if (e.key === 'Shift') window.__maj = true; }, { capture: true, once: true })`);
     frapper('Shift');
-    const recue = await page.waitForFunction('window.__maj', undefined, { timeout: 5_000 }).then(() => true, () => false);
-    if (recue) return;
-    if (essai === 3) throw new Error('La fenêtre de l’application ne reçoit pas les vraies frappes.');
+    const refus = await page.waitForFunction('window.__maj', undefined, { timeout: 5_000 }).then(() => null, (e: Error) => e.message);
+    if (refus === null) return;
+    if (essai === 3) throw new Error(`La fenêtre de l’application ne reçoit pas les vraies frappes : ${refus}`);
   }
 }
 
