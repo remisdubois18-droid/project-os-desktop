@@ -19,6 +19,8 @@ import { prepareExportTarget, writeExportFile } from '../../util/export-target';
 import { sha256 } from '../../util/hash';
 import { visitPage } from '../../util/phone-pages/visit-page';
 import { removeWhatCan, temporaryFolder } from '../../util/private-dir';
+import type { TwinCards } from '../../../core/domain/import-twins';
+import { importTwins, keepOneOfTwins } from '../../workspace/import-twins';
 import type { WorkspaceSession } from '../../workspace/session';
 
 const IMPORTED = 'visits.notes_imported';
@@ -224,12 +226,35 @@ export class VisitNotesService {
     return { project, def, config, items: this.s.items.listReadable({ projectId, includeDeleted: true }) };
   }
 
+  /** Lignes du Journal laissées par les imports de ces notes, ou de toutes celles du projet. */
+  private imported(projectId: string, notes: string | null): { visit: string; marks: Marks & { notes?: string } }[] {
+    const rows = this.s.db.all<{ visit: string; data: string }>(`SELECT entity_id AS visit, data FROM events WHERE project_id = ? AND entity_kind = 'item' AND action = ? AND json_extract(data, '$.notes') = COALESCE(?, json_extract(data, '$.notes')) ORDER BY seq`, projectId, IMPORTED, notes);
+    return rows.map((r) => ({ visit: r.visit, marks: JSON.parse(r.data) as Marks & { notes?: string } }));
+  }
+
+  twins(projectId: string): TwinCards[] {
+    const { config } = resolveVisitsConfig(this.s.projects.methodOf(this.s.projects.get(projectId)));
+    const rows = config ? this.imported(projectId, null) : [];
+    if (!config || rows.length === 0) return [];
+    const born = rows.flatMap(({ visit, marks }) => [[`visite ${marks.notes}`, visit] as const, ...Object.entries(marks.entries ?? {})]);
+    return importTwins(this.s, this.s.items.listReadable({ projectId, typeKeys: [config.reserves.typeKey, ...(config.visits ? [config.visits.typeKey] : [])] }), born);
+  }
+
+  keepTwins({ projectId, keep }: ApiParsedParams<'visits.keepTwins'>): ApiResult<'visits.keepTwins'> {
+    return this.s.tx(() => {
+      this.s.projects.assertWritable(this.s.projects.get(projectId));
+      return { removed: keepOneOfTwins(this.s, projectId, this.twins(projectId), keep) };
+    });
+  }
+
   private plan({ def, config, items }: Place, file: FieldNotesFile): { plan: FieldNotesPlan; before: FieldNotesBefore } {
-    const rows = this.s.db.all<{ visit: string; data: string }>(`SELECT entity_id AS visit, data FROM events WHERE project_id = ? AND entity_kind = 'item' AND action = ? AND json_extract(data, '$.notes') = ? ORDER BY seq`, file.projectId, IMPORTED, file.notesId);
-    const marks = rows.map((r) => JSON.parse(r.data) as Marks);
+    const rows = this.imported(file.projectId, file.notesId);
+    const marks = rows.map((r) => r.marks);
+    // Entrées deux fois, puis réunies (D-1481) : la fiche gardée compte, pas celle qui est partie.
+    const gone = new Set(items.filter((i) => i.deletedAt !== null).map((i) => i.id));
     const before: FieldNotesBefore = {
-      visitId: rows[0]?.visit ?? null,
-      reserves: new Map(marks.flatMap((m) => Object.entries(m.entries ?? {}))),
+      visitId: (rows.find((r) => !gone.has(r.visit)) ?? rows[0])?.visit ?? null,
+      reserves: new Map(marks.flatMap((m) => Object.entries(m.entries ?? {})).sort(([, a], [, b]) => Number(gone.has(b)) - Number(gone.has(a)))),
       texts: new Map(marks.flatMap((m) => Object.entries(m.texts ?? {}))),
       lines: marks.flatMap((m) => m.lines ?? []),
       points: new Map(marks.flatMap((m) => Object.entries(m.points ?? {}))),

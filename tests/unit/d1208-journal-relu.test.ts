@@ -5,7 +5,7 @@
 import { readdirSync, readFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { describe, expect, it } from 'vitest';
-import { journalPlace } from '../../src/core/team/rights/journal-lines';
+import { BY_ACTION, journalPlace } from '../../src/core/team/rights/journal-lines';
 
 const RACINE = join(__dirname, '../../src/backend');
 /** Relectures dont dépend un écran, une date ou un geste : sorte et actions, jamais laissées à une personne en Lecture. */
@@ -38,7 +38,7 @@ const JUGEES: Readonly<Record<string, { n: number; lit: readonly (readonly [stri
   'workspace/document-contents.ts': { n: 1, lit: [['autre', 'documents.imported']] },
   // Base abîmée (D-1403) : une fiche ou un projet perdu se refait d'après ses lignes ; les traces y sont écartées.
   'modules/backup/salvage/repair.ts': { n: 3, lit: [['item', 'created'], ['item', 'updated'], ['item', 'transitioned'], ['item', 'deleted'], ['item', 'restored'], ['project', 'created'], ['project', 'updated'], ['project', 'closed']] },
-  'modules/backup/last-copies.ts': { n: 1, lit: [['autre', 'documents.imported']] },
+  'modules/backup/last-copies.ts': { n: 1, lit: [['autre', 'documents.imported'], ['autre', 'documents.version_imported']] },
 };
 /** Le reste, et pourquoi une fausse ligne n'y change rien. */
 const SANS_EFFET: Readonly<Record<string, number>> = {
@@ -80,5 +80,15 @@ describe('relectures du Journal', () => {
   it('ce dont dépend l’application demande un droit', () => {
     const libres = Object.entries(JUGEES).flatMap(([f, { lit }]) => lit.filter(([kind, action]) => journalPlace(kind, action, 2) === 'trace').map((l) => `${f} ${l.join(' ')}`));
     expect(libres).toEqual([]);
+  });
+  it('une relecture qui ne dit pas la sorte de la ligne ne compte qu’une action jugée seule', () => {
+    // La sorte est écrite par qui envoie : sans elle dans la recherche, une ligne d'une sorte inconnue, que personne ne juge, passerait pour une vraie.
+    const sans = Object.keys(JUGEES).filter((f) => {
+      const source = readFileSync(join(RACINE, f), 'utf8');
+      return [...source.matchAll(/(`[^`]*`|'[^'\n]*'|"[^"\n]*")/g)].some(([sql]) => /\b(FROM|JOIN) events\b/.test(sql) && /\baction\b/.test(sql) && !/entity_kind/.test(sql));
+    });
+    // Le dépôt d'une copie cherche une ligne par son identifiant, et lit la sorte de celles qu'il compte.
+    expect(sans.filter((f) => f !== 'modules/projectcopy/deposit.ts').sort()).toEqual(['modules/backup/last-copies.ts', 'modules/documents/service-versions.ts', 'workspace/document-contents.ts']);
+    for (const action of ['documents.imported', 'documents.version_imported', 'documents.versions_seen']) expect(Object.hasOwn(BY_ACTION, action), action).toBe(true);
   });
 });

@@ -16,7 +16,7 @@ import { journalPlace, type JournalPlace } from './journal-lines';
 import { ELEMENT_RUBRICS, rubricOfTraits } from './rubrics';
 import { isErased } from './marks';
 import { hasSoundValues } from './values';
-import { ACTING_TABLES, ADMIN_TABLE_RULES, FIXED_COLUMNS, PLAIN_COLUMNS, PROJECT_TABLE_RULES, TEAM_TABLE_RULES, type ProjectTableRule, type RowPlace, hasOwnId, readersWrite, writtenWith } from './tables';
+import { ACTING_TABLES, ADMIN_TABLE_RULES, FIXED_COLUMNS, PLAIN_COLUMNS, PROJECT_TABLE_RULES, TEAM_TABLE_RULES, type ProjectTableRule, type RowPlace, authoredColumns, hasOwnId, readersWrite, writtenWith } from './tables';
 
 /** Origine d'une proposition tirée d'une réunion (`proposals.source_kind`) : la rubrique Réunions suffit pour la créer ou y répondre. */
 const FROM_MEETING = 'meeting';
@@ -87,6 +87,8 @@ export interface RightsFacts {
   seen(table: string, key: RowKey): SeenRow | 'gone' | null;
   /** Noms de l'équipe pour l'auteur, avec aussi ce qu'en savait le lot qui a créé cette ligne. */
   namesAt(table: string, key: RowKey): Pick<LotAuthor, 'names' | 'otherNames'>;
+  /** Identifiant des jours de travail d'une personne, tiré de son nom. */
+  workdaysId(name: string): string;
   /** Type de naissance d'un élément, gardé après sa suppression définitive. */
   itemType(itemId: string): string | null;
   /**
@@ -120,6 +122,8 @@ export type Refusal =
   | { code: 'procurement' }
   /** Tenir la liste des personnes. */
   | { code: 'people' }
+  /** Jours de travail d'une autre personne. */
+  | { code: 'days' }
   /** Fiche ou capacité d'un autre membre. */
   | { code: 'card' }
   /** Nom d'une fiche de membre : un administrateur le change. */
@@ -432,7 +436,7 @@ class ProjectJudge {
     // Toute colonne qui nomme une personne, quand elle est écrite, ne porte jamais le nom d'un autre membre (EQ-5, EQ-9). Un lot reporte toute la ligne :
     // une mise à jour qui laisse la colonne sur le nom déjà en place ne la pose pas (modifier l'élément d'un autre reste permis), seul un nom d'un autre
     // réellement posé est refusé.
-    if (!isGone(row)) for (const col of rule.authored ?? []) {
+    if (!isGone(row)) for (const col of authoredColumns(row.table, this.author.edition)) {
       const value = valueOf(row, col);
       if (!takes(value, this.author.otherNames)) continue;
       if (row.kind === 'update' && (this.shownTo(row)?.[col] ?? null) === (value ?? null)) continue;
@@ -771,8 +775,25 @@ export function workOf(text: string, column: string): { types: string[]; archive
 /* ------------------------------------------------------------------ Portée de l'équipe */
 
 /** Peut tenir la liste des personnes : administrateur, responsable d'un projet, ou Modification sur tous les éléments d'un projet. */
-export const keepsPeople = (author: LotAuthor): boolean =>
+const keepsPeople = (author: LotAuthor): boolean =>
   author.admin || [...author.projects.values()].some((p) => p.owner || ELEMENT_RUBRICS.every((r) => teamProfileRight(p.cells, r) !== 'read'));
+
+/** Note les jours de travail d'une autre personne (D-136, D-1482) : un administrateur. Avant l'édition 4, qui tient la liste des personnes. */
+export const writesOthersDays = (author: LotAuthor): boolean => (author.edition < 4 ? keepsPeople(author) : author.admin);
+
+/**
+ * Les jours de l'auteur lui-même. Leurs identifiants se tirent du nom de la personne : aucun ne se donne à une ligne d'un autre. Ce nom est l'un des siens dans
+ * l'équipe, ou celui de sa fiche.
+ */
+function areOwnDays(row: TeamRow, author: LotAuthor, lot: LotReader, facts: RightsFacts): boolean {
+  const id = String(row.key[0]);
+  const person = id.split('|')[0]!;
+  if (row.table !== 'workcal_people' && lot.birth(row.table, ['id'], row.key, 'person') !== person) return false;
+  const name = lot.birth('workcal_people', ['id'], [person], 'name');
+  if (typeof name !== 'string' || facts.workdaysId(name) !== person) return false;
+  const card = author.personId === null ? null : facts.value('people', [author.personId], 'name');
+  return author.names.has(memberNameKey(name)) || (typeof card === 'string' && memberNameKey(card) === memberNameKey(name));
+}
 
 /** Fait entrer dans l'équipe une méthode ou un modèle dont un de ses projets se sert. */
 export const contributes = (author: LotAuthor): boolean => [...author.projects.values()].some((p) => p.owner || editsSomething(p));
@@ -800,7 +821,7 @@ function takesNotice(row: TeamRow, keys: readonly string[], column: string, auth
   return !lot.rows.some((r) => r.table === 'bookings_slots' && r.kind === 'insert' && valueOf(r, 'created_by_member') === to);
 }
 
-function judgeTeamRow(row: TeamRow, author: LotAuthor, lot: LotReader): Refusal | null {
+function judgeTeamRow(row: TeamRow, author: LotAuthor, lot: LotReader, facts: RightsFacts): Refusal | null {
   const rule = Object.hasOwn(TEAM_TABLE_RULES, row.table) ? TEAM_TABLE_RULES[row.table]! : null;
   if (!rule || row.key.length !== rule.key.length || row.kind === 'purge') return { code: 'unexpected', table: row.table };
   const unexpected: Refusal = { code: 'unexpected', table: row.table };
@@ -813,7 +834,7 @@ function judgeTeamRow(row: TeamRow, author: LotAuthor, lot: LotReader): Refusal 
   }
   // Une salle se retire de la liste ; effacée, elle emporterait ses réservations chez les uns et pas chez les autres.
   if ((row.table === 'people' || row.table === 'bookings_things') && isGone(row)) return unexpected;
-  if (!hasSoundValues(row, rule.key)) return { code: 'value', table: row.table };
+  if (!hasSoundValues(row, rule.key, author.edition)) return { code: 'value', table: row.table };
   if (rule.addressee && author.edition >= 2 && takesNotice(row, rule.key, rule.addressee, author, lot)) return unexpected;
   if (author.admin) return null;
   switch (rule.who) {
@@ -833,10 +854,12 @@ function judgeTeamRow(row: TeamRow, author: LotAuthor, lot: LotReader): Refusal 
     case 'procurement':
       return handlesProcurement(author) ? null : { code: 'procurement' };
     case 'people': {
-      const own = rule.ownName !== undefined && author.names.has(memberNameKey(String(lot.birth(row.table, rule.key, row.key, rule.ownName)))) && !(row.kind === 'update' && valueOf(row, rule.ownName) !== undefined);
-      if (own) return null;
+      // Le nom ou la personne d'une ligne se fixe à sa création.
+      const moved = row.kind === 'update' && valueOf(row, rule.ownName!) !== undefined;
+      if (author.edition >= 4) return !moved && areOwnDays(row, author, lot, facts) ? null : { code: 'days' };
+      if (!moved && author.names.has(memberNameKey(String(lot.birth(row.table, rule.key, row.key, rule.ownName!))))) return null;
       if (isGone(row)) return { code: 'admin' };
-      return keepsPeople(author) ? null : { code: 'people' };
+      return writesOthersDays(author) ? null : { code: 'people' };
     }
   }
 }
@@ -877,7 +900,7 @@ export function judgeLot(lot: JudgedLot, author: LotAuthor, facts: RightsFacts):
   if (reader.repeated) return { code: 'unexpected', table: reader.repeated.table };
   if (lot.scope.kind === 'team') {
     for (const row of lot.rows) {
-      const refusal = judgeTeamRow(row, author, reader);
+      const refusal = judgeTeamRow(row, author, reader, facts);
       if (refusal) return refusal;
     }
     return null;
@@ -928,6 +951,8 @@ export function refusalMessage(refusal: Refusal, scope: TeamScope['kind'] = 'pro
       return 'L’annuaire des fournisseurs se change par les administrateurs de l’équipe et les personnes à qui ils ont donné ce droit. Demandez-leur le droit « Fournisseurs ».';
     case 'people':
       return 'La liste des personnes est tenue par les administrateurs et les responsables de projet.';
+    case 'days':
+      return 'Les jours de travail d’une personne se notent par elle-même, sous son nom dans l’équipe, ou par un administrateur de l’équipe.';
     case 'card':
       return 'La fiche d’un membre de l’équipe se change par cette personne, ou par un administrateur.';
     case 'cardName':

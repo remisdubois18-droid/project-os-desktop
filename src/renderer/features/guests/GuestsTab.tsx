@@ -6,7 +6,7 @@ import { useMemo, useRef, useState } from 'react';
 import { deliverableMove } from '../../../core/deliverables/follow-up';
 import { toIsoDate } from '../../../core/domain/dates';
 import { findType, findWorkflow } from '../../../core/domain/method-model';
-import { itemWritable } from '../../../core/domain/project-writable';
+import { itemRightNote, itemWritable } from '../../../core/domain/project-writable';
 import { foldText } from '../../../core/domain/text';
 import { declinedStateOf, DOOR_NOTES, expectedAt, GUEST_STATUS_LABELS, guestFigures, guestsOverview, inOrder, isAtDoor, programmeOverview, resolveGuestsConfig, toInvite, type GuestRow, type GuestsPart, type GuestStatus } from '../../../core/guests';
 import { call } from '../../api/client';
@@ -17,6 +17,7 @@ import { PageActions } from '../../components/page-actions';
 import { RegisterExportButton } from '../../components/print/RegisterExportButton';
 import { SpaceCard } from '../../components/SpaceCard';
 import { plural } from '../../components/text';
+import { TwinCardsNotice } from '../../components/TwinCardsNotice';
 import { Badge, Button, EmptyState, ErrorBanner, FormField, Tabs } from '../../components/ui';
 import { useRunner } from '../../components/use-runner';
 import type { ProjectContext } from '../types';
@@ -203,6 +204,7 @@ export function GuestsTab({ ctx }: { ctx: ProjectContext }) {
   const mayMoment = !!config.programme && itemWritable(ctx.project, def, config.programme.typeKey);
   const moments = programme ? inOrder(programme) : [];
   const titles = new Map(moments.map((m) => [m.id, m.title]));
+  const names = new Map((guests?.guests ?? []).map((g) => [g.id, g.name]));
   const rows = (guests?.guests ?? []).filter((g) => (show === '' || g.status === show) && finds(g, text));
   // Une personne qui n'avait pas répondu se présente quand même : la recherche la trouve parmi tous les invités (D-1260).
   const atDoor = (guests?.guests ?? []).filter((g) => (isAtDoor(g) || text.trim() !== '') && finds(g, text)).sort((a, b) => Number(isAtDoor(b)) - Number(isAtDoor(a)));
@@ -288,6 +290,17 @@ export function GuestsTab({ ctx }: { ctx: ProjectContext }) {
         </p>
       </MoreHelp>
       {guests && guests.counts.guests > 0 && <KeyFigures figures={guestFigures(guests)} label="Invités en bref" testId="invites" />}
+      {mayGuest && guests && (
+        <TwinCardsNotice
+          module="guests"
+          project={ctx.project}
+          items={ctx.items}
+          nameOf={(i) => names.get(i.id) ?? i.title}
+          lead={(n) => plural(n, 'personne est notée deux fois', 'personnes sont notées deux fois')}
+          whyNot={(i) => itemRightNote(ctx.project, def, i.typeKey, 'delete')}
+          openItem={ctx.openItem}
+        />
+      )}
       {tabs.length > 1 ? (
         <Tabs tabs={tabs} active={tab} onChange={setTab} label="Programme, invités ou accueil">
           {body()}

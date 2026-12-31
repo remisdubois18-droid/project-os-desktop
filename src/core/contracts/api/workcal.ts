@@ -193,6 +193,29 @@ export interface WorkcalState {
   holidaysConfirmed: boolean;
 }
 
+/** Jours de travail de la personne d'ici changés par quelqu'un d'autre, et pas encore vus ici (D-1482). */
+export interface WorkcalNews {
+  by: string;
+  at: Timestamp;
+  /** L'heure de cet envoi précède ce que son ordinateur avait déjà reçu. */
+  late: boolean;
+  /** « absence du 08/06/2027 », « rythme à partir du 01/06/2027 : lundi, mardi ». */
+  added: string[];
+  removed: string[];
+}
+/** Ce que l'équipe sait des jours des personnes. Sans équipe : rien à dire, et rien n'est limité. */
+export interface WorkcalInTeam {
+  news: WorkcalNews[];
+  /** Repère à rendre avec « J'ai vu ». */
+  to: string;
+  /** Qui a changé en dernier les jours de chaque personne, d'après les envois signés. */
+  last: { name: string; by: string; at: Timestamp }[];
+  /** La personne d'ici peut noter les jours des autres : un administrateur (D-136). */
+  mayWriteOthers: boolean;
+  /** À qui le demander. */
+  admins: string[];
+}
+
 const isoDate = z.string().regex(/^\d{4}-\d{2}-\d{2}$/, 'Date attendue au format AAAA-MM-JJ.');
 const part = z.enum(['day', 'am', 'pm']);
 const rhythmDay = z.strictObject({ day: z.number().int().min(1).max(7), part });
@@ -251,11 +274,23 @@ export const projectDaysSchema = z.strictObject({
   everyone: z.boolean(),
 });
 
+const personDays = { rhythms: z.array(rhythmPeriod).max(50), off: z.array(span).max(WORKCAL_LIST_MAX), worked: z.array(span).max(WORKCAL_LIST_MAX) };
+const teamLists = { closed: z.array(span).max(WORKCAL_LIST_MAX), worked: z.array(span).max(WORKCAL_LIST_MAX), alsaceMoselle: z.boolean(), holidaysOff: z.array(holidayOff).max(WORKCAL_LIST_MAX) };
+const projectDays = { rhythm: rhythm.nullable(), closed: z.array(span).max(WORKCAL_LIST_MAX), worked: z.array(span).max(WORKCAL_LIST_MAX), openOnClosures: z.boolean(), openOnHolidays: z.boolean(), everyone: z.boolean() };
+
+/**
+ * `seen` (D-1480), dans les trois écritures : les jours tels que la page les avait lus. Présent, seul ce que la personne a ajouté, changé ou retiré
+ * s'applique à ce qui est gardé à présent ; absent, les valeurs reçues remplacent tout.
+ */
 export const workcalParams = {
   /** Jours de l'équipe et des personnes ; l'identité de l'appelant (`self`). */
   'workcal.get': noParams,
   /** Jours de **toutes** les personnes et dates retirées. */
   'workcal.people': noParams,
+  /** Ce que des collègues ont changé dans les jours de la personne d'ici, qui a changé ceux de chacun, et qui peut le faire (D-1482). */
+  'workcal.inTeam': noParams,
+  /** « J'ai vu », jusqu'au repère rendu par `workcal.inTeam` : ce qui est arrivé depuis reste à voir. */
+  'workcal.newsSeen': z.strictObject({ to: z.string().max(100_000) }),
   /**
    * Jours d'**une** personne, **valeurs absolues** (comme `workcal.setTeam`) : `account` (jours rattachés à ce compte) **ou** `name`
    * (personne sans compte), jamais les deux. Permise à tout compte au catalogue ; le **service** refuse tout autre compte que la personne
@@ -265,9 +300,8 @@ export const workcalParams = {
   'workcal.setPerson': z.strictObject({
     account: z.string().min(1).max(100).nullable(),
     name: z.string().max(500).nullable(),
-    rhythms: z.array(rhythmPeriod).max(50),
-    off: z.array(span).max(WORKCAL_LIST_MAX),
-    worked: z.array(span).max(WORKCAL_LIST_MAX),
+    ...personDays,
+    seen: z.strictObject(personDays).optional(),
   }),
   /**
    * Jours de l'équipe, **valeurs absolues** : l'état complet voulu. Une date absente de la liste est marquée retirée (gardée, D-64), une
@@ -281,10 +315,8 @@ export const workcalParams = {
   'workcal.setTeam': z.strictObject({
     rhythm: rhythm.nullable(),
     rhythms: z.array(rhythmPeriod).max(50).optional(),
-    closed: z.array(span).max(WORKCAL_LIST_MAX),
-    worked: z.array(span).max(WORKCAL_LIST_MAX),
-    alsaceMoselle: z.boolean(),
-    holidaysOff: z.array(holidayOff).max(WORKCAL_LIST_MAX),
+    ...teamLists,
+    seen: z.strictObject({ rhythm: rhythm.nullable(), rhythms: z.array(rhythmPeriod).max(50), ...teamLists }).optional(),
   }),
   /**
    * Jours propres à un projet (D-1367), **valeurs absolues**. Tout vide : le projet reprend les jours de l'équipe. Rythme vide, date hors 2000 à 2999 ou
@@ -292,18 +324,16 @@ export const workcalParams = {
    */
   'workcal.setProject': z.strictObject({
     projectId: z.string().min(1).max(100),
-    rhythm: rhythm.nullable(),
-    closed: z.array(span).max(WORKCAL_LIST_MAX),
-    worked: z.array(span).max(WORKCAL_LIST_MAX),
-    openOnClosures: z.boolean(),
-    openOnHolidays: z.boolean(),
-    everyone: z.boolean(),
+    ...projectDays,
+    seen: z.strictObject(projectDays).optional(),
   }),
 };
 
 export interface WorkcalResults {
   'workcal.get': WorkcalState;
   'workcal.people': Pick<WorkcalState, 'people' | 'withdrawn'>;
+  'workcal.inTeam': WorkcalInTeam;
+  'workcal.newsSeen': { ok: true };
   'workcal.setPerson': WorkcalState;
   'workcal.setTeam': WorkcalState;
   'workcal.setProject': WorkcalState;

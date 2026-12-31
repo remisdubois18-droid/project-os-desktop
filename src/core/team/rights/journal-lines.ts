@@ -38,7 +38,7 @@ const KINDS: Readonly<Record<string, KindRule>> = {
   workspace: { place: 'station' },
 };
 /** Relues d'après leur seule action, quelle que soit la sorte écrite sur la ligne. */
-const BY_ACTION: Readonly<Record<string, JournalPlace>> = {
+export const BY_ACTION: Readonly<Record<string, JournalPlace>> = {
   [TRANSITION_ACTION]: 'item',
   [AMOUNT_AGREED]: 'item',
   'documents.imported': 'documents',
