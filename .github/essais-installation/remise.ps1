@@ -45,10 +45,11 @@ Scenario 'R3 durées' {
 }
 Scenario 'R4 arrêtée net pendant la copie, trois instants' {
   Poser $V12 '/S /currentuser'; $avant = Empreinte $ParCompte
-  foreach ($d in 0, 1500, 4000) {
+  foreach ($d in 0, 1500, 2500) {
     $p = Start-Process $V13 -ArgumentList '/S /currentuser' -PassThru; $null = $p.Handle
     $null = Jusqu { Test-Path -LiteralPath "$Neuf\resources" } $p; Start-Sleep -Milliseconds $d; $p | Stop-Process -Force; Start-Sleep 1
     Dire "  arrêt $d ms après le début : $(@(Get-ChildItem -LiteralPath $Neuf -Recurse -File -EA SilentlyContinue).Count) fichiers copiés, échange commencé : $(Test-Path -LiteralPath $Range)"
+    if (Test-Path -LiteralPath $Range) { Dire '  trop tard, l''échange est commencé : ce cas est celui de R5'; Poser $V13 '/S /currentuser'; TableRase; Poser $V12 '/S /currentuser'; continue }
     Verifier "ancienne version identique ($d ms)" ((SansNeuf (Empreinte $ParCompte)) -eq $avant)
     Verifier "encore inscrite ($d ms)" ((Inscrit).Version -eq '0.10.12')
   }
