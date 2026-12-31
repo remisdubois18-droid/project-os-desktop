@@ -39,8 +39,8 @@ const ACCESS_REFUSED = /identification|identifiant|mot de passe|accès refusé|a
 
 /** Agenda qui ne se lira plus sans un geste de la personne (D-1486), d'après l'erreur gardée ; `null` : autre chose. Un partage peut être rendu : il reste relu. */
 export function lostAgenda(message: string): string | null {
-  if (/^Trop d’événements dans cette période|la liste est trop longue/.test(message)) return 'Trop d’événements à lire : réduisez la période dans les réglages de l’agenda.';
-  if (/n’existe plus, ou ne vous est plus ouvert|cette adresse n’existe pas sur « |^Aucun agenda trouvé sur « |introuvable (chez Google|dans Microsoft Graph)/.test(message)) return 'Agenda supprimé ou plus partagé : demandez-le à nouveau, ou choisissez-en un autre.';
+  if (/(?:^Trop d’événements dans cette période)|la liste est trop longue/.test(message)) return 'Trop d’événements à lire : réduisez la période dans les réglages de l’agenda.';
+  if (/n’existe plus, ou ne vous est plus ouvert|cette adresse n’existe pas sur « |(?:^Aucun agenda trouvé sur « )|introuvable (chez Google|dans Microsoft Graph)/.test(message)) return 'Agenda supprimé ou plus partagé : demandez-le à nouveau, ou choisissez-en un autre.';
   if (/accès refusé par le serveur \(403\)|: (Google|Microsoft Graph) a refusé|cette API n’est pas activée/.test(message)) return 'Lecture refusée : demandez à nouveau l’accès à cet agenda.';
   return null;
 }

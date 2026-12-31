@@ -90,7 +90,7 @@ function relues(plan: Pas[]): string[] {
     return false;
   };
   const jointe = (p: Pas): boolean => p.detail.endsWith(' EXISTS') && plan.find((q) => q.parent === p.parent) !== p;
-  return plan.filter((p) => p.detail.startsWith('SCAN ') && !/^SCAN (json_each|json_tree|CONSTANT|\d+[- ])|VIRTUAL TABLE/.test(p.detail) && (dessous(p) || jointe(p))).map((p) => p.detail);
+  return plan.filter((p) => p.detail.startsWith('SCAN ') && !/^SCAN (?:json_each|json_tree|CONSTANT|\d+[- ])/.test(p.detail) && !p.detail.includes('VIRTUAL TABLE') && (dessous(p) || jointe(p))).map((p) => p.detail);
 }
 /** Valeurs qu'attend une question : `?1` répété n'en est qu'une. */
 function attendues(sql: string): number {

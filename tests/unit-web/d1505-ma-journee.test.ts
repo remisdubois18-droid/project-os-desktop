@@ -13,7 +13,7 @@ const rows = (n: number, prefix: string, date: (i: number) => string): MyWorkRow
   Array.from({ length: n }, (_, i) => ({ p, e: { id: `${prefix}${i}`, ref: `${prefix}${i}`, title: `Titre ${prefix}${i}`, date: date(i), assignee: null } as unknown as CockpitEntry }));
 const html = (overdue: MyWorkRow[], week: MyWorkRow[]) => renderToStaticMarkup(createElement(TodaySection, { today: TODAY, overdue, week, mineTail: '', onOpen: () => undefined, onFull: () => undefined }));
 const shown = (out: string) => [...out.matchAll(/data-item-ref="([^"]+)"/g)].map((m) => m[1]!);
-const text = (out: string) => out.replace(/<[^>]+>/g, '');
+const text = (out: string) => [...out.matchAll(/(?:^|>)([^<]*)/g)].map((m) => m[1]).join('');
 
 describe('D-1505 : le jour d’abord', () => {
   // Trente retards, du 1er au 21 décembre, deux éléments du jour, dix pour la suite.

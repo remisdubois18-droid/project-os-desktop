@@ -64,7 +64,7 @@ describe('page « Jours de travail »', () => {
     expect(page({ picked: bo, draft: draftOf(state.people[1]) })).not.toContain('workdays-theirs');
   });
   it('des jours réunis pendant la saisie se disent', () => {
-    expect(page({ joined: true })).toContain(JOINED_NOTE.replace(/’/g, '’'));
+    expect(page({ joined: true })).toContain(JOINED_NOTE);
     expect(page({})).not.toContain('workdays-joined');
   });
 });
