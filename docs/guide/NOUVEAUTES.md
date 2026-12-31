@@ -14,6 +14,7 @@ Ce qui change pour vous d’une version à l’autre de Project OS, la plus réc
 
 ### Planning et journée
 
+- « Ma journée » montre d’abord ce qui est à rendre aujourd’hui, puis les retards les plus récents.
 - Interrompre une tâche : dans le planning ou dans la fiche, donnez le jour de l’arrêt et celui de la reprise.
 - La charge ne compte rien pendant l’interruption d’une tâche. L’échange avec Microsoft Project garde les interruptions posées ici.
 - Dans l’affichage « Heures » du plan du jour, « Placer mes tâches » donne une heure à celles qui n’en ont pas, autour de vos réunions.
@@ -60,6 +61,16 @@ Ce qui change pour vous d’une version à l’autre de Project OS, la plus réc
 - Un horaire écrit avec sa pause, « 9 h - 17 h (pause 12 h - 14 h) », garde sa vraie heure de fin.
 - Une visite dit combien de points sont contrôlés sur le total.
 - Les dates des comptes rendus exportés et des enregistrements sont celles de votre ordinateur.
+
+### Écrans
+
+- Dans la recherche, la touche Entrée ouvre la première réponse.
+- La fiche projet s’enregistre toute seule, champ par champ. Un bouton annule la dernière modification.
+- Ajoutez une action ou une réunion depuis les pages communes à tous les projets, sans ouvrir le projet.
+- Dans les listes, le titre garde sa place. Un retard s’écrit en court : 12 j de retard.
+- Les tableaux descendent avec la page : il n’y a plus de double barre de défilement.
+- Le coffre s’appelle maintenant « Protection et mots de passe ».
+- Sur la moitié d’un écran, la recherche, les étapes et les outils ne se chevauchent plus.
 
 ### Lecture et clavier
 
