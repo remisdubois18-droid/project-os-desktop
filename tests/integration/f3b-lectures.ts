@@ -10,6 +10,9 @@ export const READ_METHODS: ReadonlySet<string> = new Set([
   'myday.exportPage',
   'visits.exportSheet',
   'visits.readNotes',
+  // D-1560 : même chose pour le journal de chantier rempli sur un téléphone.
+  'sitelog.exportSheet',
+  'sitelog.readNotes',
   // D-1406 : même chose pour la liste d'accueil et les arrivées relues.
   'guests.exportDoor',
   'guests.readArrivals',
