@@ -1,0 +1,15 @@
+@layer apparence {
+/* Budget par année (D-1535) : une rangée par année, les projets en retrait dessous. */
+.budget-years-choices { display: flex; flex-wrap: wrap; gap: var(--space-2); margin-bottom: var(--space-3); }
+.budget-years-choices select { width: auto; max-width: 18rem; }
+.budget-years-num { text-align: right; white-space: nowrap; font-variant-numeric: tabular-nums; }
+.budget-years-num.is-negative { color: var(--danger); }
+.budget-years tbody th .link-button { color: var(--text); font-weight: var(--weight-strong); text-align: left; }
+.budget-years tbody > tr > *, .budget-years tfoot > tr > * { vertical-align: baseline; }
+.budget-years-mark { display: inline-block; width: 1.2em; }
+.budget-years-project > th { padding-left: calc(var(--space-3) + 1.6em); }
+.budget-years tbody .budget-years-project th .link-button { font-weight: var(--weight-normal); }
+.budget-years tfoot > tr > * { border-top: 2px solid var(--border); font-weight: var(--weight-strong); }
+.budget-years-rule { display: block; }
+.budget-years-rule + .budget-years-rule { margin-top: var(--space-2); }
+}

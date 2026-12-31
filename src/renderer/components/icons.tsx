@@ -143,6 +143,7 @@ const MENU_ICONS: Record<string, LucideIcon> = {
   'portfolio-roadmap': MapIcon,
   'portfolio-releases': Rocket,
   'portfolio-workload': Gauge,
+  'portfolio-budget': CalendarRange,
   'portfolio-dependencies': Waypoints,
   'portfolio-priorities': ListOrdered,
   'portfolio-programs': Target,

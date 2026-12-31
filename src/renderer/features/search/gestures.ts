@@ -283,6 +283,7 @@ export const APP_GESTURES: readonly AppGesture[] = [
   { label: 'Voir les étapes de tous les projets', words: 'feuille route roadmap etape jalon frise tous projet glisser', entry: 'portfolio-roadmap' },
   { label: 'Voir ce qui part en production', words: 'mise production mep bascule tous projet calendrier', entry: 'portfolio-releases' },
   { label: 'Interdire une période de mise en production', words: 'interdire periode gel mise production eviter bloquer', entry: 'portfolio-releases' },
+  { label: 'Voir le budget de tous les projets par année', words: 'budget annee annuel pluriannuel investissement plan tous projet prevu commande paye reste financer argent subvention', entry: 'portfolio-budget' },
   { label: 'Voir les dépendances entre projets', words: 'dependance lien projet attente conflit', entry: 'portfolio-dependencies' },
   { label: 'Noter et classer les projets', words: 'priorite prioriser critere note score classer projet', entry: 'portfolio-priorities' },
   { label: 'Suivre un programme ou un objectif', words: 'programme objectif gain direction strategie okr', entry: 'portfolio-programs' },

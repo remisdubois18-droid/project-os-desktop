@@ -13,6 +13,7 @@
 .report-number[data-alerte='late'], .report-num[data-alerte='late'] { color: var(--warning); font-weight: var(--weight-strong); }
 .report-note { margin: var(--space-2) 0 0; color: var(--muted); font-size: var(--size-small); }
 .report-num { text-align: right; white-space: nowrap; font-variant-numeric: tabular-nums; }
+.report-total { font-weight: var(--weight-strong); }
 .report-blocked { display: inline-flex; align-items: center; gap: 5px; color: var(--danger); font-weight: var(--weight-strong); }
 .report-late { padding: 2px 8px; border-radius: 6px; background: var(--late-bg); color: var(--late-text); white-space: nowrap; }
 .report-rows th .link-button { display: block; color: var(--text); font-weight: var(--weight-medium); text-align: left; }

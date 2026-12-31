@@ -21,12 +21,13 @@ Le portefeuille réunit tous vos projets. Il montre ce qui bloque, ce qui attend
 Une rubrique manque dans votre menu ? Elle est dans un groupe fermé. **Suivi commun** contient les décisions, les risques et les
 fournisseurs. **Personnes et moyens** contient les personnes, le matériel et les salles, et l’équipe.
 
-Le groupe **Planifier et décider** du menu réunit huit écrans. **Autres vues**, à droite de la **Vue d’ensemble**, les ouvre aussi.
+Le groupe **Planifier et décider** du menu réunit neuf écrans. **Autres vues**, à droite de la **Vue d’ensemble**, les ouvre aussi.
 
 | Vue | La question à laquelle elle répond |
 |---|---|
 | **Dépendances** | Quel projet en attend un autre ? |
 | **Charge partagée** | Qui a trop de travail ? |
+| **Budget par année** | Combien prévoir, payer et recevoir chaque année ? |
 | **Feuille de route** | Quand chaque projet commence-t-il et finit-il ? |
 | **Mises en production** | Qu’est-ce qui part bientôt, et qu’est-ce qui se gêne ? |
 | **Priorités** | Quel projet passe en premier ? |
@@ -601,6 +602,13 @@ Pour compter avec vos propres champs :
 - **Compter un champ…** donne la somme ou la moyenne d’un nombre, par exemple **Montant prévu**.
 - **Temps passé** paraît si la méthode d’un projet suit le temps. Il ne se range pas par personne.
 
+Pour compter par période :
+
+- **Période** paraît quand vous rangez par mois. Choisissez **Mois par mois**, **Par trimestre** ou **Par année**. **Automatique** montre les
+  mois, puis les années quand la période dépasse deux ans.
+- **Année du budget** range le prévu, le commandé et le payé de vos projets, comme le tableau **Par année** de leur budget.
+- **Détailler par**, dans un tableau, ajoute le total de chaque ligne et de chaque colonne.
+
 Exemples : les tickets par service, le temps passé par catégorie, le total du budget par lot.
 
 Glissez un encart pour le déplacer, tirez son coin pour l’étirer. Son menu **…** propose **Régler…** et **Retirer**. Un rapport a 20 encarts au plus. Il s’enregistre tout seul.
@@ -621,6 +629,32 @@ Après **Modifier**, d’autres réglages paraissent :
 - Un champ compte dans tous les projets dont la méthode a le même. L’encart dit combien de projets ne l’ont pas.
 - « Non renseigné » réunit les éléments dont le champ est vide.
 - « Le champ … n’existe plus » : la méthode a changé. Ouvrez **Régler…** et choisissez un autre champ.
+
+## Budget par année
+
+Cette vue additionne les budgets de tous vos projets, une ligne par année. Elle se lit seulement.
+
+![Trois années de budget ; l’année 2027 est dépliée sur ses projets](images/img-budget-par-annee.webp)
+
+| Colonne | Ce qu’elle compte |
+|---|---|
+| **Prévu**, **Commandé**, **Payé** | Les montants du tableau **Par année** du budget de chaque projet ([chapitre 6](06-risques-budget.md)) |
+| **Argent reçu** | Ce qui est arrivé cette année-là |
+| **Argent attendu** | Ce qui est accordé et pas encore reçu ([chapitre 23](23-argent-a-recevoir.md)) |
+| **Reste à financer** | Le prévu, moins l’argent reçu et attendu de la même année |
+
+- Cliquez sur une année pour voir ses projets. Un clic sur un projet ouvre son budget.
+- La liste **Tous les programmes** garde les projets d’un seul programme.
+- **Exporter…** enregistre le tableau et le détail par projet, en PDF ou en Excel.
+
+**À savoir :**
+
+- Les trois dernières colonnes paraissent si un projet suit l’argent à recevoir.
+- « Sans année » : rien ne dit quand la dépense ou la somme tombe. « Non réparti » : la ligne couvre plusieurs années et son montant n’est pas
+  partagé entre elles.
+- Un financement demandé mais pas encore accordé ne compte pas.
+- Un reste négatif veut dire que l’argent dépasse les dépenses de cette année.
+- Des devises différentes, ou des montants HT et TTC, ne s’additionnent pas : une liste paraît pour choisir.
 
 ## Feuille de route
 

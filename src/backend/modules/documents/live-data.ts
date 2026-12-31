@@ -5,7 +5,7 @@
 import type { ApiParams, ApiResult } from '../../../core/contracts/api';
 import type { LiveData, LiveResult, LiveSource } from '../../../core/contracts/api/documents-live';
 import { LIVE_LIMITS } from '../../../core/contracts/api/documents-live';
-import { dimLabel, type ProjectChart, type ProjectChartsRun } from '../../../core/contracts/api/portfolio-reports';
+import { dimLabel, placeLabel, type ProjectChart, type ProjectChartsRun } from '../../../core/contracts/api/portfolio-reports';
 import { PosError } from '../../../core/contracts/errors';
 import type { MethodDefinition } from '../../../core/contracts/method';
 import { toIsoDate } from '../../../core/domain/dates';
@@ -60,7 +60,7 @@ function readChart(w: ProjectChart, run: ProjectChartsRun, at: number): Read {
         across: isAcross(w),
         stacked: isStacked(w),
         // Nom gardé avec le graphique : celui que la relecture de la page retrouve.
-        header: dimLabel(w.group!, w.fields),
+        header: placeLabel(w.group!, w),
         names: r.groups.map((g) => g.label),
         series: r.series.map((s, i) => ({ label: s.label, tone: tones[i]!, values: r.groups.map((g) => g.values[i] ?? null) })),
         ...(byGroup ? { tones: byGroup } : {}),
