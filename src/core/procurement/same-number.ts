@@ -42,8 +42,11 @@ export function invoiceNumber(def: MethodDefinition, invoice: { typeKey: string;
   return typeof own === 'string' && own.trim() !== '' ? own.trim() : (TITLED.exec(invoice.title.trim())?.[1] ?? '');
 }
 
-/** Numéro tel qu'il se compare : ni casse, ni accents, ni blancs. */
-export const numberKey = (v: unknown): string => (typeof v === 'string' ? searchFold(v).replace(/\s/g, '') : '');
+/** Numéro tel qu'il se compare : « N° F-77 » et « f77 » sont le même. Sans chiffre (« ? », « à venir »), ce n'est pas un numéro. */
+export function numberKey(v: unknown): string {
+  if (typeof v !== 'string' || !/\d/.test(v)) return '';
+  return searchFold(v).trim().replace(/^(?:n\s*[°ºo]\s*[.:]?|numero|facture)(?=[\s\d:.-]|$)/, '').replace(/[^\p{L}\p{N}]/gu, '');
+}
 
 /** Ce qui s'écrit quand la personne dit que cette facture n'est pas un doublon ; rien sans numéro. */
 export function acceptedNumber(def: MethodDefinition, invoice: { typeKey: string; title: string; fields: FieldValues }): FieldValues {

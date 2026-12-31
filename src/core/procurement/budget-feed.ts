@@ -26,8 +26,8 @@ import { amountRoundings, invoiceAmounts, num, orderPending } from './amounts';
 import { procurementCurrency } from './compute';
 import { isCreditNote, priceCredits, type Billed } from './credit-notes';
 import { openedInvoices } from './invoice-pay';
-import { installmentsOf, installmentsTotal } from './payments';
-import { convertedIds, exceeds, sumRoundings, trackedCurrency, trackedItems, VAT_SLACK, type Vat, type VatRoundings } from '../vat';
+import { installmentsOf, installmentsTotal, lastPaymentOf } from './payments';
+import { convertedIds, exceeds, sumRoundings, trackedCurrency, trackedItems, vatSlack, type Vat, type VatRoundings } from '../vat';
 
 /** `vat` (D-1151) : pièces dans la base du suivi, chacune avec sa propre TVA ; `null` : telles qu'écrites. */
 export function procurementBudgetFeed(def: MethodDefinition, state: ProcurementConfigState, all: Item[], vat: Vat | null = null): ProcurementBudgetFeed {
@@ -44,10 +44,13 @@ export function procurementBudgetFeed(def: MethodDefinition, state: ProcurementC
   const lines = new Map<string, { sources: ProcurementFeedSource[]; empty: number; unknown: number; converted: VatRoundings[]; billed: Billed[]; byOrder: number; labels: Set<string> }>();
   const unattached: ProcurementFeedSource[] = [];
   const unattachedPaid: ProcurementBudgetFeed['unattachedPaid'] = [];
-  /** Commandes passées sans ligne, et ce que leurs factures ont pris : `line`, celles qui ont leur propre ligne ; `billed` et `paid`, les autres. */
-  const looseOrders = new Map<string, { amount: number; closed: boolean }>();
-  const byLooseOrder = new Map<string, { line: number; billed: number; paid: number }>();
-  const looseInvoices: { itemId: string; orderId: string; amount: number }[] = [];
+  /**
+   * Commandes passées sans ligne, et leurs factures : `line`, celles qui ont leur propre ligne ; `billed` et `paid`, les autres ; `less`, les pénalités
+   * qui baissent ce que la commande coûtera. `turns` : montants arrondis par la TVA.
+   */
+  const looseOrders = new Map<string, { amount: number; closed: boolean; turns: number }>();
+  const byLooseOrder = new Map<string, { line: number; billed: number; paid: number; less: number; turns: number; all: Billed[] }>();
+  const looseInvoices: { itemId: string; orderId: string; amount: number; turns: number }[] = [];
   /** Champ de la ligne d'une pièce, et la ligne non supprimée qu'il désigne. */
   const ownLine = (i: Item) => {
     const key = cfgOf.get(i.typeKey)?.budgetLineField;
@@ -97,28 +100,36 @@ export function procurementBudgetFeed(def: MethodDefinition, state: ProcurementC
     // Une méthode qui ne relie pas ses pièces au budget n'a rien à signaler.
     const linkable = !!(mine.field ?? ofOrder?.field);
     if (cancelled) {
-      if (paidOf !== 0 && linkable) unattachedPaid.push({ itemId: i.id, amount: paidOf, cancelled: true });
+      // Annulée, elle n'a plus de montant à compter : seulement ce qui a été versé, quand c'est écrit.
+      const last = lastPaymentOf(i.fields, source.paidDate);
+      const given = last === null ? paidOf : roundAmount(paidOf - rest.amount + last);
+      if (given !== 0 && linkable) unattachedPaid.push({ itemId: i.id, amount: given, cancelled: true });
       continue;
     }
+    // Arrondis : montant, acomptes, pénalités.
+    const written = turned.has(i.id) ? amountRoundings(cfg, i.fields) : 0;
+    const turns = written + (vat ? partial.length : 0);
+    // Une facture payée ne laisse plus rien à payer ici : sa retenue de garantie se rappelle à part, à sa date.
+    const covered = !cfg.paymentDateField || source.paidDate !== null ? (parts.net ?? 0) : paidOf;
     if (cfg.kind === 'invoice' && typeof ordered === 'string') {
-      const took = byLooseOrder.get(ordered) ?? { line: 0, billed: 0, paid: 0 };
+      const took = byLooseOrder.get(ordered) ?? { line: 0, billed: 0, paid: 0, less: 0, turns: 0, all: [] };
       const net = parts.net ?? 0;
-      byLooseOrder.set(ordered, line ? { ...took, line: took.line + net } : { ...took, billed: took.billed + net, paid: took.paid + (cfg.paymentDateField ? paidOf : net) });
+      took.all.push({ amount: net, credit: isCreditNote(i.fields), orderId: ordered });
+      byLooseOrder.set(ordered, { ...took, less: took.less + parts.penalty, turns: took.turns + turns, ...(line ? { line: took.line + net } : { billed: took.billed + net, paid: took.paid + covered }) });
     }
     if (!line) {
       unattached.push(...own);
       if (cfg.kind === 'invoice' && paidOf !== 0 && linkable) unattachedPaid.push({ itemId: i.id, amount: paidOf });
       if (cfg.kind === 'order') {
-        if (linkable) looseOrders.set(i.id, { amount: amount ?? 0, closed: category === 'done' });
+        if (linkable) looseOrders.set(i.id, { amount: amount ?? 0, closed: category === 'done', turns });
       } else if (linkable && cfg.paymentDateField && !isCreditNote(i.fields) && (!cfg.approvedStates || (i.state !== null && cfg.approvedStates.includes(i.state)))) {
-        looseInvoices.push({ itemId: i.id, orderId: String(ordered ?? ''), amount: roundAmount((parts.net ?? 0) - paidOf) });
+        looseInvoices.push({ itemId: i.id, orderId: String(ordered ?? ''), amount: roundAmount((parts.net ?? 0) - covered), turns });
       }
       continue;
     }
     const entry = lines.get(line.id) ?? { sources: [], empty: 0, unknown: 0, converted: [], billed: [], byOrder: 0, labels: new Set<string>() };
     entry.sources.push(...own);
-    // Arrondis : montant, acomptes, pénalités ; tant que le reste n'est pas payé, chaque somme payée en TTC sur un suivi en HT.
-    const written = turned.has(i.id) ? amountRoundings(cfg, i.fields) : 0;
+    // Tant que le reste n'est pas payé, chaque somme payée en TTC sur un suivi en HT est arrondie aussi.
     if (cfg.kind === 'order') entry.converted.push({ committed: written });
     else {
       const apart = parts.retention > 0 && isIsoDate(paid) !== isIsoDate(released) && written > 0 ? 1 : 0;
@@ -161,13 +172,16 @@ export function procurementBudgetFeed(def: MethodDefinition, state: ProcurementC
   unattached.sort((a, b) => a.ref.localeCompare(b.ref, 'fr', { numeric: true }));
   const refOf = (id: string) => byId.get(id)?.ref ?? '';
   const byRef = (a: { itemId: string }, b: { itemId: string }) => refOf(a.itemId).localeCompare(refOf(b.itemId), 'fr', { numeric: true });
-  // Reste à payer d'une commande sans ligne : ce qui y est attendu ou déjà facturé, moins ce que ses factures ont payé ou porté sur une ligne à elles.
-  const open: ProcurementBudgetFeed['unattachedOpen'] = [...looseOrders].map(([itemId, o]) => {
-    const took = byLooseOrder.get(itemId) ?? { line: 0, billed: 0, paid: 0 };
-    return { itemId, kind: 'order', amount: roundAmount(Math.max(o.closed ? 0 : o.amount - took.line, took.billed) - took.paid) };
+  // Reste à payer d'une commande sans ligne : ce qui y est attendu ou déjà facturé, avoirs et pénalités déduits, moins ce que ses factures ont payé ou
+  // porté sur une ligne à elles.
+  const open: { itemId: string; kind: 'order' | 'invoice'; amount: number; turns: number }[] = [...looseOrders].map(([itemId, o]) => {
+    const took = byLooseOrder.get(itemId);
+    if (!took) return { itemId, kind: 'order', amount: o.closed ? 0 : o.amount, turns: o.turns };
+    const expected = o.closed ? 0 : o.amount - priceCredits(took.all) - took.less - took.line;
+    return { itemId, kind: 'order', amount: roundAmount(Math.max(expected, took.billed) - took.paid), turns: o.turns + took.turns };
   });
-  for (const x of looseInvoices) if (!looseOrders.has(x.orderId)) open.push({ itemId: x.itemId, kind: 'invoice', amount: x.amount });
-  return { configured: true, lines: out, unattached, unattachedPaid: unattachedPaid.sort(byRef), unattachedOpen: open.filter((x) => exceeds(x.amount, 0, vat ? VAT_SLACK : 0)).sort(byRef) };
+  for (const x of looseInvoices) if (!looseOrders.has(x.orderId)) open.push({ itemId: x.itemId, kind: 'invoice', amount: x.amount, turns: x.turns });
+  return { configured: true, lines: out, unattached, unattachedPaid: unattachedPaid.sort(byRef), unattachedOpen: open.filter((x) => exceeds(x.amount, 0, vatSlack(x.turns))).map(({ itemId, kind, amount }) => ({ itemId, kind, amount })).sort(byRef) };
 }
 
 /**

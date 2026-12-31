@@ -38,7 +38,7 @@ describe('« Factures »', () => {
   it('augmentée après son paiement : le reste se paie, l’ancien paiement ne se retire pas ici', () => {
     const f = item('facture', { montant: 12_000, date_paiement: '2026-11-02', outil_solde: '2026-11-02 : 10000' }, 'close');
     const row = invoices([f])(f.ref);
-    expect(row).toContain('montant augmenté après le paiement');
+    expect(row).toContain('payée, mais il reste une somme à payer');
     expect(row).toContain('02/11/2026 : 10 000,00');
     expect(row).toContain('Payer le reste…');
     expect(row).not.toContain('Retirer');
@@ -46,6 +46,11 @@ describe('« Factures »', () => {
   it('annulée après une partie payée : le paiement se retire', () => {
     const f = item('facture', { montant: 1200, outil_paiements: '2026-11-02 : 300' }, 'annulee');
     expect(invoices([f])(f.ref)).toContain('Retirer');
+    // Payée en entier, ou augmentée ensuite : ce paiement-là se retire aussi.
+    for (const [montant, outil_solde] of [[1200, ''], [1500, '2026-11-02 : 1200']] as const) {
+      const paid = item('facture', { montant, date_paiement: '2026-11-02', ...(outil_solde ? { outil_solde } : {}) }, 'annulee');
+      expect(invoices([paid])(paid.ref)).toContain('Retirer le paiement du 02/11/2026');
+    }
   });
   it('même numéro : l’autre facture est nommée, et qui l’a ajoutée quand c’est une autre personne', () => {
     const lumen = item('fournisseur', {});

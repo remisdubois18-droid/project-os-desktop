@@ -37,6 +37,9 @@ describe('un texte ordinaire reste entier', () => {
       () => `SIRET ${digits(14)} ${amount()} ${date()}`,
       () => `SIRET ${digits(3)} ${digits(3)} ${digits(3)} ${digits(5)} ${amount()} ${digits(4)}`,
       () => `Facture ${digits(8)} de ${digits(6)} ${digits(6)} ${date()}`,
+      () => `SIRET ${digits(14)} ${digits(9)}`,
+      () => `Commande ${digits(10)} ${digits(6)} ${digits(4)} pose`,
+      () => `BON DE ${digits(10)} ${date()} ${amount()}`,
       () => `Tél. 01 ${digits(2)} ${digits(2)} ${digits(2)} ${digits(2)}, dossier ${digits(9)} ${digits(4)}`,
     ];
     const hurt = Array.from({ length: 20_000 }, () => pick(forms)()).filter((t) => withoutBankAccount(t) !== t);
@@ -75,6 +78,14 @@ describe('aucun compte ne reste', () => {
       const usual = pick([x, cut(x, [5, 10, 21], ' '), cut(x, [5, 10, 21], '-'), cut(x, [5, 10, 15, 20], ' '), cut(x, [4, 8, 12, 16, 20], ' ')]);
       expect(withoutBankAccount(`Lumen ${usual} Paris`), usual).toBe('Lumen Paris');
       expect(withoutBankAccount(`RIB : ${cut(x, [3, 6, 9, 14], ' ')}`)).toBe('RIB : ');
+    }
+  });
+  it('la lettre du compte à part, un mot de banque un peu avant, un pays coupé à sa façon', () => {
+    const spaced = '20041 01005 0500013 M 026 06';
+    for (const before of ['Virement : ', 'RIB n° ', 'Compte n° ', 'Compte bancaire : ', 'Lumen ']) expect(withoutBankAccount(`${before}${spaced}`)).toBe(before);
+    const [es, gb, be, it, pt, ch] = [cut(iban('ES', digits(20)), [4, 8, 12, 14], ' '), cut(iban('GB', `NWBK${digits(14)}`), [4, 8, 10, 12, 14], ' '), cut(iban('BE', digits(12)), [4, 7, 14], ' '), cut(iban('IT', `X${digits(22)}`), [4, 5, 10, 15], ' '), cut(iban('PT', digits(21)), [4, 8, 12, 23], ' '), cut(iban('CH', digits(17)), [4, 9], ' ')];
+    for (const x of [es, gb, be, it, pt, ch]) {
+      for (const text of [`Compte${x}`, `compte${x!.toLowerCase()}`, `Lumen ${x}`, `Lumen ${x!.toLowerCase()}`, `Virement ${x!.slice(0, 2).toLowerCase()} ${x!.slice(2)}`]) expect(withoutBankAccount(text).replace(/\D/g, ''), text).toBe('');
     }
   });
 });

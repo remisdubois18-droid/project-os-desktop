@@ -33,7 +33,7 @@ describe('D-1455 : facture augmentée après son paiement', () => {
     const s = buy([l, f]);
     expect(s.invoices[0]).toMatchObject({ paid: false, toPay: 12_000, partPaid: 10_000, left: 2000, lateDays: 30 });
     expect(s.pieces[0]).toMatchObject({ raised: true, paidDate: null, installments: [{ date: '2026-11-02', amount: 10_000 }] });
-    expect(s.alerts).toEqual([{ level: 'danger', kind: 'paid_short', itemId: f.id, message: `${f.ref} « ${f.title} » : montant augmenté après le paiement : 10 000,00 € payés sur 12 000,00 €, reste 2 000,00 € à payer, échéance passée depuis le 01/12/2026.` }]);
+    expect(s.alerts).toEqual([{ level: 'danger', kind: 'paid_short', itemId: f.id, message: `${f.ref} « ${f.title} » : payée, mais il reste 2 000,00 € à payer : 10 000,00 € payés sur 12 000,00 €, échéance passée depuis le 01/12/2026.` }]);
     expect(budget([l, f]).totals.actual).toBe(10_000);
     expect(procurementCockpitFigures(s).toPay).toMatchObject({ count: 1, amount: 2000 });
   });
@@ -61,7 +61,7 @@ describe('D-1455 : facture augmentée après son paiement', () => {
     const f = item('facture', { montant: 12_000, date_paiement: '2026-11-02', outil_solde: '2026-11-02 : 10000 (10000 TTC)', ligne_budgetaire: l.id }, 'close');
     const s = buy([l, f], VAT);
     expect(s.invoices[0]!.pay).toMatchObject({ toPay: 12_000, partPaid: 10_000, left: 2000, lastPaid: null });
-    expect(s.alerts[0]!.message).toContain('10 000,00 € TTC payés sur 12 000,00 € TTC, reste 2 000,00 € TTC à payer');
+    expect(s.alerts[0]!.message).toContain('il reste 2 000,00 € TTC à payer : 10 000,00 € TTC payés sur 12 000,00 € TTC');
     expect(budget([l, f], VAT).totals.actual).toBe(8333.33);
   });
 });
@@ -233,5 +233,50 @@ describe('D-1462 : acompte trop grand, commande annulée', () => {
     expect(kinds([o, f])).toEqual(['paid_on_cancelled']);
     expect(kinds([o, item('facture', { montant: 200, commande: o.id }, 'bon_a_payer')])).not.toContain('paid_on_cancelled');
     expect(kinds([o, f, item('facture', { montant: -200, outil_avoir: true, commande: o.id, date_paiement: '2026-12-01' }, 'close')])).toEqual([]);
+  });
+});
+
+describe('relecture du 31/12', () => {
+  const inv = (fields: FieldValues, state = 'close') => item('facture', fields, state);
+  const openOf = (items: Item[], project: FieldValues = {}) => (budget([line(1), ...items], project).remarks ?? []).map((r) => r.message);
+  const credit = (montant: number, more: FieldValues = {}) => inv({ montant, outil_avoir: true, date_paiement: '2026-11-05', ...more });
+
+  it('commande sans ligne : avoir, pénalités, retenue et arrondis de TVA ne laissent pas de faux reste', () => {
+    const bc = item('commande', { montant: 1000 }, 'en_cours');
+    expect(openOf([bc, inv({ montant: 1000, date_paiement: '2026-11-02', commande: bc.id }), credit(-200, { commande: bc.id })])).toEqual([]);
+    const own = line(5000);
+    expect(openOf([own, bc, inv({ montant: 1000, date_paiement: '2026-11-02', commande: bc.id, ligne_budgetaire: own.id }), credit(-200, { commande: bc.id, ligne_budgetaire: own.id })])).toEqual([]);
+    expect(openOf([bc, inv({ montant: 1000, penalites: 100, date_paiement: '2026-11-02', commande: bc.id })])).toEqual([]);
+    expect(openOf([inv({ montant: 1000, retenue_garantie: 50, date_paiement: '2026-11-02' })])).toEqual([]);
+    const small = item('commande', { montant: 100.24 }, 'en_cours');
+    expect(openOf([small, ...Array.from({ length: 7 }, () => inv({ montant: 14.32, date_paiement: '2026-11-02', commande: small.id }))], VAT)).toEqual([]);
+    // Un vrai reste se dit toujours.
+    expect(openOf([bc, inv({ montant: 400, date_paiement: '2026-11-02', commande: bc.id })])).toEqual(['1 commande n’est rattachée à aucune ligne du budget : il y reste 600,00 € à payer.']);
+  });
+  it('commande annulée et avoir du même montant : un centime d’arrondi ne laisse pas d’alerte', () => {
+    const bc = item('commande', { montant: 100 }, 'annulee');
+    const two = [1, 2].map(() => inv({ montant: 33.33, date_paiement: '2026-11-02', commande: bc.id }));
+    expect(kinds([bc, ...two, credit(-66.66, { commande: bc.id })], VAT)).not.toContain('paid_on_cancelled');
+    expect(kinds([bc, ...two], VAT)).toContain('paid_on_cancelled');
+  });
+  it('les rappels lisent la TVA du projet', () => {
+    const titles = (f: Item, project: FieldValues) => procurementNoticeDeadlines(def, [f], TODAY, null, [], project).map((d) => d.title);
+    const ht = { outil_tva_suivi: 'ht', outil_tva_saisie: 'ht', outil_tva_taux: 20 };
+    // Payée 1 200 € TTC sur 1 000 € HT, puis écrite en TTC : rien ne reste.
+    const paid = inv({ montant: 1200, outil_tva_saisi: 'ttc', date_paiement: '2026-11-02', outil_solde: '2026-11-02 : 1000 (1200 TTC)', date_echeance: '2027-01-02' });
+    expect(titles(paid, ht)).toEqual([]);
+    // Payée 1 100 € TTC à 10 %, puis passée à 20 % : il reste 100 €.
+    const raised = inv({ montant: 1000, date_paiement: '2026-11-02', outil_solde: '2026-11-02 : 1000 (1100 TTC)', date_echeance: '2027-01-02' });
+    expect(titles(raised, ht)).toEqual([`Reste à payer : ${raised.title}`]);
+  });
+  it('numéros : la ponctuation et « N° » ne comptent pas, un texte sans chiffre n’en est pas un', () => {
+    const lumen = item('fournisseur', {});
+    const same = (a: string, b: string) => kinds([lumen, ...[a, b].map((numero_facture) => inv({ montant: 10, numero_facture, fournisseur: lumen.id }, 'bon_a_payer'))]).includes('same_number');
+    for (const [a, b] of [['F77', 'F-77'], ['N° F-77', 'f 77'], ['2026/118', '2026-118']] as const) expect([a, b, same(a, b)]).toEqual([a, b, true]);
+    for (const [a, b] of [['?', '?'], ['-', '-'], ['à venir', 'à venir'], ['F-77', 'F-78']] as const) expect([a, b, same(a, b)]).toEqual([a, b, false]);
+  });
+  it('un acompte trop grand ne baisse pas le total dû aux autres factures', () => {
+    const bills = [inv({ montant: 1000 }, 'bon_a_payer'), inv({ montant: 1000 }, 'bon_a_payer'), inv({ montant: 1000, acompte_deduit: 1500 }, 'bon_a_payer')];
+    expect(procurementCockpitFigures(buy(bills)).toPay).toMatchObject({ amount: 2000 });
   });
 });

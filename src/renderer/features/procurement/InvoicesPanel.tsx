@@ -11,7 +11,7 @@ import { formatDateFr, toIsoDate } from '../../../core/domain/dates';
 import { lateText } from '../../../core/domain/late-days';
 import { findWorkflow } from '../../../core/domain/method-model';
 import { itemWritable } from '../../../core/domain/project-writable';
-import { acceptedNumber, invoiceStage, payInvoice, removePart } from '../../../core/procurement';
+import { acceptedNumber, dueOf, invoiceStage, payInvoice, removeLast, removePart } from '../../../core/procurement';
 import { formatMoney, roundAmount } from '../../../core/finance/format';
 import { call, withBatch } from '../../api/client';
 import { rowGestureFocus } from '../../components/gesture-focus';
@@ -100,7 +100,7 @@ export function InvoicesPanel({ ctx, s, config }: { ctx: ProjectContext; s: Proc
             label="Factures en bref"
             figures={[
               ...(approvals ? [{ key: 'check', label: 'À vérifier', value: check.length }] : []),
-              { key: 'pay', label: 'À payer', value: amount(pay, (r) => r.f.left), note: `${pay.length} sur ${live.length}` },
+              { key: 'pay', label: 'À payer', value: amount(pay, (r) => dueOf(r.p, r.f.left)), note: `${pay.length} sur ${live.length}` },
               ...(late.length > 0 ? [{ key: 'late', label: 'Échéance passée', value: late.length, tone: 'warning' as const }] : []),
               ...(retained.length > 0 ? [{ key: 'retention', label: 'Retenues à rendre', value: amount(retained, (r) => r.f.retention) }] : []),
             ]}
@@ -210,7 +210,7 @@ export function InvoicesPanel({ ctx, s, config }: { ctx: ProjectContext; s: Proc
                       </td>
                       <td>
                         <StateBadge workflow={workflow} state={p.state} />
-                        {p.raised && <div className="small muted">montant augmenté après le paiement</div>}
+                        {p.raised && <div className="small muted">payée, mais il reste une somme à payer</div>}
                         {p.paidDate && <div className="small muted">{p.credit ? 'réglé' : 'payée'} le {formatDateFr(p.paidDate)}</div>}
                         {p.installments.length > 0 && (
                           <details className="small" data-invoice="installments">
@@ -219,7 +219,7 @@ export function InvoicesPanel({ ctx, s, config }: { ctx: ProjectContext; s: Proc
                               {p.installments.map((x, k) => (
                                 <li key={k}>
                                   {formatDateFr(x.date)} : <Money value={x.amount} currency={currency} />{' '}
-                                  {/* Augmentée après son paiement : il s'annule par le statut, pas ici. Annulée : l'argent est peut-être revenu. */}
+                                  {/* Augmentée après son paiement : il s'annule par le statut, ou juste dessous si la facture est annulée. */}
                                   {editable && !settled && !p.raised && (
                                     <Button size="sm" variant="ghost" disabled={runner.busy} onClick={() => void runner.run(() => withBatch((c) => removePart(c, cfg!, item, x, vat)), `Paiement du ${formatDateFr(x.date)} retiré.`)}>
                                       Retirer<span className="sr-only"> le paiement du {formatDateFr(x.date)}</span>
@@ -229,6 +229,11 @@ export function InvoicesPanel({ ctx, s, config }: { ctx: ProjectContext; s: Proc
                               ))}
                             </ul>
                           </details>
+                        )}
+                        {p.excluded && editable && cfg?.paymentDateField && !!item.fields[cfg.paymentDateField] && (
+                          <Button size="sm" variant="ghost" disabled={runner.busy} onClick={() => void runner.run(() => removeLast(call, cfg, item), `Paiement de ${p.ref} retiré.`)}>
+                            Retirer le paiement du {formatDateFr(String(item.fields[cfg.paymentDateField]))}<span className="sr-only"> de {p.ref}</span>
+                          </Button>
                         )}
                         {f.agreementChange && <AgreementNote change={f.agreementChange} currency={currency} piece={p} item={item} may={may} />}
                       </td>

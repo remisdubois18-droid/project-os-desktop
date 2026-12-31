@@ -14,13 +14,14 @@
  *   passées ou proches ; l'échéance d'une autre facture est déjà celle de son type (rôle « échéance »).
  * Import des seuls fichiers sans dépendance du centre (`work.ts`, `module-deadlines.ts`) : aucun cycle avec `compute.ts`.
  */
-import type { Item } from '../contracts/entities';
+import type { FieldValues, Item, Link } from '../contracts/entities';
 import type { MethodDefinition } from '../contracts/method';
 import { dayNumber } from '../domain/dates';
 import type { ModuleDeadline } from '../reminders/module-deadlines';
 import { assigneeOf, reminderWork, SOON_DAYS, type CalendarOfPerson } from '../reminders/work';
 import { resolveProcurementConfig } from './config';
 import { computeProcurement } from './compute';
+import { vatOf } from '../vat';
 
 /** Titre de la ligne du centre « Rappels ». */
 export const noticeReminderTitle = (title: string): string => `Préavis du marché : ${title}`;
@@ -30,11 +31,11 @@ export const retentionReminderTitle = (title: string): string => `Retenue de gar
 
 export const restReminderTitle = (title: string): string => `Reste à payer : ${title}`;
 
-export function procurementNoticeDeadlines(def: MethodDefinition, items: readonly Item[], today: string, calOf: CalendarOfPerson | null): ModuleDeadline[] {
+export function procurementNoticeDeadlines(def: MethodDefinition, items: readonly Item[], today: string, calOf: CalendarOfPerson | null, _links?: readonly Link[], projectFields: FieldValues = {}): ModuleDeadline[] {
   const state = resolveProcurementConfig(def);
   if (!state.config) return [];
   const byId = new Map(items.map((i) => [i.id, i]));
-  const s = computeProcurement(def, state, [...items], today);
+  const s = computeProcurement(def, state, [...items], today, undefined, vatOf(projectFields));
   const near = (id: string, date: string | null, title: (t: string) => string): ModuleDeadline[] => {
     const it = byId.get(id);
     if (!it || date === null) return [];

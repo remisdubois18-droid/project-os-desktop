@@ -13,7 +13,7 @@ import { findState, findType, findWorkflow } from '../domain/method-model';
 import { roundAmount } from '../finance/format';
 import type { Vat } from '../vat';
 import { invoicePay, raisedFields, writtenPay, writtenPayment } from './invoice-pay';
-import { installmentsOf, installmentsText, LAST_PAYMENT_FIELD, PAYMENTS_FIELD } from './payments';
+import { installmentsOf, installmentsText, LAST_PAYMENT_FIELD, PAYMENTS_FIELD, withoutRepeat, withRepeat } from './payments';
 
 export type GestureCall = <M extends 'items.get' | 'items.create' | 'items.update' | 'items.transition' | 'items.availableTransitions' | 'links.create'>(method: M, params: ApiParams<M>) => Promise<ApiResult<M>>;
 
@@ -158,6 +158,8 @@ const CHANGED = 'Cette facture vient de changer. Relisez ce qui reste à payer.'
 /** Reste à payer d'après la fiche ; l'écran le lit ailleurs, et les deux peuvent se croiser. TVA gérée : en TTC, comme l'écran (D-1153). */
 const leftOf = (cfg: ProcurementPieceTypeConfig, fields: FieldValues, vat: Vat | null): number | null => invoicePay(cfg, fields, vat).left;
 
+const paidDateOf = (cfg: ProcurementPieceTypeConfig, fields: FieldValues): unknown => (cfg.paymentDateField ? fields[cfg.paymentDateField] : null);
+
 /** Facture payée, ou ce qu'il en restait (`left`, ce que la personne a lu) : sa date et cette somme, puis son statut. */
 export async function payInvoice(call: GestureCall, def: MethodDefinition, cfg: ProcurementPieceTypeConfig, item: Pick<Item, 'id' | 'rev' | 'fields'>, left: number | null, date: string, vat: Vat | null = null): Promise<Item> {
   if (leftOf(cfg, item.fields, vat) !== left) throw new PosError('CONFLICT', CHANGED);
@@ -171,14 +173,21 @@ export async function payPart(call: GestureCall, cfg: ProcurementPieceTypeConfig
   if (!Number.isFinite(payment.amount) || roundAmount(payment.amount) <= 0) throw new PosError('VALIDATION', 'Écrivez la somme payée.');
   if (leftOf(cfg, item.fields, vat) !== left) throw new PosError('CONFLICT', CHANGED);
   if (left === null || roundAmount(payment.amount) >= left) throw new PosError('VALIDATION', 'Cette somme n’est pas une partie de ce qui reste à payer.');
-  return call('items.update', { id: item.id, rev: item.rev, fields: { [PAYMENTS_FIELD]: installmentsText([...installmentsOf(item.fields), writtenPayment(cfg, item.fields, vat, { ...payment, amount: roundAmount(payment.amount) })]) } });
+  const part = writtenPayment(cfg, item.fields, vat, { ...payment, amount: roundAmount(payment.amount) });
+  return call('items.update', { id: item.id, rev: item.rev, fields: { [PAYMENTS_FIELD]: withRepeat(item.fields, paidDateOf(cfg, item.fields), part) } });
 }
 
-/** Retire un paiement partiel écrit par erreur : celui que la personne a lu, retrouvé par sa date et sa somme. Le dernier paiement, lui, s'annule par le statut. */
+/**
+ * Retire un paiement partiel écrit par erreur : celui que la personne a lu, retrouvé par sa date et sa somme. Le dernier paiement s'annule par le statut ;
+ * une facture annulée n'a plus ce passage, il se retire donc avec `removeLast`.
+ */
 export async function removePart(call: GestureCall, cfg: ProcurementPieceTypeConfig, item: Pick<Item, 'id' | 'rev' | 'fields'>, payment: ProcurementInstallment, vat: Vat | null = null): Promise<Item> {
-  const list = installmentsOf(item.fields);
+  const list = installmentsOf(withoutRepeat(item.fields, paidDateOf(cfg, item.fields)));
   // Même ordre que la liste écrite : la place trouvée vaut pour les deux.
   const at = writtenPay(cfg, item.fields, vat).installments.findIndex((p) => p.date === payment.date && p.amount === payment.amount);
   if (at < 0) throw new PosError('CONFLICT', 'Ce paiement n’est plus dans la facture.');
   return call('items.update', { id: item.id, rev: item.rev, fields: { [PAYMENTS_FIELD]: installmentsText(list.toSpliced(at, 1)) } });
 }
+
+/** Retire le dernier paiement d'une facture annulée, quand l'argent est revenu : sa date se vide, et sa somme avec elle (`withLastPayment`). */
+export const removeLast = (call: GestureCall, cfg: ProcurementPieceTypeConfig, item: Pick<Item, 'id' | 'rev'>): Promise<Item> => call('items.update', { id: item.id, rev: item.rev, fields: { [cfg.paymentDateField!]: null } });

@@ -6,7 +6,7 @@ import type { ProcurementConfig } from '../../src/core/contracts/api/procurement
 import type { FieldValues, Item } from '../../src/core/contracts/entities';
 import type { MethodDefinition } from '../../src/core/contracts/method';
 import { toolFieldDef } from '../../src/core/domain/tool-fields';
-import { acceptedNumber, LAST_PAYMENT_FIELD, payInvoice, payPart, PAYMENTS_FIELD, removePart, SAME_NUMBER_FIELD, type GestureCall } from '../../src/core/procurement';
+import { acceptedNumber, LAST_PAYMENT_FIELD, payInvoice, payPart, PAYMENTS_FIELD, removeLast, removePart, SAME_NUMBER_FIELD, type GestureCall } from '../../src/core/procurement';
 import { vatOf } from '../../src/core/vat';
 import { testEnv, type TestEnv } from '../helpers/backend';
 
@@ -50,6 +50,9 @@ it('payée, augmentée, puis payée pour le reste : chaque paiement garde sa dat
   await payPart(call, cfg(), await get(f.id), 2000, { date: '2026-12-01', amount: 500 });
   let s = await summary();
   expect(s.pieces[0]!.installments).toEqual([{ date: '2026-11-02', amount: 10_000 }, { date: '2026-12-01', amount: 500 }]);
+  // Le paiement d'avant est recopié parmi les paiements partiels, sans compter deux fois.
+  expect((await get(f.id)).fields[PAYMENTS_FIELD]).toBe('2026-11-02 : 10000 (solde)\n2026-12-01 : 500');
+  expect((await budget()).totals.actual).toBe(10_500);
   expect(s.invoices[0]).toMatchObject({ left: 1500, paid: false });
   // Le paiement d'avant ne se retire pas comme un paiement partiel : il s'annule par le statut.
   await expect(removePart(call, cfg(), await get(f.id), { date: '2026-11-02', amount: 10_000 })).rejects.toMatchObject({ code: 'CONFLICT' });
@@ -119,4 +122,42 @@ it('doublon écarté : la donnée s’écrit sur la facture, se nomme dans l’h
   expect(await warningOf(a.id, 'close')).toBeUndefined();
   expect(toolFieldDef(SAME_NUMBER_FIELD)?.label).toBe('Numéro déjà utilisé, vérifié');
   await expect(edit(lumen.id, { [SAME_NUMBER_FIELD]: 'F-77' })).rejects.toMatchObject({ code: 'VALIDATION' });
+});
+
+it('« Annuler le paiement » retire aussi sa somme : repayée le même jour pour un autre montant, elle est payée', async () => {
+  const f = await approved({ montant: 1000 });
+  await payInvoice(call, def, cfg(), f, 1000, '2026-11-02');
+  await move(f.id, 'bon_a_payer', 'Erreur de montant');
+  expect((await get(f.id)).fields[LAST_PAYMENT_FIELD]).toBeUndefined();
+  await edit(f.id, { montant: 1200 });
+  await app.call('items.transition', { id: f.id, rev: (await get(f.id)).rev, to: 'close', fields: { date_paiement: '2026-11-02' } });
+  expect((await summary()).invoices[0]).toMatchObject({ paid: true });
+  expect((await summary()).alerts.filter((a) => a.kind === 'paid_short')).toEqual([]);
+});
+
+it('une date de paiement corrigée garde sa somme ; une facture augmentée reste à payer pour le reste', async () => {
+  const f = await approved({ montant: 1000 });
+  await payInvoice(call, def, cfg(), f, 1000, '2026-11-02');
+  await edit(f.id, { montant: 1200 });
+  await edit(f.id, { date_paiement: '2026-11-03' });
+  expect((await get(f.id)).fields[LAST_PAYMENT_FIELD]).toBe('2026-11-03 : 1000');
+  expect((await summary()).invoices[0]).toMatchObject({ paid: false, left: 200 });
+  // Annulée après une partie du reste : seul le paiement annulé s'en va.
+  await payPart(call, cfg(), await get(f.id), 200, { date: '2026-12-01', amount: 50 });
+  await move(f.id, 'bon_a_payer', 'Paiement refusé');
+  expect((await get(f.id)).fields).toMatchObject({ [PAYMENTS_FIELD]: '2026-12-01 : 50' });
+  expect((await summary()).invoices[0]).toMatchObject({ left: 1150 });
+});
+
+it('payée puis baissée puis annulée : le budget et les achats disent la somme versée, et elle se retire', async () => {
+  await make('ligne_budgetaire', { montant_prevu: 2000 });
+  const f = await approved({ montant: 1000 });
+  await payInvoice(call, def, cfg(), f, 1000, '2026-11-02');
+  await edit(f.id, { montant: 800 });
+  await move(f.id, 'bon_a_payer', 'À reprendre').then(() => edit(f.id, { date_paiement: '2026-11-02', [LAST_PAYMENT_FIELD]: '2026-11-02 : 1000' }));
+  await move(f.id, 'annulee', 'Refaite');
+  expect(flat((await budget()).alerts[0]!.message)).toContain('1 000,00 €');
+  expect(flat((await summary()).alerts.find((a) => a.kind === 'paid_cancelled')!.message)).toContain('1 000,00 €');
+  await removeLast(call, cfg(), await get(f.id));
+  expect((await summary()).alerts.filter((a) => a.kind === 'paid_cancelled')).toEqual([]);
 });

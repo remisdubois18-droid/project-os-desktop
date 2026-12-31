@@ -29,7 +29,7 @@ import { documentReviewCell } from './columns';
 import { applyOverlay, composedCardIds, ownChartId } from '../ui/dashboard';
 import type { DashboardOverlay } from '../ui/layout';
 import { formatMoney } from '../finance/format';
-import { paidOverrunAlertLabel } from '../finance/budget-export';
+import { budgetAlertLabel, paidOverrunAlertLabel } from '../finance/budget-export';
 import { procurementCockpitFigures, toPayText } from '../procurement/screen';
 import { complianceFigures, complianceOverview } from '../compliance/compute';
 import { resolveComplianceConfig } from '../compliance/config';
@@ -218,6 +218,10 @@ function milestoneTable(input: DashboardPrintInput): PrintTable {
   return entries('Prochain jalon', cockpit.nextMilestone ? [cockpit.nextMilestone] : [], 'Date');
 }
 
+/** De l’argent payé sur une fiche annulée n’est pas un seuil atteint (D-1456). */
+const alertLabel = (a: BudgetSummary['alerts'][number]): string =>
+  a.kind === 'paid_line_cancelled' || a.kind === 'paid_cancelled' ? budgetAlertLabel(a) : (paidOverrunAlertLabel(a.kind) ?? (a.level === 'danger' ? 'Dépassement' : 'Seuil d’alerte'));
+
 function budgetTables(b: BudgetSummary): PrintTable[] {
   if (!b.configured) return [note('Budget', b.explanations[0]?.text ?? 'Le budget n’est pas configuré pour ce projet.')];
   const amount = (v: number) => `${formatMoney(v)} ${b.currency}`;
@@ -226,7 +230,7 @@ function budgetTables(b: BudgetSummary): PrintTable[] {
   const alerts = [...b.alerts].sort((x, y) => (x.level === y.level ? 0 : x.level === 'danger' ? -1 : 1));
   return [
     { heading: 'Budget', columns: ['Mesure', 'Montant'], rows },
-    { heading: counted('Alertes du budget', alerts.length), columns: ['Niveau', 'Message'], rows: alerts.map((a) => [paidOverrunAlertLabel(a.kind) ?? (a.level === 'danger' ? 'Dépassement' : 'Seuil d’alerte'), a.message]) },
+    { heading: counted('Alertes du budget', alerts.length), columns: ['Niveau', 'Message'], rows: alerts.map((a) => [alertLabel(a), a.message]) },
   ];
 }
 
