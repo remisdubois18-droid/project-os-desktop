@@ -13,7 +13,13 @@ import { fileURLToPath, pathToFileURL } from 'node:url';
 export const JOURS = 180;
 
 /** Comparent une date de l'essai à celle d'un fichier du disque, ou d'un autre processus, restée au vrai jour : ils échouent ici sans défaut. */
-export const HORS = ['tests/integration/d1281-restauration-durable.test.ts', 'tests/unit/d338-mise-a-jour.test.ts'];
+export const HORS = [
+  'tests/integration/d1281-restauration-durable.test.ts',
+  'tests/integration/documents-empreintes.test.ts',
+  'tests/integration/equipe-dossier-projet.test.ts',
+  'tests/integration/magasin-chiffre-passage.test.ts',
+  'tests/unit/d338-mise-a-jour.test.ts',
+];
 
 /** @param {string[]} args @returns {{ jours: string, reste: string[] }} */
 export function lire(args) {
