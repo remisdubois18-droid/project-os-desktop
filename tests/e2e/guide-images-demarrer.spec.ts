@@ -137,7 +137,6 @@ test('images du guide : premiers pas', async () => {
     await page.keyboard.press('Control+K');
     const recherche = page.getByRole('dialog', { name: 'Rechercher ou demander' });
     await recherche.getByRole('combobox', { name: 'Rechercher ou demander' }).fill('budget');
-    await expect(recherche.getByRole('option').filter({ hasText: 'Aide : ' })).toBeVisible();
     await expect(recherche.getByRole('option').filter({ hasText: 'Faire valider le budget annuel' }).first()).toBeVisible();
     await photo('img-recherche');
     await page.keyboard.press('Escape');

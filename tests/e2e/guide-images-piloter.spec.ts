@@ -175,7 +175,7 @@ test('piloter : livrables, changements, décisions, dépenses, temps, marché et
     await ouvrirProjet(page, 'Refonte du site');
     await ongletProjet(page, 'Suivi des livrables', { exact: true });
     await expect(page.locator('[data-figures="livrables"] [data-figure="reserves"]')).toContainText('1');
-    await expect(page.getByText(/^\d+ jours? de travail de retard$/)).toBeVisible();
+    await expect(page.getByText(/^\d+ j de retard$/)).toBeVisible();
     await photo(page, 'img-livrables');
 
     await ongletProjet(page, 'Suivi des changements', { exact: true });
@@ -185,7 +185,7 @@ test('piloter : livrables, changements, décisions, dépenses, temps, marché et
     await photo(page, 'img-changements');
 
     await ongletProjet(page, 'Registre des décisions', { exact: true });
-    await expect(page.getByText(/^\d+ jours? de travail de retard$|^En retard$/).first()).toBeVisible();
+    await expect(page.getByText(/^\d+ j de retard$|^En retard$/).first()).toBeVisible();
     const enRetard = page.getByRole('row').filter({ hasText: 'Choisir l’outil de mesure des visites' });
     await enRetard.getByText('Détail').click();
     await expect(enRetard.getByText('Formation à prévoir.')).toBeVisible();

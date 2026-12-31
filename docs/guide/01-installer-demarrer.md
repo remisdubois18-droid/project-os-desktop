@@ -369,7 +369,7 @@ Au clavier : **Alt + ←** et **Alt + →**. Les boutons de côté de la souris 
 - **Demander à l’assistant** : ce choix paraît quand un service d’IA est branché. Vous relisez votre question avant de l’envoyer.
 - **Les contenus trouvés**, rangés par famille. Un élément montre son statut, sa date, son responsable et ce qui le bloque.
 
-![Recherche « budget » : un geste, un écran, l’aide, puis les éléments](images/img-recherche.webp)
+![Recherche « budget » : des gestes, un écran, puis les éléments](images/img-recherche.webp)
 
 ### Ce qui est cherché
 
