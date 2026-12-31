@@ -12,9 +12,9 @@ Scenario 'T1 pour le compte, puis pour tous, mise à jour et désinstallation' {
   Retirer $Tous '/allusers /S'
   Verifier 'tout retiré' (($null -eq (Inscrit HKLM)) -and -not (Test-Path $Tous))
 }
-Scenario 'T2 pour tous ailleurs en 0.10.11, données à côté, puis 0.10.12' {
+Scenario 'T2 pour tous ailleurs en 0.10.10, données à côté, puis 0.10.12' {
   $d = 'C:\Applications\Project OS'
-  Poser $V10 "/S /allusers /D=$d"; PoserDonnees "$d\Espace"
+  Poser $V9 "/S /allusers /D=$d"; PoserDonnees "$d\Espace"
   Poser $V11 '/S /allusers'
   Etat 'après' @($d, $Tous)
   Verifier 'revenue dans Program Files' ((Inscrit HKLM).Dossier -eq $Tous) (Inscrit HKLM).Dossier
