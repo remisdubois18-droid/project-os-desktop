@@ -18,13 +18,16 @@ import { handedBackBannerText } from './relay-text';
 type TeamInput = { teamRights?: ProjectTeamRights | undefined };
 type WritableInput = Pick<Project, 'status'> & { copy?: true | undefined; handedBack?: Project['handedBack'] | undefined } & TeamInput;
 
-/** Projet montré par la fenêtre « à côté » (D-1393) : tout s'y lit, rien ne s'y change, quels que soient les droits de la personne. */
+/**
+ * Projet montré par la fenêtre « à côté » (D-1393) : tout s'y lit, rien ne s'y change, quels que soient les droits de la personne. Un projet déjà fermé à cet
+ * ordinateur garde sa raison, mais sa copie ne se retire pas d'ici.
+ */
 export const shownBeside = <P extends TeamInput>(project: P): P => ({
   ...project,
   teamRights: {
     owner: false,
     rights: Object.fromEntries(TEAM_RUBRICS.map((r) => [r, 'read'])) as ProjectTeamRights['rights'],
-    closed: project.teamRights?.closed ?? { why: 'beside', at: null, removable: false, ...(project.teamRights ? { shared: true } : {}) },
+    closed: project.teamRights?.closed ? { ...project.teamRights.closed, removable: false } : { why: 'beside', at: null, removable: false, ...(project.teamRights ? { shared: true } : {}) },
   },
 });
 export const isBeside = (project: TeamInput): boolean => project.teamRights?.closed?.why === 'beside';

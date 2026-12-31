@@ -97,6 +97,14 @@ function place(a: RowsInput, ids: readonly string[], parent: string | null, afte
   return { ok: true, steps };
 }
 
+/** Ligne de même niveau montrée juste au-dessus, à la place la plus récente ; `null` : la première. */
+export function shownAbove(a: RowsInput, id: string): string | null {
+  const { parentOf, siblings } = context(a);
+  const shown = new Set(a.rows.map((r) => r.id));
+  const seen = siblings(parentOf(id)).filter((i) => shown.has(i.id));
+  return seen[seen.findIndex((i) => i.id === id) - 1]?.id ?? null;
+}
+
 export function planRowMove(a: RowsInput, ids: readonly string[], move: RowMove): RowPlan {
   const { parentOf, siblings } = context(a);
   const parent = parentOf(ids[0] ?? '');

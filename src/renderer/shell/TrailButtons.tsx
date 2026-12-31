@@ -6,9 +6,9 @@ import { useCallback, useEffect, useRef, useState } from 'react';
 import { keyForWindow, pageCovered } from '../components/covering-window';
 import { Sign } from '../components/icons';
 import { confirmLeaveGuards } from '../components/leave-guard';
-import type { CurrentProjectNav } from '../features/projects/current-project-nav';
+import { navTabKeys, type CurrentProjectNav } from '../features/projects/current-project-nav';
 import type { Route } from './navigation';
-import { NO_TRAIL, placeKey, placeOf, stay, step, trailKey, trailMouse, visit, type Trail } from './trail';
+import { NO_TRAIL, placeKey, placeOf, stay, step, trailKey, trailMouse, visit, withoutGone, type Trail } from './trail';
 
 export interface TrailApi {
   back: boolean;
@@ -20,9 +20,11 @@ export interface TrailApi {
 export function useTrail(route: Route, projectNav: CurrentProjectNav | null, go: (route: Route) => Promise<boolean>): TrailApi {
   const [trail, setTrail] = useState<Trail>(NO_TRAIL);
   const place = placeOf(route, route.kind === 'project' && projectNav?.projectId === route.projectId ? projectNav.activeKey : undefined);
-  const latest = useRef({ trail, place, go, projectNav });
-  latest.current = { trail, place, go, projectNav };
-  const key = placeKey(place);
+  // Une rubrique retirée depuis ne se rouvre pas : le chemin se lit sans elle, et l'on remonte plus loin.
+  const shown = projectNav ? withoutGone(trail, projectNav.projectId, navTabKeys(projectNav)) : trail;
+  const latest = useRef({ trail: shown, place, go, projectNav });
+  latest.current = { trail: shown, place, go, projectNav };
+  const key = `${placeKey(place)}${place.asked ? ' ?' : ''}`;
   useEffect(() => setTrail((t) => visit(t, latest.current.place)), [key]);
   const move = useCallback((by: -1 | 1) => {
     const now = latest.current;
@@ -57,7 +59,7 @@ export function useTrail(route: Route, projectNav: CurrentProjectNav | null, go:
       document.removeEventListener('mouseup', onMouse);
     };
   }, [move]);
-  return { back: trail.at > 0, forward: trail.at < trail.places.length - 1, go: move };
+  return { back: shown.at > 0, forward: shown.at < shown.places.length - 1, go: move };
 }
 
 const SIDES = [

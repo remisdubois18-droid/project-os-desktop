@@ -7,8 +7,9 @@ import { useEffect, useRef, useState } from 'react';
 import type { Item, Project } from '../../../../core/contracts/entities';
 import type { MethodDefinition } from '../../../../core/contracts/method';
 import { findWorkflow } from '../../../../core/domain/method-model';
-import { itemReadOnlyReason, itemWritable } from '../../../../core/domain/project-writable';
+import { itemReadOnlyReason, itemRightNote } from '../../../../core/domain/project-writable';
 import { itemLink } from '../../../../core/ui/launch-request';
+import { besideBridge } from '../../../api/beside';
 import { call } from '../../../api/client';
 import { ContextMenu } from '../../../components/ContextMenu';
 import type { MenuEntry } from '../../../components/Menu';
@@ -132,19 +133,37 @@ function OwnerMenu({ own: { project, def, items }, spot, onOpen, onClose }: { ow
   );
 
   function entriesOf(of: Item): MenuEntry[] {
-    const why = itemReadOnlyReason(project, def, of.typeKey) ?? undefined;
-    const locked = why === undefined ? {} : { disabled: why };
-    const ask = (kind: BulkKind) => () => setAsked({ kind, item: of });
-    const done = isChecked(def, of);
-    return [
-      { key: 'open', label: 'Ouvrir la fiche', onSelect: () => onOpen(of) },
-      { key: 'link', label: 'Copier le lien', onSelect: () => copyLink(of) },
-      ...(canCheck(def, of) ? [{ key: 'done', label: done ? 'Rouvrir' : 'Terminer', separatorBefore: true, onSelect: () => void gestures.check([of], !done), ...locked }] : []),
-      ...(findWorkflow(def, of.typeKey) ? [{ key: 'state', label: 'Changer le statut…', onSelect: ask('state'), ...locked }] : []),
-      ...(roleKey(def, of.typeKey, 'assignee') ? [{ key: 'assignee', label: 'Changer le responsable…', onSelect: ask('assignee'), ...locked }] : []),
-      ...(roleKey(def, of.typeKey, 'due') ? [{ key: 'due', label: 'Changer l’échéance…', onSelect: ask('due'), ...locked }] : []),
-      { key: 'parent', label: 'Ranger sous…', onSelect: ask('parent'), ...locked },
-      ...(itemWritable(project, def, of.typeKey, 'delete') ? [{ key: 'delete', label: 'Mettre à la corbeille…', separatorBefore: true, onSelect: ask('delete') }] : []),
-    ];
+    return itemMenuEntries(project, def, of, {
+      open: () => onOpen(of),
+      // La fenêtre « à côté » (D-1393) ne touche pas au presse-papiers de l'application.
+      copyLink: besideBridge() ? null : () => copyLink(of),
+      check: (done) => void gestures.check([of], done),
+      ask: (kind) => setAsked({ kind, item: of }),
+    });
   }
+}
+
+export interface ItemMenuActs {
+  open(): void;
+  copyLink: (() => void) | null;
+  check(done: boolean): void;
+  ask(kind: BulkKind): void;
+}
+/** Les gestes d'un élément. Celui qui n'est pas permis reste écrit, éteint, avec sa raison. */
+export function itemMenuEntries(project: Project, def: MethodDefinition, of: Item, acts: ItemMenuActs): MenuEntry[] {
+  const why = itemReadOnlyReason(project, def, of.typeKey);
+  const locked = why === null ? {} : { disabled: why };
+  const kept = why ?? itemRightNote(project, def, of.typeKey, 'delete');
+  const ask = (kind: BulkKind) => () => acts.ask(kind);
+  const done = isChecked(def, of);
+  return [
+    { key: 'open', label: 'Ouvrir la fiche', onSelect: acts.open },
+    ...(acts.copyLink ? [{ key: 'link', label: 'Copier le lien', onSelect: acts.copyLink }] : []),
+    ...(canCheck(def, of) ? [{ key: 'done', label: done ? 'Rouvrir' : 'Terminer', separatorBefore: true, onSelect: () => acts.check(!done), ...locked }] : []),
+    ...(findWorkflow(def, of.typeKey) ? [{ key: 'state', label: 'Changer le statut…', onSelect: ask('state'), ...locked }] : []),
+    ...(roleKey(def, of.typeKey, 'assignee') ? [{ key: 'assignee', label: 'Changer le responsable…', onSelect: ask('assignee'), ...locked }] : []),
+    ...(roleKey(def, of.typeKey, 'due') ? [{ key: 'due', label: 'Changer l’échéance…', onSelect: ask('due'), ...locked }] : []),
+    { key: 'parent', label: 'Ranger sous…', onSelect: ask('parent'), ...locked },
+    { key: 'delete', label: 'Mettre à la corbeille…', separatorBefore: true, onSelect: ask('delete'), ...(kept === null ? {} : { disabled: kept }) },
+  ];
 }

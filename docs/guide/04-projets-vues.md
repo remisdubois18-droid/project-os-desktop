@@ -87,7 +87,8 @@ La seconde fenêtre sert à lire : rien ne s’y modifie. Elle se met à jour qu
 
 - Le bouton paraît dès que vous avez deux projets actifs.
 - L’écran se partage en deux. Fermez la seconde fenêtre, et la première reprend sa place.
-- Pour exporter ou imprimer, passez par la fenêtre principale.
+- Pour exporter, imprimer, copier un lien ou demander à l’assistant, passez par la fenêtre principale.
+- Le thème ou les colonnes que vous changez dans la seconde fenêtre ne sont pas gardés.
 
 ## Créer et modifier des actions
 
@@ -145,6 +146,9 @@ Pour garder la liste sous les yeux, cliquez **Mettre la fiche à côté de la pa
 - cliquez un autre titre pour voir sa fiche ; la ligne ouverte est marquée ;
 - cochez, triez ou filtrez, la fiche reste ;
 - **Échap** ferme la fiche quand le curseur est dedans.
+
+Si vous passez à une autre fiche avec un commentaire commencé, l’application vous demande quoi en faire, comme quand vous fermez.
+Si vous changez de rubrique, la fiche posée à côté reste, avec ce que vous écrivez.
 
 Le même bouton remet la fiche au centre. Votre choix vaut pour toutes les fiches, et se retrouve dans **Paramètres**, rubrique **Apparence**.
 
@@ -229,6 +233,8 @@ Faites un clic droit sur une ligne, une carte de la galerie, une barre du planni
 - **Terminer**, ou **Rouvrir** si l’élément est terminé ;
 - **Changer le statut…**, **Changer le responsable…**, **Changer l’échéance…** et **Ranger sous…** ;
 - **Mettre à la corbeille…**, après confirmation.
+
+Un geste qui ne vous est pas permis est grisé, et le menu dit pourquoi.
 
 Au clavier, placez-vous sur l’élément et faites **Maj + F10**, ou appuyez sur la touche **Menu**. **Échap** ferme le menu.
 Chaque changement s’annule par **Annuler** ou **Ctrl + Z**.

@@ -49,7 +49,8 @@ test('deux projets côte à côte : le second en lecture, à jour, et fermé ave
     await expect(b.getByText('Partagé', { exact: true })).toHaveCount(0);
     await b.locator('.view-list').getByRole('button', { name: 'Réserver le camion' }).click();
     await expect(b.getByRole('dialog')).toContainText('Cette fenêtre montre le projet en lecture');
-    await expect(b.getByRole('dialog').getByRole('button', { name: 'Copier le lien' })).toBeVisible();
+    // Ni presse-papiers, ni assistant : ces gestes n'y sont pas.
+    await expect(b.getByRole('dialog').getByRole('button', { name: 'Copier le lien' })).toHaveCount(0);
     await expect(b.getByRole('dialog').getByText('n’a pas pu être chargée')).toHaveCount(0);
     await expect(b.getByRole('dialog').getByRole('button', { name: 'Suivre' })).toHaveCount(0);
     expect([...refuses], 'la fiche se lit en entier').toEqual([]);

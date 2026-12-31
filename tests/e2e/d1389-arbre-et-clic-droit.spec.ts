@@ -152,7 +152,7 @@ test('arbre rangé à la souris, et le même menu au clic droit dans chaque affi
     await ouvrir(page, ligne(b), b.ref);
     await expect(entree(page, 'Terminer')).toHaveAttribute('aria-disabled', 'true');
     await expect(menu(page)).toContainText('Ce projet est clôturé');
-    await expect(entree(page, 'Mettre à la corbeille…')).toHaveCount(0);
+    await expect(entree(page, 'Mettre à la corbeille…')).toHaveAttribute('aria-disabled', 'true');
     await page.keyboard.press('Escape');
   });
   await app.close();

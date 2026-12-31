@@ -41,20 +41,16 @@ export function rowAbove(rows: readonly WbsRow[], id: string): WbsRow | null {
 export function useTreeMoves(p: TreeMovesProps) {
   const toast = useToast();
   const owner = useUndoOwner();
-  const busy = useRef(false);
-  const alone = async <T>(work: () => Promise<T>): Promise<T | null> => {
-    if (busy.current) return null;
-    busy.current = true;
-    try {
-      return await work();
-    } finally {
-      busy.current = false;
-    }
+  /** Les gestes s'écrivent l'un après l'autre, dans l'ordre où la personne les fait : aucun n'est oublié. */
+  const queue = useRef<Promise<unknown>>(Promise.resolve());
+  const inTurn = <T>(work: () => Promise<T>): Promise<T> => {
+    const mine = queue.current.then(work);
+    queue.current = mine.catch(() => undefined);
+    return mine;
   };
   const say = (text: string) => toast.info(text);
   const undo = async (u: GanttUndo, id: string, what: string): Promise<UndoOutcome> => {
-    const r = await alone(() => revertGesture(gcall, u, { onPlaced: lines.placed, atomic }));
-    if (r === null) return 'again';
+    const r = await inTurn(() => revertGesture(gcall, u, { onPlaced: lines.placed, atomic }));
     if (r.ok) {
       p.onMoved(id, u.kind === 'placed' ? u.steps[0]?.before.parentId : undefined);
       return void toast.success(`C’est annulé : ${what}`);
@@ -62,7 +58,8 @@ export function useTreeMoves(p: TreeMovesProps) {
     toast.error('Rien n’a été annulé', [`${r.why.charAt(0).toUpperCase()}${r.why.slice(1).replace(/\.$/, '')}.`]);
     return r.again ? 'again' : undefined;
   };
-  const moving = useRef('');
+  /** Geste dont c'est le tour : la ligne visée, puis son écriture s'il y en a une. */
+  const turn = useRef<{ id: string; written: Promise<void> | null }>({ id: '', written: null });
   const lines = usePlanRows({
     projectItems: p.projectItems,
     viewItems: p.viewItems,
@@ -72,30 +69,34 @@ export function useTreeMoves(p: TreeMovesProps) {
     refOf: (id) => p.projectItems.find((i) => i.id === id)?.ref ?? '',
     say,
     write: (work, text) => {
-      const id = moving.current;
-      void alone(() => work(gcall, atomic)).then((r) => {
-        if (r === null) return;
-        if (!r.ok) return toast.error('Rien n’a changé', [r.why]);
+      const { id } = turn.current;
+      turn.current.written = work(gcall, atomic).then((r) => {
+        if (!r.ok) return void toast.error('Rien n’a changé', [r.why]);
         p.onMoved(id, r.value.kind === 'placed' ? r.value.steps[0]?.after.parentId : undefined);
         toast.success(text, { actions: [{ label: 'Annuler', run: () => undo(r.value, id, text) }], about: [id], owner });
       });
     },
   });
-  const drop = (id: string, target: string, side: RowSide) => {
-    moving.current = id;
-    lines.drop(id, target, side);
-  };
+  // À son tour, un geste part de ce que l'écran montre alors et de la place laissée par le précédent.
+  const latest = useRef({ p, lines });
+  latest.current = { p, lines };
+  const gesture = (id: string, act: (now: typeof latest.current) => void) =>
+    void inTurn(async () => {
+      turn.current = { id, written: null };
+      act(latest.current);
+      await turn.current.written;
+    });
   return {
-    drop,
+    drop: (id: string, target: string, side: RowSide) => gesture(id, (now) => now.lines.drop(id, target, side)),
     move: (how: RowMove, id: string) => {
       if (p.sorted && (how === 'up' || how === 'down')) return say(SORTED_ROWS);
-      if (how === 'in') {
+      gesture(id, (now) => {
+        if (how !== 'in') return now.lines.move(how, id);
         // Avec un tri, la ligne du dessus est celle de l'écran, pas celle du planning.
-        const above = rowAbove(p.rows, id);
-        return above ? drop(id, above.item.id, 'inside') : say(ROW_NO_ABOVE);
-      }
-      moving.current = id;
-      lines.move(how, id);
+        const above = now.p.sorted ? (rowAbove(now.p.rows, id)?.item.id ?? null) : now.lines.above(id);
+        if (above) now.lines.drop(id, above, 'inside');
+        else say(ROW_NO_ABOVE);
+      });
     },
   };
 }
