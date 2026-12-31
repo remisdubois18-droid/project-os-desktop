@@ -1,7 +1,12 @@
 ; -----------------------------------------------------------------------------
-; Installateur : dossier du programme, place libre, retrait de la version en place, contrôle de la copie
-; (audit du 30/12/2026, D-1300 à D-1305). Inclus par `customHeader` (build/installer.nsh), donc avant la section d'installation
-; d'electron-builder : la section « -preparer » passe avant elle dans tous les modes (assistant, silencieux, élevé).
+; Installateur : dossier du programme, place libre, contrôle de la copie, échange avec la version en place
+; (audits du 30 et du 31/12/2026, D-1300 à D-1305, D-1451). Inclus par `customHeader` (build/installer.nsh), donc avant la section
+; d'installation d'electron-builder. Dans l'ordre, dans tous les modes (assistant, silencieux, élevé) :
+;   1. section « -preparer » : posPrepare contrôle tout ce qui peut l'être et ferme l'application, sans toucher à la version en place ;
+;   2. posBeginCopy : la section d'electron-builder copie alors dans ${POS_NEW}, un dossier de travail ;
+;   3. posSwap : la copie est contrôlée, puis prend la place de l'ancienne version par de simples changements de nom ;
+;   4. raccourcis et inscription d'electron-builder, puis posVerifyCopy.
+; Un arrêt, un disque plein ou un antivirus pendant 1 et 2, qui durent presque tout le temps, laisse la version en place comme elle était.
 ; -----------------------------------------------------------------------------
 !include WordFunc.nsh
 !include StrContains.nsh
@@ -12,12 +17,14 @@
 !define POS_EXIT_OLD 5
 !define POS_EXIT_COPY 6
 !define POS_EXIT_OPEN 7
+!define POS_EXIT_KEPT 8
+!define POS_EXIT_WINDOWS 9
 
 ; Ce qu'une version de Project OS pose à la racine de son dossier. Les noms des versions passées restent dans cette liste : elle sert
 ; à reconnaître un dossier qui ne contient que le programme, et à retirer une version dont le désinstallateur vide tout le dossier.
 !define POS_ROOT_1 "|locales|resources|${APP_EXECUTABLE_FILENAME}|${UNINSTALL_FILENAME}|uninstallerIcon.ico|LICENSE.electron.txt|LICENSES.chromium.html|"
 !define POS_ROOT_2 "|chrome_100_percent.pak|chrome_200_percent.pak|resources.pak|icudtl.dat|snapshot_blob.bin|v8_context_snapshot.bin|vk_swiftshader_icd.json|"
-!define POS_ROOT_3 "|d3dcompiler_47.dll|dxcompiler.dll|dxil.dll|ffmpeg.dll|libEGL.dll|libGLESv2.dll|vk_swiftshader.dll|vulkan-1.dll|elevate.exe|"
+!define POS_ROOT_3 "|d3dcompiler_47.dll|dxcompiler.dll|dxil.dll|ffmpeg.dll|libEGL.dll|libGLESv2.dll|vk_swiftshader.dll|vulkan-1.dll|elevate.exe|~pos-neuf|~pos-avant|"
 
 Var posVolume     ; disque d'un dossier
 Var posFree       ; place libre de ce disque, en Mo
@@ -29,6 +36,12 @@ Var posProposed   ; dossier proposé par l'installateur, sans /D=
 Var posOther      ; installation pour tous : dossier de la version du compte, à remplacer aussi
 Var posKeepLinks  ; "1" si la personne avait enlevé le raccourci du Bureau de la version en place, puis celui du menu Démarrer
 Var posKeepMenu
+Var posPlace      ; dossier de la version en place, ou $INSTDIR
+Var posTarget     ; $INSTDIR, pendant que la copie va dans ${POS_NEW}
+Var posStep       ; "copie" tant que rien n'a été échangé : tout arrêt laisse la version en place
+Var posLocation   ; inscription de la version en place, retirée le temps qu'electron-builder renonce à lancer son désinstallateur
+Var posUninstall
+Var posUninstallUser
 
 ; ----- Fins sans installation -----------------------------------------------------------------------------------------------
 
@@ -61,22 +74,73 @@ Function posForgetFolder
   ClearErrors
 FunctionEnd
 
-; Dit $posText puis arrête avec $posExitCode. En silencieux, aucune fenêtre : un outil de déploiement lit le code.
-Function posStop
-  ${If} $posText != "" ; vide : déjà dit
-    MessageBox MB_OK|MB_ICONEXCLAMATION|MB_TOPMOST "$posText" /SD IDOK
+; Copie arrêtée avant l'échange : retire ce qui a été copié. La version en place n'a pas bougé.
+Function posCleanCopy
+  ${If} $posStep == "copie"
+    StrCpy $posStep ""
+    StrCpy $INSTDIR $posTarget
+    SetOutPath $TEMP
+    RMDir /r "$INSTDIR\${POS_NEW}"
+    ClearErrors
   ${EndIf}
-  ; Mise à jour lancée par l'application : l'ancienne version est toujours là, elle se rouvre et dira que la mise à jour a échoué.
+FunctionEnd
+
+; Mise à jour lancée par l'application : l'ancienne version est toujours là, elle se rouvre et dira que la mise à jour a échoué.
+Function posReopen
   ${If} ${isForceRun}
-  ${AndIf} $posExitCode != ${POS_EXIT_COPY}
   ${AndIf} ${FileExists} "$INSTDIR\${APP_EXECUTABLE_FILENAME}"
     ${StdUtils.ExecShellAsUser} $0 "$INSTDIR\${APP_EXECUTABLE_FILENAME}" "open" ""
   ${EndIf}
+FunctionEnd
+
+; Dit $posText puis arrête avec $posExitCode. En silencieux, aucune fenêtre : un outil de déploiement lit le code.
+Function posStop
+  Call posCleanCopy
+  ${If} $posExitCode == ${POS_EXIT_COPY}
+  ${AndIf} ${isForceRun}
+    ; Mise à jour lancée par l'application, et plus de programme pour le dire : la personne attend devant son écran (D-1451).
+    MessageBox MB_OK|MB_ICONEXCLAMATION|MB_TOPMOST "$posText"
+  ${ElseIf} $posText != "" ; vide : déjà dit
+    MessageBox MB_OK|MB_ICONEXCLAMATION|MB_TOPMOST "$posText" /SD IDOK
+  ${EndIf}
   ${If} $posExitCode != ${POS_EXIT_COPY}
+    Call posReopen
     Call posForgetFolder
   ${EndIf}
   SetErrorLevel $posExitCode
   Quit
+FunctionEnd
+
+; Arrêts qui ne passent pas par posStop : fichier que NSIS n'a pas pu écrire (« Abandonner », ou tout de suite en silencieux), ou
+; « Annuler » dans un message. Le code de sortie est déjà choisi par posBeginCopy.
+Function posAbandon
+  ${If} $posStep == "copie"
+    Call posCleanCopy
+    Call posReopen
+    Call posForgetFolder
+  ${EndIf}
+FunctionEnd
+
+Function .onInstFailed
+  Call posAbandon
+FunctionEnd
+
+Function .onGUIEnd
+  Call posAbandon
+FunctionEnd
+
+; Avant toute question : Electron demande Windows 10. La version est demandée au noyau, qui répond juste même en mode de compatibilité.
+Function posCheckWindows
+  System::Call '*(i 276, i, i, i, i, &w128) p .r1' ; OSVERSIONINFOW
+  System::Call 'ntdll::RtlGetVersion(p r1) i .r2'
+  System::Call '*$1(i, i .r3)'
+  System::Free $1
+  ${If} $2 = 0
+  ${AndIf} $3 < 10
+    StrCpy $posText "${PRODUCT_NAME} demande Windows 10 ou Windows 11, en version 64 bits. Cet ordinateur a une version plus ancienne.$\r$\n$\r$\nRien n'a été installé."
+    StrCpy $posExitCode ${POS_EXIT_WINDOWS}
+    Call posStop
+  ${EndIf}
 FunctionEnd
 
 ; ----- Dossier du programme --------------------------------------------------------------------------------------------------
@@ -199,6 +263,7 @@ Function posJudgeFolder
   ${EndIf}
   StrLen $2 $0
   IntOp $2 $2 + ${POS_PLUS_LONG}
+  IntOp $2 $2 + ${POS_WORK_LONG}
   ${If} $2 > 258 ; barre comprise, Windows s'arrête à 259 caractères
     StrCpy $posText "Le chemin de ce dossier est trop long pour Windows :$\r$\n$0"
   ${EndIf}
@@ -345,7 +410,7 @@ Function posDiskOf
 FunctionEnd
 
 ; $posText = "" si la place suffit. Besoin au plus fort : le paquet et sa copie ouverte dans le dossier temporaire, la copie de
-; l'installateur que fait electron-builder (retirée à la fin), puis le programme lui-même, moins la version en place, retirée avant. Sans ce contrôle, un disque plein laissait un programme incomplet.
+; l'installateur que fait electron-builder (retirée à la fin), puis le programme lui-même, à côté de la version en place, gardée jusqu'au bout.
 Function posCheckSpace
   StrCpy $posText ""
   IntOp $1 ${APP_64_UNPACKED_SIZE} / 1024
@@ -363,22 +428,10 @@ Function posCheckSpace
   Call posDiskOf
   StrCpy $4 $posVolume
   StrCpy $5 $posFree
-  StrCpy $6 0 ; Mo rendus par la version en place, si elle est sur le même disque
-  ReadRegStr $0 SHELL_CONTEXT "${INSTALL_REGISTRY_KEY}" InstallLocation
-  ${If} $0 != ""
-  ${AndIf} ${FileExists} "$0\${APP_EXECUTABLE_FILENAME}"
-    Call posDiskOf
-    ReadRegDWORD $7 SHELL_CONTEXT "${UNINSTALL_REGISTRY_KEY}" EstimatedSize
-    ${If} $posVolume == $4
-    ${AndIf} $7 != ""
-      IntOp $6 $7 / 1024
-    ${EndIf}
-  ${EndIf}
-  ClearErrors
   StrCpy $0 $TEMP
   Call posDiskOf
   ; $8 = besoin sur le disque du programme ; $9 = besoin sur celui des fichiers temporaires.
-  IntOp $8 $1 - $6
+  StrCpy $8 $1
   IntOp $9 $2 * 2
   IntOp $9 $9 + $1
   ${If} $posVolume == $4
@@ -396,7 +449,7 @@ Function posCheckSpace
   ${EndIf}
 FunctionEnd
 
-; ----- Retrait de la version en place ------------------------------------------------------------------------------------------
+; ----- Échange avec la version en place ------------------------------------------------------------------------------------------
 
 ; Pile : un dossier sous $posFolder. Inscrit dans $posHandle ses fichiers, puis lui-même. Un lien n'est pas suivi.
 Function posListFolder
@@ -437,6 +490,37 @@ Function posListFolder
   Pop $0
 FunctionEnd
 
+; Pile : « resources » ou « locales », sans le contenu qui dirait que ce dossier est au programme : le reste d'une installation coupée net, ou
+; un dossier de la personne. Inscrit seulement les fichiers que la nouvelle version va y poser : ils lui laissent la place.
+Function posListKnown
+  Exch $0
+  Push $1
+  Push $2
+  StrLen $1 "$0\"
+  FileOpen $R9 "$PLUGINSDIR\fichiers.txt" r
+  ${Do}
+    Call posNextLine
+    ${If} $R6 == ""
+      ${ExitDo}
+    ${EndIf}
+    StrCpy $2 "$R8\" $1
+    ${If} $2 == "$0\"
+    ${AndIf} ${FileExists} "$posFolder\$R8"
+      StrCpy $2 "F"
+      ${If} ${FileExists} "$posFolder\$R8\*.*"
+        StrCpy $2 "D"
+      ${EndIf}
+      ${If} $2 == $R6
+        FileWrite $posHandle "$R6            $R8$\r$\n"
+      ${EndIf}
+    ${EndIf}
+  ${Loop}
+  FileClose $R9
+  Pop $2
+  Pop $1
+  Pop $0
+FunctionEnd
+
 ; Inscrit dans $posList les fichiers de programme trouvés dans $posFolder, quelle que soit la version.
 Function posListOld
   FileOpen $posHandle $posList w
@@ -456,6 +540,9 @@ Function posListOld
           ${OrIf} ${FileExists} "$posFolder\$R2\*.pak"
             Push $R2
             Call posListFolder
+          ${ElseIf} $posFolder == $INSTDIR
+            Push $R2
+            Call posListKnown
           ${EndIf}
         ${EndIf}
       ${ElseIfNot} ${FileExists} "$posFolder\$R2\*.*"
@@ -469,21 +556,113 @@ Function posListOld
   ClearErrors
 FunctionEnd
 
-; Range à part la version de $posFolder ($0 : « compte » ou « place »), sans lancer son désinstallateur : jusqu'à la 0.10.10, il vidait tout
-; le dossier. $posProblem nomme un fichier retenu ; tout est alors remis.
-Function posSetAside
-  StrCpy $posProblem ""
+; $0 : « compte » (version du compte, remplacée par une installation pour tous), « place » (version en place) ou « cible » (ce qui reste d'une
+; autre dans $INSTDIR, quand le programme change de dossier). Rend $posFolder, "" si rien n'est à ranger là, $posList, et $posAside, où
+; ranger ses fichiers le temps de l'échange : dans son dossier, donc sur le même disque. Installation pour tous : seulement si ce dossier est
+; celui de Program Files, que Windows protège ; sinon dans le dossier de l'installateur, qu'un autre compte ne peut pas modifier.
+Function posAsideOf
+  ${If} $0 == "compte"
+    StrCpy $posFolder $posOther
+  ${ElseIf} $0 == "place"
+    StrCpy $posFolder $posPlace
+  ${Else}
+    StrCpy $posFolder $INSTDIR
+    ${If} $posPlace == $INSTDIR
+    ${OrIf} $posOther == $INSTDIR
+      StrCpy $posFolder ""
+    ${EndIf}
+  ${EndIf}
   StrCpy $posList "$PLUGINSDIR\$0.txt"
-  StrCpy $posAside "$PLUGINSDIR\$0"
-  Call posListOld
-  Call posMoveOut
+  StrCpy $posAside "$posFolder\${POS_OLD}"
+  ${If} $posSecure == "1"
+  ${AndIf} $posFolder != $INSTDIR
+    StrCpy $posAside "$PLUGINSDIR\$0"
+  ${EndIf}
 FunctionEnd
 
-; Finit le retrait de la version rangée à part par posSetAside : dossiers restés vides, puis les fichiers eux-mêmes.
+; Range à part la version $0, sans lancer son désinstallateur : jusqu'à la 0.10.10, il vidait tout le dossier. $posProblem nomme un fichier
+; retenu.
+Function posSetAside
+  StrCpy $posProblem ""
+  Call posAsideOf
+  ${If} $posFolder != ""
+    Call posListOld
+    Call posMoveOut
+  ${EndIf}
+FunctionEnd
+
+; Prend dans $posAside les fichiers de $posList et les met dans $posFolder. $posBroken nomme le premier qui n'a pas pu y aller.
+Function posMoveIn
+  ${If} $posFolder == $INSTDIR ; ailleurs, les dossiers sont restés
+    FileOpen $R9 $posList r
+    ${Do}
+      Call posNextLine
+      ${If} $R6 == ""
+        ${ExitDo}
+      ${ElseIf} $R6 == "D"
+        CreateDirectory "$posFolder\$R8"
+      ${EndIf}
+    ${Loop}
+    FileClose $R9
+  ${EndIf}
+  Call posMoveBack
+FunctionEnd
+
+; Remet la version $0. Un fichier déjà noté dans $posBroken y reste.
+Function posPutBack
+  Push $posBroken
+  StrCpy $posBroken ""
+  Call posAsideOf
+  ${If} $posFolder != ""
+    Call posMoveIn
+    ${If} $posBroken == ""
+      RMDir /r "$posAside" ; dossiers vides
+    ${EndIf}
+  ${EndIf}
+  Pop $1
+  ${If} $1 != ""
+    StrCpy $posBroken $1
+  ${EndIf}
+  ClearErrors
+FunctionEnd
+
+; Remet tout ce qui a été rangé à part. $posBroken nomme un fichier qui n'a pas pu revenir.
+Function posPutBackAll
+  StrCpy $posBroken ""
+  StrCpy $0 "compte"
+  Call posPutBack
+  StrCpy $0 "place"
+  Call posPutBack
+  StrCpy $0 "cible"
+  Call posPutBack
+FunctionEnd
+
+; Efface la version $0, rangée à part, et les dossiers qu'elle laisse vides. Ses fichiers sont tous partis : ce qui porte encore leur nom ici
+; est à la nouvelle version.
 Function posDropAside
-  StrCpy $posList "$PLUGINSDIR\$0.txt"
-  Call posRemoveListed
-  RMDir /r "$PLUGINSDIR\$0"
+  Call posAsideOf
+  ${If} $posFolder == ""
+    Return
+  ${EndIf}
+  FileOpen $R9 $posList r
+  ${Do}
+    Call posNextLine
+    ${If} $R6 == ""
+      ${ExitDo}
+    ${ElseIf} $R6 == "D"
+      Call posHold
+      ${If} $posHeldOk == "1"
+        RMDir "$posFolder\$R8"
+      ${EndIf}
+    ${EndIf}
+  ${Loop}
+  FileClose $R9
+  Call posRelease
+  RMDir /r "$posAside"
+  ${If} $posFolder != $INSTDIR
+    RMDir "$posFolder"
+  ${EndIf}
+  ClearErrors
 FunctionEnd
 
 ; Raccourci $0 du compte, retiré s'il ouvre bien le programme de $posFolder.
@@ -499,20 +678,29 @@ Function posDeleteShortcut
   ${EndIf}
 FunctionEnd
 
-Function posOldInUse
-  StrCpy $posText "La version en place n'a pas pu être retirée : un autre logiciel tient ce fichier.$\r$\n$posProblem$\r$\n$\r$\nFermez ce logiciel, ou redémarrez l'ordinateur, puis recommencez. L'ancienne version est toujours là."
-  StrCpy $posExitCode ${POS_EXIT_OLD}
-  ${If} $posBroken != ""
-    StrCpy $posText "La version en place n'a pas pu être retirée, ni remise en entier : un autre logiciel tient ses fichiers.$\r$\n$posBroken$\r$\n$\r$\nRedémarrez l'ordinateur, puis relancez cet installateur. Vos Espaces de travail ne sont pas touchés."
-    StrCpy $posExitCode ${POS_EXIT_COPY}
+; Démarrage avec Windows et liens « project-os: » du compte : s'ils ouvrent le programme de $posFolder, qui vient d'être retiré, ils ouvrent
+; désormais celui de $INSTDIR. Un démarrage désactivé dans Windows le reste : son état est gardé ailleurs, sous le même nom.
+Function posRetarget
+  StrCpy $1 '"$posFolder\${APP_EXECUTABLE_FILENAME}"'
+  StrLen $2 $1
+  ReadRegStr $3 HKCU "Software\Microsoft\Windows\CurrentVersion\Run" "Project OS"
+  StrCpy $4 $3 $2
+  ${If} $4 == $1
+    StrCpy $3 $3 "" $2
+    WriteRegStr HKCU "Software\Microsoft\Windows\CurrentVersion\Run" "Project OS" '"$INSTDIR\${APP_EXECUTABLE_FILENAME}"$3'
   ${EndIf}
-  Call posStop
+  ReadRegStr $3 HKCU "Software\Classes\project-os\shell\open\command" ""
+  StrCpy $4 $3 $2
+  ${If} $4 == $1
+    StrCpy $3 $3 "" $2
+    WriteRegStr HKCU "Software\Classes\project-os\shell\open\command" "" '"$INSTDIR\${APP_EXECUTABLE_FILENAME}"$3'
+  ${EndIf}
+  ClearErrors
 FunctionEnd
 
-; Tout ce qui doit être vrai avant de toucher à quoi que ce soit, puis le retrait de la version en place.
+; Tout ce qui doit être vrai avant de copier. Rien de la version en place n'est touché.
 Function posPrepare
   InitPluginsDir
-  StrCpy $posBroken ""
   StrCpy $posSecure "0"
   ${If} $installMode == "all"
     StrCpy $posSecure "1"
@@ -520,7 +708,8 @@ Function posPrepare
   ; 1. Le dossier : l'assistant l'a déjà jugé, sauf quand sa page est passée (silencieux, mise à jour).
   Push $INSTDIR
   Call posFullPath
-  Pop $0
+  Pop $INSTDIR
+  StrCpy $0 $INSTDIR
   Call posJudgeFolder
   ${If} $posText == ""
     Call posCheckWrite
@@ -530,6 +719,9 @@ Function posPrepare
     StrCpy $posExitCode ${POS_EXIT_FOLDER}
     Call posStop
   ${EndIf}
+  ; Restes d'une installation coupée net (courant, arrêt forcé).
+  StrCpy $posFolder $INSTDIR
+  Call posDropWork
   ; 2. La place, avant de fermer l'application.
   posSpaceAgain:
   Call posCheckSpace
@@ -539,7 +731,7 @@ Function posPrepare
     StrCpy $posExitCode ${POS_EXIT_SPACE}
     Call posStop
   ${EndIf}
-  ; 3. L'application fermée partout où elle est remplacée, avant de toucher à un seul fichier.
+  ; 3. L'application fermée partout où elle est remplacée.
   StrCpy $posOther ""
   ${If} $installMode == "all"
     ReadRegStr $posOther HKCU "${INSTALL_REGISTRY_KEY}" InstallLocation
@@ -547,27 +739,21 @@ Function posPrepare
     ${AndIfNot} ${FileExists} "$posOther\${APP_EXECUTABLE_FILENAME}"
       StrCpy $posOther ""
     ${EndIf}
-    ${If} $posOther != ""
-      StrCpy $posFolder $posOther
-      Call posStopChecked
-    ${EndIf}
   ${EndIf}
-  Push $INSTDIR
-  Call posFullPath
-  Pop $posFolder
-  Call posStopChecked
-  ReadRegStr $posFolder SHELL_CONTEXT "${INSTALL_REGISTRY_KEY}" InstallLocation
-  ${If} $posFolder == ""
-    StrCpy $posFolder $INSTDIR ; restes d'une version dont l'inscription a disparu
-  ${ElseIf} $posFolder != $INSTDIR
-    Call posStopChecked
+  ReadRegStr $posLocation SHELL_CONTEXT "${INSTALL_REGISTRY_KEY}" InstallLocation
+  StrCpy $posPlace $INSTDIR ; sans inscription : restes d'une version dont elle a disparu
+  ${If} $posLocation != ""
+    Push $posLocation
+    Call posFullPath
+    Pop $posPlace
   ${EndIf}
+  Call posStopAll
   ; Un raccourci enlevé par la personne ne revient pas (D-1426) ; la dernière page de l'assistant propose de remettre celui du Bureau.
   StrCpy $posKeepLinks "0"
   StrCpy $posKeepMenu "0"
   ReadRegStr $0 SHELL_CONTEXT "${UNINSTALL_REGISTRY_KEY}" DisplayVersion ; vide après une installation interrompue, avant ses raccourcis
   ${If} $0 != ""
-  ${AndIf} ${FileExists} "$posFolder\${APP_EXECUTABLE_FILENAME}"
+  ${AndIf} ${FileExists} "$posPlace\${APP_EXECUTABLE_FILENAME}"
     ${IfNot} ${FileExists} "$DESKTOP\${SHORTCUT_NAME}.lnk"
       StrCpy $posKeepLinks "1"
     ${EndIf}
@@ -575,36 +761,137 @@ Function posPrepare
       StrCpy $posKeepMenu "1"
     ${EndIf}
   ${EndIf}
-  ; 4. Les versions à remplacer, rangées à part : tant que les deux ne le sont pas, rien n'est perdu.
-  Push $posFolder
-  ${If} $posOther != ""
-    StrCpy $posFolder $posOther
-    StrCpy $0 "compte"
-    Call posSetAside
-    ${If} $posProblem != ""
-      Call posOldInUse
-    ${EndIf}
+  ; 4. Sans cette ligne de l'inscription, electron-builder ne cherche pas à lancer l'ancien désinstallateur. posBeginCopy la remet aussitôt.
+  ReadRegStr $posUninstall SHELL_CONTEXT "${UNINSTALL_REGISTRY_KEY}" UninstallString
+  DeleteRegValue SHELL_CONTEXT "${UNINSTALL_REGISTRY_KEY}" UninstallString
+  StrCpy $posUninstallUser ""
+  ${If} $installMode == "all"
+    ReadRegStr $posUninstallUser HKCU "${UNINSTALL_REGISTRY_KEY}" UninstallString
+    DeleteRegValue HKCU "${UNINSTALL_REGISTRY_KEY}" UninstallString
   ${EndIf}
-  Pop $posFolder
-  StrCpy $0 "place"
-  Call posSetAside
-  ${If} $posProblem != ""
-    ${If} $posOther != ""
-      StrCpy $1 $posBroken
-      StrCpy $posFolder $posOther
-      StrCpy $posList "$PLUGINSDIR\compte.txt"
-      StrCpy $posAside "$PLUGINSDIR\compte"
-      Call posMoveBack
-      ${If} $1 != ""
-        StrCpy $posBroken $1
-      ${EndIf}
-    ${EndIf}
-    Call posOldInUse
-  ${EndIf}
-  ; 5. Le retrait lui-même. Sans inscription, electron-builder ne cherche pas à lancer un désinstallateur.
-  Call posDropAside
-  DeleteRegKey SHELL_CONTEXT "${UNINSTALL_REGISTRY_KEY}"
   WriteRegStr SHELL_CONTEXT "${INSTALL_REGISTRY_KEY}" InstallLocation "$INSTDIR" ; en silencieux, sa section relit ici où installer
+  ClearErrors
+FunctionEnd
+
+; Appelée par la section d'electron-builder juste avant sa copie (customUnInstallCheck). L'inscription de la version en place est remise comme
+; elle était, et la copie va dans ${POS_NEW}.
+Function posBeginCopy
+  ${If} $posUninstall != ""
+    WriteRegStr SHELL_CONTEXT "${UNINSTALL_REGISTRY_KEY}" UninstallString $posUninstall
+  ${EndIf}
+  ${If} $posLocation != ""
+    WriteRegStr SHELL_CONTEXT "${INSTALL_REGISTRY_KEY}" InstallLocation $posLocation
+  ${Else}
+    DeleteRegValue SHELL_CONTEXT "${INSTALL_REGISTRY_KEY}" InstallLocation
+    DeleteRegKey /ifempty SHELL_CONTEXT "${INSTALL_REGISTRY_KEY}"
+  ${EndIf}
+  Push $INSTDIR
+  Call posFullPath
+  Pop $posTarget
+  StrCpy $INSTDIR "$posTarget\${POS_NEW}"
+  StrCpy $posStep "copie"
+  SetErrorLevel ${POS_EXIT_KEPT} ; code d'un arrêt qui ne passe pas par posStop ; annulé par posSwap
+  ClearErrors
+FunctionEnd
+
+; La nouvelle version n'est pas entière, ou n'a pas pu prendre sa place : l'ancienne est là.
+Function posNotCopied
+  StrCpy $posText "La nouvelle version n'a pas pu être copiée en entier (« $posProblem »).$\r$\n$\r$\nVérifiez la place libre et votre antivirus, puis relancez cet installateur."
+  ${If} ${FileExists} "$posPlace\${APP_EXECUTABLE_FILENAME}"
+    StrCpy $posText "$posText La version en place n'a pas changé."
+  ${EndIf}
+  StrCpy $posExitCode ${POS_EXIT_KEPT}
+  Call posStop
+FunctionEnd
+
+; Ni l'ancienne version ni la nouvelle n'est entière : le cas le plus rare, un fichier tenu au milieu de l'échange et jusqu'au bout.
+Function posNoneLeft
+  StrCpy $posText "${PRODUCT_NAME} n'est plus entier : un autre logiciel tient ses fichiers.$\r$\n$posBroken$\r$\n$\r$\nRedémarrez l'ordinateur, puis relancez cet installateur. Vos Espaces de travail ne sont pas touchés."
+  StrCpy $posExitCode ${POS_EXIT_COPY}
+  Call posStop
+FunctionEnd
+
+; Range à part les versions à remplacer. $posProblem nomme un fichier retenu ; tout est alors remis.
+Function posSetAsideAll
+  StrCpy $posBroken ""
+  StrCpy $0 "compte"
+  Call posSetAside
+  ${If} $posProblem == ""
+    StrCpy $0 "place"
+    Call posSetAside
+  ${EndIf}
+  ${If} $posProblem == ""
+    StrCpy $0 "cible"
+    Call posSetAside
+  ${EndIf}
+  ${If} $posProblem != ""
+    Call posPutBackAll
+  ${EndIf}
+FunctionEnd
+
+; Copie d'electron-builder finie, dans ${POS_NEW} : il n'y manque que le désinstallateur. Contrôlée avant de l'écrire : sur un disque plein,
+; NSIS dirait seulement « erreur d'écriture ».
+Function posCheckCopied
+  File "/oname=$PLUGINSDIR\fichiers.txt" "${BUILD_RESOURCES_DIR}\installateur-genere\fichiers.txt"
+  StrCpy $posFolder "$posTarget\${POS_NEW}"
+  Call posVerifyFiles
+  ${If} $posProblem != ""
+  ${AndIf} $posProblem != "${UNINSTALL_FILENAME}"
+    Call posNotCopied
+  ${EndIf}
+FunctionEnd
+
+; La copie, contrôlée encore une fois, prend la place de l'ancienne version. Tout ou rien.
+Function posSwap
+  StrCpy $INSTDIR $posTarget
+  SetOutPath $TEMP
+  StrCpy $posFolder "$INSTDIR\${POS_NEW}"
+  Call posVerifyFiles
+  ${If} $posProblem != ""
+    Call posNotCopied
+  ${EndIf}
+  posSwapAgain:
+  Call posStopAll ; l'application a pu être rouverte pendant la copie
+  Call posSetAsideAll
+  ${If} $posBroken != ""
+    Call posNoneLeft
+  ${EndIf}
+  ${If} $posProblem != ""
+    MessageBox MB_RETRYCANCEL|MB_ICONEXCLAMATION|MB_TOPMOST "La version en place n'a pas pu être remplacée : un autre logiciel tient ce fichier.$\r$\n$posProblem$\r$\n$\r$\nFermez ce logiciel, puis cliquez sur Réessayer. Avec Annuler, l'ancienne version reste comme elle était." /SD IDCANCEL IDRETRY posSwapAgain
+    StrCpy $posText ""
+    StrCpy $posExitCode ${POS_EXIT_OLD}
+    Call posStop
+  ${EndIf}
+  StrCpy $posFolder $INSTDIR
+  StrCpy $posAside "$INSTDIR\${POS_NEW}"
+  StrCpy $posList "$PLUGINSDIR\fichiers.txt"
+  Call posMoveIn
+  StrCpy $posProblem $posBroken
+  ${If} $posProblem == ""
+    Call posVerifyFiles
+  ${EndIf}
+  ${If} $posProblem != ""
+    Push $posProblem
+    Call posRemoveListed ; ce qui vient d'être posé
+    StrCpy $posProblem ""
+    Call posPutBackAll
+    Pop $posProblem
+    ${If} $posBroken != ""
+      Call posNoneLeft
+    ${EndIf}
+    Call posNotCopied
+  ${EndIf}
+  ; L'échange est fait. Le reste ne fait plus que ranger.
+  StrCpy $posStep ""
+  SetErrorLevel -1
+  RMDir /r "$INSTDIR\${POS_NEW}"
+  StrCpy $0 "cible"
+  Call posDropAside
+  StrCpy $0 "place"
+  Call posDropAside
+  ${If} $posPlace != $INSTDIR
+    Call posRetarget
+  ${EndIf}
   ${If} $posOther != ""
     StrCpy $posFolder $posOther
     SetShellVarContext current
@@ -615,10 +902,27 @@ Function posPrepare
     SetShellVarContext all
     StrCpy $0 "compte"
     Call posDropAside
+    Call posRetarget
   ${EndIf}
   ${If} $installMode == "all"
     DeleteRegKey HKCU "${UNINSTALL_REGISTRY_KEY}"
     DeleteRegKey HKCU "${INSTALL_REGISTRY_KEY}"
+  ${EndIf}
+  SetOutPath $INSTDIR
+  ClearErrors
+FunctionEnd
+
+; Ferme l'application dans chaque dossier que cette installation remplace.
+Function posStopAll
+  ${If} $posOther != ""
+    StrCpy $posFolder $posOther
+    Call posStopChecked
+  ${EndIf}
+  StrCpy $posFolder $INSTDIR
+  Call posStopChecked
+  ${If} $posPlace != $INSTDIR
+    StrCpy $posFolder $posPlace
+    Call posStopChecked
   ${EndIf}
 FunctionEnd
 
@@ -750,11 +1054,9 @@ FunctionEnd
 
 ; ----- Après la copie --------------------------------------------------------------------------------------------------------------
 
-; Chaque fichier de cette version est là, à sa taille, et le désinstallateur est bien celui de cette version. Sinon : le dire, jamais
-; « installation réussie ».
-Function posVerifyCopy
-  InitPluginsDir
-  File "/oname=$PLUGINSDIR\fichiers.txt" "${BUILD_RESOURCES_DIR}\installateur-genere\fichiers.txt"
+; Chaque fichier de cette version est dans $posFolder, à sa taille, et le désinstallateur est bien celui de cette version : $posProblem = "",
+; sinon le premier qui ne va pas.
+Function posVerifyFiles
   StrCpy $posProblem ""
   System::Alloc 36 ; WIN32_FILE_ATTRIBUTE_DATA
   Pop $R4
@@ -765,7 +1067,7 @@ Function posVerifyCopy
       ${ExitDo}
     ${EndIf}
     ${If} $R6 == "F"
-      System::Call 'kernel32::GetFileAttributesExW(w "$INSTDIR\$R8", i 0, p R4) i .R3'
+      System::Call 'kernel32::GetFileAttributesExW(w "$posFolder\$R8", i 0, p R4) i .R3'
       ${If} $R3 = 0
         StrCpy $posProblem $R8
         ${ExitDo}
@@ -784,13 +1086,19 @@ Function posVerifyCopy
   System::Free $R4
   ${If} $posProblem == ""
     ${GetFileVersion} "$EXEPATH" $R3
-    ${GetFileVersion} "$INSTDIR\${UNINSTALL_FILENAME}" $R4
+    ${GetFileVersion} "$posFolder\${UNINSTALL_FILENAME}" $R4
     ${If} $R3 != $R4
       StrCpy $posProblem "${UNINSTALL_FILENAME}"
     ${EndIf}
   ${EndIf}
+FunctionEnd
+
+; À la toute fin : un antivirus a pu retirer un fichier depuis l'échange. Le dire, jamais « installation réussie ».
+Function posVerifyCopy
+  StrCpy $posFolder $INSTDIR
+  Call posVerifyFiles
   ${If} $posProblem != ""
-    StrCpy $posText "La copie de ${PRODUCT_NAME} n'est pas complète (« $posProblem »). Le programme ne s'ouvrira pas.$\r$\n$\r$\nVérifiez la place libre et votre antivirus, puis relancez cet installateur. Vos Espaces de travail ne sont pas touchés."
+    StrCpy $posText "${PRODUCT_NAME} n'est pas complet (« $posProblem ») : il ne s'ouvrira pas.$\r$\n$\r$\nVérifiez votre antivirus, puis relancez cet installateur. Vos Espaces de travail ne sont pas touchés."
     StrCpy $posExitCode ${POS_EXIT_COPY}
     Call posStop
   ${EndIf}

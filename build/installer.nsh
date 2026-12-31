@@ -8,7 +8,11 @@
 ;
 ;   customWelcomePage, customPageAfterChangeDir, customFinishPage — pages de l'assistant : contrôle après « pour qui ? », dossier, fin
 ;   customHeader      — fonctions du projet et section « -preparer », avant la section d'electron-builder
+;   customInit        — version de Windows, avant toute question
 ;   customCheckAppRunning — application ouverte
+;   customUnInstallCheck, customUnInstallCheckCurrentUser — juste avant la copie, là où electron-builder relit le résultat d'un ancien
+;                       désinstallateur, jamais lancé ici : la copie est envoyée dans un dossier de travail
+;   customFiles_x64   — copie finie : contrôle, puis échange avec la version en place
 ;   customInstall     — après la copie des fichiers
 ;   customUnWelcomePage, customUninstallPage, customRemoveFiles — pages et retrait du désinstallateur
 ;   customUnInstall   — exécuté par le désinstallateur (section un.*, juste après
@@ -94,6 +98,9 @@
   !define MUI_DIRECTORYPAGE_TEXT_TOP "${PRODUCT_NAME} va être installé dans le dossier ci-dessous. Le dossier proposé convient dans presque tous les cas.$\r$\n$\r$\nCe dossier est celui du programme, pas celui de vos Espaces de travail."
   !insertmacro MUI_PAGE_DIRECTORY
   !define MUI_PAGE_CUSTOMFUNCTION_PRE posInstallPre
+  ; « Abandonner » devant un fichier que Windows n'a pas pu écrire : rien n'a encore été échangé (posSwap).
+  !define MUI_INSTFILESPAGE_ABORTHEADER_TEXT "Installation arrêtée"
+  !define MUI_INSTFILESPAGE_ABORTHEADER_SUBTEXT "Rien n'a changé sur cet ordinateur. Vérifiez la place libre, puis relancez cet installateur."
   !define allowToChangeInstallationDirectory
 !macroend
 
@@ -114,6 +121,28 @@
 
 ; ----- Installation -----------------------------------------------------------------------------------------------------------------
 
+!macro customInit
+  Call posCheckWindows
+!macroend
+
+!macro customUnInstallCheck
+  Call posBeginCopy
+!macroend
+
+!macro customUnInstallCheckCurrentUser
+  ${If} $posUninstallUser != "" ; retirée si l'installation pour tous aboutit
+    WriteRegStr HKCU "${UNINSTALL_REGISTRY_KEY}" UninstallString $posUninstallUser
+  ${EndIf}
+!macroend
+
+; Le désinstallateur est posé avec le reste, contrôlé et échangé avec lui ; electron-builder ne le réécrit pas ensuite.
+!macro customFiles_x64
+  Call posCheckCopied
+  File "/oname=${UNINSTALL_FILENAME}" "${UNINSTALLER_OUT_FILE}"
+  Call posSwap
+  SetOverwrite off
+!macroend
+
 ; L'installateur s'en est occupé dans la section « -preparer » ; electron-builder ne le fait pas quand l'installateur est élevé.
 !macro customCheckAppRunning
   !ifdef BUILD_UNINSTALLER
@@ -127,6 +156,7 @@
 !macroend
 
 !macro customInstall
+  SetOverwrite on
   ${If} $posKeepLinks == "1"
     WinShell::UninstShortcut "$newDesktopLink"
     Delete "$newDesktopLink"
@@ -281,6 +311,26 @@ UninstPage custom un.posSettingsPage un.posSettingsLeave
   !undef INSTALL_MODE_PER_ALL_USERS
 !macroend
 
+; Option d'electron-builder que Project OS refuse (D-1453) : « --delete-app-data » efface sans rien demander les réglages, les accès enregistrés
+; et les clés gardées sur ce poste, sans lesquelles un Espace de travail créé sans mot de passe ne s'ouvre plus. Seule la case de l'assistant
+; les efface. Le modèle relit la ligne de commande à la fin de sa section : l'option en est retirée dès le départ.
+!macro customUnInit
+  StrCpy $R0 0
+  ${Do}
+    StrCpy $R1 $CMDLINE 17 $R0
+    ${If} $R1 == ""
+      ${ExitDo}
+    ${ElseIf} $R1 == "--delete-app-data"
+      StrCpy $R1 $CMDLINE $R0
+      IntOp $R2 $R0 + 17
+      StrCpy $R2 $CMDLINE "" $R2
+      StrCpy $CMDLINE "$R1$R2"
+    ${Else}
+      IntOp $R0 $R0 + 1
+    ${EndIf}
+  ${Loop}
+!macroend
+
 !macro customUnInstall
   ; Inséré avant la suppression amont des raccourcis : même garde `isKeepShortcuts`
   ; que le code amont (mise à jour demandant de conserver les raccourcis).
@@ -363,8 +413,9 @@ UninstPage custom un.posSettingsPage un.posSettingsLeave
       Abort "Fichier tenu par un autre logiciel : $posProblem"
     ${EndIf}
   ${EndIf}
+  Call un.posDropWork
   Call un.posRemoveListed
-  ${If} $posProblem != ""
-    DetailPrint "Fichier resté en place : $posProblem"
+  ${If} $posProblem != "" ; Project OS n'est plus dans la liste de Windows : sans ce message, personne ne saurait qu'il en reste
+    MessageBox MB_OK|MB_ICONEXCLAMATION "${PRODUCT_NAME} est retiré, mais un autre logiciel tient encore ce fichier :$\r$\n$posProblem$\r$\n$\r$\nFermez ce logiciel ou redémarrez l'ordinateur, puis effacez vous-même ce qui reste du programme dans ce dossier :$\r$\n$INSTDIR" /SD IDOK
   ${EndIf}
 !macroend

@@ -66,17 +66,63 @@ describe('script de l’installateur', () => {
   const setup = read('installateur/pose.nsh');
   const code = [main, common, setup].join('\n').split('\n').filter((l) => !/^\s*;/.test(l)).join('\n');
 
-  it('aucun dossier du programme vidé en bloc : seuls le dossier temporaire, l’ancien LibreOffice et les réglages choisis le sont', () => {
-    expect([...new Set(code.match(/RMDir \/r .*/g))].sort()).toEqual(['RMDir /r "$PLUGINSDIR\\$0"', 'RMDir /r "${POS_OLD_LO_DIR}"', 'RMDir /r "${POS_SETTINGS_DIR}"']);
-    expect(main).toMatch(/!macro customRemoveFiles\n[\s\S]*fichiers\.txt[\s\S]*un\.posMoveOut[\s\S]*un\.posRemoveListed[\s\S]*!macroend/);
+  const body = (name: string) => new RegExp(`Function ${name}\\n([\\s\\S]*?)\\nFunctionEnd`).exec(code)![1]!;
+  /** Les textes de `steps` se suivent dans cet ordre dans `text`. */
+  const inOrder = (text: string, steps: string[]) => {
+    let at = -1;
+    for (const step of steps) {
+      const next = text.indexOf(step, at + 1);
+      expect(next, step).toBeGreaterThan(at);
+      at = next;
+    }
+  };
+
+  it('aucun dossier du programme vidé en bloc : seuls les dossiers de travail, l’ancien LibreOffice et les réglages choisis le sont', () => {
+    const allowed = /^RMDir \/r "(\$(INSTDIR|posPlace|posFolder)\\\$\{POS_(NEW|OLD)\}|\$posAside|\$\{POS_OLD_LO_DIR\}|\$\{POS_SETTINGS_DIR\})"/;
+    expect(code.match(/RMDir \/r .*/g)!.filter((l) => !allowed.test(l))).toEqual([]);
+    // Où l'ancienne version est rangée : dans son dossier, sous un nom qu'une personne ne donnerait pas, ou dans celui de l'installateur.
+    expect(new Set(code.match(/StrCpy \$posAside .*/g))).toEqual(
+      new Set(['StrCpy $posAside "$posFolder\\${POS_OLD}"', 'StrCpy $posAside "$PLUGINSDIR\\$0"', 'StrCpy $posAside "$INSTDIR\\${POS_NEW}"', 'StrCpy $posAside "$PLUGINSDIR\\ancien"']),
+    );
+    expect([...common.matchAll(/^!define POS_(?:NEW|OLD) "(.*?)"/gm)].map((m) => m[1])).toEqual(['~pos-neuf', '~pos-avant']);
+    expect(setup).toMatch(/POS_ROOT_3 .*\|~pos-neuf\|~pos-avant\|"/);
+    expect(main).toMatch(/!macro customRemoveFiles\n[\s\S]*fichiers\.txt[\s\S]*un\.posMoveOut[\s\S]*un\.posDropWork[\s\S]*un\.posRemoveListed[\s\S]*!macroend/);
   });
 
-  it('les versions en place sont rangées à part avant d’en effacer une seule, et leur désinstallateur n’est jamais lancé', () => {
-    const prepare = setup.slice(setup.indexOf('Function posPrepare'), setup.indexOf('Function posStopChecked'));
-    expect(prepare.lastIndexOf('Call posStopChecked')).toBeLessThan(prepare.indexOf('Call posSetAside'));
-    expect(prepare.lastIndexOf('Call posSetAside')).toBeLessThan(prepare.indexOf('Call posDropAside'));
-    expect(prepare.indexOf('Call posDropAside')).toBeLessThan(prepare.indexOf('DeleteRegKey SHELL_CONTEXT "${UNINSTALL_REGISTRY_KEY}"'));
+  it('la version en place n’est touchée qu’une fois la nouvelle copiée à côté et contrôlée (D-1451)', () => {
+    expect(body('posPrepare')).not.toMatch(/posSetAside|posMove|posRemoveListed|DeleteRegKey/);
+    expect(body('posPrepare')).toContain('Call posStopAll');
+    expect(body('posBeginCopy')).toContain('StrCpy $INSTDIR "$posTarget\\${POS_NEW}"');
+    inOrder(body('posSwap'), ['Call posVerifyFiles', 'Call posNotCopied', 'Call posStopAll', 'Call posSetAsideAll', 'Call posMoveIn', 'Call posVerifyFiles', 'Call posPutBackAll', 'StrCpy $posStep ""', 'Call posDropAside']);
+    // Ces trois crochets d'electron-builder existent toujours, dans cet ordre : inscription relue, copie, inscription écrite.
+    const template = (name: string) => readFileSync(resolve('node_modules/app-builder-lib/templates/nsis', name), 'utf8');
+    inOrder(template('installSection.nsh'), ['handleUninstallResult SHELL_CONTEXT', 'SetOutPath $INSTDIR', '!insertmacro installApplicationFiles', '!insertmacro registryAddInstallInfo', '!insertmacro customInstall']);
+    inOrder(template('include/installUtil.nsh').slice(template('include/installUtil.nsh').indexOf('Function handleUninstallResult')), ['!insertmacro customUnInstallCheck\n', 'Return', '!insertmacro customUnInstallCheckCurrentUser']);
+    inOrder(template('include/extractAppPackage.nsh'), ['!insertmacro decompress', '!insertmacro custom_files_post_decompression']);
+    expect(template('include/extractAppPackage.nsh')).toContain('!insertmacro customFiles_x64');
+    inOrder(main, ['!macro customUnInstallCheck\n  Call posBeginCopy', '!macro customFiles_x64\n  Call posCheckCopied', 'Call posSwap']);
+  });
+
+  it('le reste d’une installation coupée laisse la place : tout ce qui est rangé peut être remis (D-1451)', () => {
+    // « resources » sans app.asar : pas reconnu en entier, mais les fichiers que la nouvelle version y pose sont rangés d'abord.
+    inOrder(body('posListOld'), ['Call posListFolder', '${ElseIf} $posFolder == $INSTDIR', 'Call posListKnown']);
+    const kinds = (name: string) => [...body(name).matchAll(/StrCpy \$0 "(compte|place|cible)"/g)].map((m) => m[1]);
+    expect(kinds('posSetAsideAll')).toEqual(['compte', 'place', 'cible']);
+    expect(kinds('posPutBackAll')).toEqual(kinds('posSetAsideAll'));
+    expect(kinds('posSwap').sort()).toEqual(['cible', 'compte', 'place']);
+  });
+
+  it('l’ancien désinstallateur n’est jamais lancé', () => {
+    expect(body('posPrepare')).toContain('DeleteRegValue SHELL_CONTEXT "${UNINSTALL_REGISTRY_KEY}" UninstallString');
     expect(code).not.toMatch(/\bExec(Wait|Shell)?\b/);
+  });
+
+  it('désinstallation : l’option qui efface les réglages sans rien demander est retirée de la ligne de commande (D-1453)', () => {
+    const option = /\$\{GetOptions\} \$R0 "(--[a-z-]+)"/.exec(readFileSync(resolve('node_modules/app-builder-lib/templates/nsis/uninstaller.nsh'), 'utf8'))![1]!;
+    const strip = /!macro customUnInit\n([\s\S]*?)!macroend/.exec(code)![1]!;
+    expect(strip).toContain(`$R1 == "${option}"`);
+    expect([...strip.matchAll(/\b17\b/g)]).toHaveLength(2);
+    expect(option).toHaveLength(17);
   });
 
   it('aucune instruction que le NSIS d’electron-builder ignore sans le dire', () => {
@@ -87,13 +133,15 @@ describe('script de l’installateur', () => {
     const pages = setup.slice(setup.indexOf('; ----- Pages de l\'assistant'), setup.indexOf('; ----- Après la copie'));
     const inPages = new Set(pages.match(/MessageBox .*/g));
     const choose = setup.slice(setup.indexOf('Function posChooseFolder'), setup.indexOf('Function posAllUsersFolder')).match(/MessageBox .*/g)!;
-    for (const box of code.match(/MessageBox .*/g)!) if (!inPages.has(box) && !choose.includes(box)) expect(box).toContain('/SD ');
+    // Mise à jour lancée par l'application, et plus de programme pour dire ce qui s'est passé (D-1451).
+    const alone = /\$\{POS_EXIT_COPY\}\n\s*\$\{AndIf\} \$\{isForceRun\}\n\s*(MessageBox .*)/.exec(body('posStop'))![1]!;
+    for (const box of code.match(/MessageBox .*/g)!) if (box !== alone && !inPages.has(box) && !choose.includes(box)) expect(box).toContain('/SD ');
   });
 
   it('codes de sortie : les mêmes dans le guide de la DSI', () => {
     const guide = readFileSync(resolve('docs/exploitation/GUIDE_DSI.md'), 'utf8');
     const codes = [...setup.matchAll(/!define POS_EXIT_\w+ (\d)/g)].map((m) => m[1]);
-    expect(codes).toEqual(['3', '4', '5', '6', '7']);
+    expect(codes).toEqual(['3', '4', '5', '6', '7', '8', '9']);
     for (const c of codes) expect(guide, `code ${c}`).toMatch(new RegExp(`^\\| ${c} \\|`, 'm'));
   });
 

@@ -22,6 +22,12 @@ Var posHeldName ; dossier tenu ; posHeld : son identifiant ; posHeldOk : "1" s'i
 Var posHeld
 Var posHeldOk
 
+; Dossiers de travail d'une installation, dans celui du programme donc sur le même disque : y prendre ou y ranger un fichier n'est qu'un
+; changement de nom (D-1451). Des noms qu'une personne ne donnerait pas : un reste est effacé par l'installation ou le retrait suivant.
+!define POS_NEW "~pos-neuf"   ; la nouvelle version, copiée et contrôlée avant de toucher à l'ancienne
+!define POS_OLD "~pos-avant"  ; l'ancienne, le temps de l'échange
+!define POS_WORK_LONG 10      ; caractères de plus qu'ils ajoutent à un chemin, barre comprise
+
 ; Lit une ligne de $R9 : $R6 = F, D ou "" à la fin ; $R7 = taille ; $R8 = chemin.
 Function ${POS_UN}posNextLine
   FileRead $R9 $R5
@@ -123,7 +129,7 @@ Function ${POS_UN}posMoveOut
   ClearErrors
 FunctionEnd
 
-; Remet à leur place les fichiers rangés dans $posAside. $posBroken nomme le premier qui n'a pas pu l'être ("" : tout est revenu).
+; Met dans $posFolder les fichiers rangés dans $posAside. $posBroken nomme le premier qui n'a pas pu y aller ("" : ils y sont tous).
 Function ${POS_UN}posMoveBack
   StrCpy $posBroken ""
   FileOpen $R9 $posList r
@@ -134,7 +140,13 @@ Function ${POS_UN}posMoveBack
     ${EndIf}
     ${If} $R6 == "F"
     ${AndIf} ${FileExists} "$posAside\$R8"
-    ${AndIfNot} ${FileExists} "$posFolder\$R8"
+    ${AndIf} "$posFolder\$R8" != $posProblem ; le fichier retenu par posMoveOut n'est pas parti : $posAside n'en a qu'une copie
+      ${If} ${FileExists} "$posFolder\$R8" ; place prise par autre chose
+        ${If} $posBroken == ""
+          StrCpy $posBroken "$posFolder\$R8"
+        ${EndIf}
+        ${Continue}
+      ${EndIf}
       Call ${POS_UN}posHold
       StrCpy $R5 0
       ${DoWhile} $posHeldOk == "1"
@@ -185,6 +197,22 @@ Function ${POS_UN}posRemoveListed
   FileClose $R9
   Call ${POS_UN}posRelease
   RMDir "$posFolder"
+  ClearErrors
+FunctionEnd
+
+; Restes d'une installation coupée net, dans $posFolder. Installation pour tous : seulement sous Program Files, que Windows protège.
+Function ${POS_UN}posDropWork
+  Push $0
+  ${If} $posSecure == "1"
+    StrLen $0 "$PROGRAMFILES64\"
+    StrCpy $0 $posFolder $0
+  ${EndIf}
+  ${If} $posSecure != "1"
+  ${OrIf} $0 == "$PROGRAMFILES64\"
+    RMDir /r "$posFolder\${POS_NEW}"
+    RMDir /r "$posFolder\${POS_OLD}"
+  ${EndIf}
+  Pop $0
   ClearErrors
 FunctionEnd
 

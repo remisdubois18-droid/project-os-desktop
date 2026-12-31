@@ -31,6 +31,38 @@ function harness(over: Partial<BackgroundModeDeps> = {}) {
   return { mode, state, actions: () => actions };
 }
 
+/**
+ * Le registre du poste vu par Electron 44 (shell/browser/browser_win.cc) : `openAtLogin` ne regarde que la valeur nommée comme
+ * l'AppUserModelID, `launchItems` ne rend que les lignes qui ouvrent l'exécutable en cours et oublie les arguments en « -- », écrire
+ * une ligne la réactive.
+ */
+function fauxWindows(exe: string, machine: readonly string[] = []) {
+  const run = new Map<string, string>();
+  const disabled = new Set<string>();
+  let writes = 0;
+  return {
+    run,
+    disabled,
+    writes: () => writes,
+    app: {
+      setLoginItemSettings: (s: { openAtLogin: boolean; args?: string[]; name?: string }) => {
+        const name = s.name ?? 'org.projectos.desktop';
+        writes += 1;
+        disabled.delete(name);
+        if (s.openAtLogin) run.set(name, [`"${exe}"`, ...(s.args ?? [])].join(' '));
+        else run.delete(name);
+      },
+      getLoginItemSettings: () => ({
+        openAtLogin: run.has('org.projectos.desktop'),
+        launchItems: [
+          ...[...run].filter(([, v]) => v.toLowerCase().startsWith(`"${exe.toLowerCase()}"`)).map(([name]) => ({ name, path: exe, args: [], scope: 'user', enabled: !disabled.has(name) })),
+          ...machine.map((name) => ({ name, path: exe, args: [], scope: 'machine', enabled: true })),
+        ],
+      }),
+    },
+  };
+}
+
 describe('arrière-plan des rappels (EP-14)', () => {
   it('actif : une icône, inscription au démarrage, la croix cache ; « Quitter » ferme vraiment', () => {
     const h = harness();
@@ -91,22 +123,48 @@ describe('arrière-plan des rappels (EP-14)', () => {
   it('lancement caché reconnu par son argument ; inscription Windows avec cet argument et un nom fixe, sans effet ailleurs', () => {
     expect(startedInBackground(['Project OS.exe', BACKGROUND_ARG])).toBe(true);
     expect(startedInBackground(['Project OS.exe'])).toBe(false);
-    const calls: unknown[] = [];
-    let current = false;
-    const fakeApp = { setLoginItemSettings: (s: { openAtLogin: boolean }) => void (calls.push(s), (current = s.openAtLogin)), getLoginItemSettings: () => ({ openAtLogin: current }) };
-    electronLoginItem(fakeApp, 'win32').set(true);
-    electronLoginItem(fakeApp, 'linux').set(true);
-    expect(calls).toEqual([{ openAtLogin: true, args: ['--background'], name: LOGIN_ITEM_NAME }]);
-    // Déjà inscrite (peut-être désactivée par la personne dans le Gestionnaire des tâches) : rien n'est réécrit au lancement suivant.
-    electronLoginItem(fakeApp, 'win32').set(true);
-    expect(calls).toHaveLength(1);
-    electronLoginItem(fakeApp, 'win32').set(false);
-    expect(calls).toHaveLength(2);
+    const poste = fauxWindows('C:\\Programmes\\Project OS\\Project OS.exe');
+    electronLoginItem(poste.app, 'linux').set(true);
+    expect(poste.run.size).toBe(0);
+    electronLoginItem(poste.app, 'win32').set(true);
+    expect([...poste.run]).toEqual([[LOGIN_ITEM_NAME, '"C:\\Programmes\\Project OS\\Project OS.exe" --background']]);
     // Le désinstallateur retire cette même valeur de la clé Run, hors d'une mise à jour et si elle ouvre bien ce programme (IW-06).
     expect(readFileSync('build/installer.nsh', 'utf8')).toMatch(
       /\$\{IfNot\} \$\{isUpdated\}(?:(?!\$\{EndIf\})[\s\S])*CurrentVersion\\Run" "Project OS"\s*StrCpy \$2 \$0 \$1\s*\$\{If\} \$2 == '"\$INSTDIR\\\$\{APP_EXECUTABLE_FILENAME\}"'\s*DeleteRegValue HKCU/,
     );
     expect(readFileSync('build/installer.nsh', 'utf8')).toContain(`DeleteRegValue HKCU "Software\\Microsoft\\Windows\\CurrentVersion\\Run" "${LOGIN_ITEM_NAME}"`);
+  });
+
+  it('refus respecté (D-1450) : la case décochée retire l’inscription, même celle d’un ancien emplacement', () => {
+    const poste = fauxWindows('C:\\P\\Project OS.exe');
+    const port = electronLoginItem(poste.app, 'win32');
+    port.set(true);
+    port.set(false);
+    expect([poste.run.size, poste.disabled.size]).toEqual([0, 0]);
+    poste.run.set(LOGIN_ITEM_NAME, '"D:\\Ancien\\Project OS.exe" --background');
+    port.set(false);
+    expect(poste.run.size).toBe(0);
+    port.set(false); // déjà absente : sans effet
+    expect(poste.run.size).toBe(0);
+  });
+
+  it('entrée désactivée dans Windows : elle le reste à chaque ouverture, tant que le programme n’a pas changé de place (D-1450)', () => {
+    const poste = fauxWindows('C:\\P\\Project OS.exe');
+    const port = electronLoginItem(poste.app, 'win32');
+    port.set(true);
+    poste.disabled.add(LOGIN_ITEM_NAME); // la personne la désactive dans les Paramètres de Windows
+    const before = poste.writes();
+    port.set(true);
+    electronLoginItem(poste.app, 'win32').set(true);
+    expect([poste.disabled.has(LOGIN_ITEM_NAME), poste.writes()]).toEqual([true, before]);
+    // Même nom, posée pour tous les comptes par un administrateur : ce n'est pas la nôtre.
+    const autre = fauxWindows('C:\\P\\Project OS.exe', [LOGIN_ITEM_NAME]);
+    electronLoginItem(autre.app, 'win32').set(true);
+    expect(autre.run.has(LOGIN_ITEM_NAME)).toBe(true);
+    // Un programme à un autre endroit : l'inscription ouvre désormais celui-ci.
+    poste.run.set(LOGIN_ITEM_NAME, '"D:\\Ancien\\Project OS.exe" --background');
+    port.set(true);
+    expect(poste.run.get(LOGIN_ITEM_NAME)).toBe('"C:\\P\\Project OS.exe" --background');
   });
 
   it('double d’essai : une ligne JSON par inscription', () => {
