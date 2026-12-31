@@ -42,4 +42,16 @@
     grid-template-columns: 1fr;
   }
 }
+
+/* Bandeaux en tête d'écran, alignés sur ceux de la sauvegarde (même marge que `.retention-banner`). */
+.module-banners > [data-recording-retention-notice],
+.module-banners > [data-cut-recording] {
+  margin: 16px 36px 12px;
+}
+@media (max-width: 720px) {
+  .module-banners > [data-recording-retention-notice],
+  .module-banners > [data-cut-recording] {
+    margin: 12px;
+  }
+}
 }

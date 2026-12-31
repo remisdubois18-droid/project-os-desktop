@@ -303,6 +303,11 @@ export interface BackendModule {
    */
   purgeProjectData?(session: WorkspaceSession, projectId: string): number;
   /**
+   * L'espace de ce dossier vient d'être remis depuis une sauvegarde : ce poste oublie les annonces d'effacement montrées pour celui d'avant
+   * (D-469, D-1441), et tout leur délai recommence.
+   */
+  onRestored?(settingsDir: string, space: { id: string; directory: string }): void;
+  /**
    * Vrai tant que le module a un travail en cours que fermer l'espace couperait (enregistrement d'une réunion, en pause compris) :
    * l'espace ne se verrouille pas tout seul pendant ce temps (FDP-04, D-465). Lecture seule, sans attente.
    */

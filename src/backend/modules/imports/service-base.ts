@@ -23,6 +23,8 @@ import { resolveFinanceConfig } from '../../../core/finance';
 import { ITEM_SHARES_SERVICE, NO_ASSIGNMENTS, NO_ASSIGNMENTS_SOURCE, NO_ITEM_SHARES, REMOVED_PERSON_LABEL, RESOURCE_ASSIGNMENTS_SERVICE, type ItemSharesPort, type ResourceAssignmentsSource } from '../../../core/resources';
 import type { ImportApplyParams } from '../../../core/contracts/api/imports';
 import { importedBoardOf } from './board-write';
+import { additionsOf, type AddedSince } from './added-since';
+import type { ImportLinksWritten } from './links';
 import type { Analysis, Applied, BatchRow, BeforeSnapshot, RowRecord } from './service-support';
 
 /** Socle commun des couches du service des imports (voir `service.ts`). */
@@ -361,10 +363,17 @@ export abstract class ImportServiceBase {
     ];
   }
 
-  protected toBatch(b: BatchRow, rows: RowRecord[]): ImportBatch {
+  /** Travail ajouté depuis sur les éléments créés par le lot (D-1442) : l'annulation l'emporte, elle le dit donc d'abord. */
+  protected addedSince(b: BatchRow, rows: readonly RowRecord[], additions = additionsOf(this.s.db, b.project_id)): AddedSince {
+    const created = new Set(rows.flatMap((r) => (r.outcome === 'created' && r.item_id ? [r.item_id] : [])));
+    return additions(b.id, created, parseJson<ImportLinksWritten | null>(b.links ?? 'null', null)?.createdIds ?? []);
+  }
+
+  protected toBatch(b: BatchRow, rows: RowRecord[], additions?: ReturnType<typeof additionsOf>): ImportBatch {
     const reasons = this.revertBlockers(b, rows);
     const kept = reasons.length === 0 ? this.keptOnRevert(b) : [];
     const board = importedBoardOf(b.settings);
+    const { added, detached } = reasons.length === 0 ? this.addedSince(b, rows, additions) : { added: [], detached: 0 };
     return {
       id: b.id,
       projectId: b.project_id,
@@ -383,7 +392,7 @@ export abstract class ImportServiceBase {
       revertedAt: b.reverted_at,
       revertedBy: b.reverted_by,
       revertReason: b.revert_reason,
-      revertible: { ok: reasons.length === 0, reasons, ...(kept.length > 0 ? { kept } : {}) },
+      revertible: { ok: reasons.length === 0, reasons, ...(kept.length > 0 ? { kept } : {}), ...(added.length > 0 ? { added } : {}), ...(detached > 0 ? { detached } : {}) },
       // Tableau repris (D-1530) : gardé dans les réglages du lot, rendu à part.
       ...(board ? { board } : {}),
     };
@@ -402,9 +411,10 @@ export abstract class ImportServiceBase {
 
   list(projectId: string): ImportBatch[] {
     this.s.projects.get(projectId);
+    const additions = additionsOf(this.s.db, projectId);
     return this.s.db
       .all<BatchRow>('SELECT * FROM import_batches WHERE project_id = ? ORDER BY created_at DESC, id DESC', projectId)
-      .map((b) => this.toBatch(b, this.rowRecords(b.id)));
+      .map((b) => this.toBatch(b, this.rowRecords(b.id), additions));
   }
 
   get(id: string): ImportBatchDetail {

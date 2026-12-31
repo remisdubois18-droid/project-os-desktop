@@ -28,7 +28,6 @@ import { LOCAL_STT_MAX_WAV_BYTES, localWavProblem } from '../../../core/provider
 import { existsSync, readdirSync, readFileSync, rmSync, statSync, writeFileSync } from '../../util/fs';
 import { checksumOf, sha256 } from '../../util/hash';
 import { prepareExportTarget, writeExportFile } from '../../util/export-target';
-import { RETENTION_HOLDS_PORT, type RetentionHolds } from '../../../core/retention/port';
 import { parseJson } from '../../util/json';
 import { isSameSound, soundPath } from '../../workspace/sound-file';
 import { audioPurgePending } from './purge';
@@ -255,6 +254,8 @@ export class RecordingService extends RecordingCapture {
       // Aucun propos reconnu (texte vide) : ce n'est pas une transcription réussie ; le son est gardé pour recommencer
       // (autre langue, autre moteur). Règle « vide » de `transcription-measure.ts`.
       this.s.tx(() => this.record(r.project_id, RECORDING_ENTITY, r.id, 'audio_kept', 'Son gardé : aucun propos reconnu', { meetingId: r.meeting_id }));
+    } else if (p.dropAudio && this.holdOf(r.project_id) !== null) {
+      this.s.tx(() => this.record(r.project_id, RECORDING_ENTITY, r.id, 'audio_kept', 'Son gardé : le projet est gelé', { meetingId: r.meeting_id }));
     } else if (p.dropAudio) {
       const at = this.s.now();
       const dropped = this.s.tx(() => {
@@ -455,9 +456,8 @@ export class RecordingService extends RecordingCapture {
    */
   remove(p: { recordingIds: string[]; what: RecordingRemoval }): RecordingRemoved {
     const rows = [...new Set(p.recordingIds)].map((id) => this.row(id));
-    const holds = this.s.service<RetentionHolds>(RETENTION_HOLDS_PORT, () => ({ reason: () => null }));
     for (const r of rows) {
-      const held = holds.reason(r.project_id);
+      const held = this.holdOf(r.project_id);
       if (held !== null) throw new PosError('FORBIDDEN', `Ce projet est gelé (motif : ${held}) : dégelez-le dans « Durées de conservation » avant de supprimer un enregistrement. Rien n’a été supprimé.`);
       if (readTranscriptionRun(r.id) || [...this.transcribing].some((x) => x.recordingId === r.id)) throw new PosError('CONFLICT', `Une transcription de « ${r.file_name} » est en cours : annulez-la, ou attendez sa fin, puis recommencez. Rien n’a été supprimé.`);
     }

@@ -2,6 +2,7 @@
 import { useState } from 'react';
 import type { ImportBatch, ImportBatchDetail, ImportOutcome } from '../../../core/contracts/api/imports';
 import { call, toApiError, type ApiError } from '../../api/client';
+import { useQuery } from '../../api/hooks';
 import { Badge, Button, ErrorBanner, FormField, Modal, formatDateTime } from '../../components/ui';
 import { plural } from '../../components/text';
 import { useToast } from '../../components/toast';
@@ -172,6 +173,9 @@ export function revertText(batch: ImportBatch): string[] {
       ? plural(created, 'document créé par ce lot sera supprimé avec ses versions', 'documents créés par ce lot seront supprimés avec leurs versions')
       : plural(created, 'élément créé par ce lot sera supprimé', 'éléments créés par ce lot seront supprimés');
     out.push(`${removed}. La rubrique « Éléments supprimés » de la Fiche projet permet de tout restaurer.`);
+    // Annoncé à part, en tête de la fenêtre (`RevertDialog`) : ici, ce que deviennent les sous-éléments ajoutés à la main.
+    const detached = batch.revertible.detached ?? 0;
+    if (detached > 0) out.push(`${plural(detached, 'sous-élément ajouté depuis restera, sans son élément parent', 'sous-éléments ajoutés depuis resteront, sans leur élément parent')}.`);
   }
   if (batch.board) out.push(`Le tableau « ${batch.board.name} » quittera le menu, et les étiquettes venues avec lui seront retirées, sauf ce qui sert encore à d’autres éléments.`);
   else if (!documents) {
@@ -184,27 +188,38 @@ export function revertText(batch: ImportBatch): string[] {
     }
     out.push(
       'Les liens entre tâches et la référence de planning créés par ce lot, s’il y en a, seront retirés.',
-      'Un avancement, une date imposée ou un lien que quelqu’un a changé depuis l’import reste tel quel.',
+      ...(updated > 0 ? ['Sur un élément mis à jour, un avancement, une date imposée ou un lien que quelqu’un a changé depuis l’import reste tel quel.'] : []),
       ...kept,
     );
   }
   return [...out, 'L’annulation est tracée dans l’historique.'];
 }
 
-function RevertDialog({ batch, onClose, onDone }: { batch: ImportBatch; onClose: () => void; onDone: (d: ImportBatchDetail) => void }) {
+/** Travail ajouté depuis l'import, emporté avec les éléments créés (D-1442) ; `null` : rien. */
+export const addedSentence = (batch: Pick<ImportBatch, 'revertible'>): string | null => {
+  const added = batch.revertible.added ?? [];
+  return added.length > 0 ? `Du travail a été ajouté depuis sur ces éléments et partira avec eux : ${added.join(', ')}.` : null;
+};
+
+function RevertDialog({ batch: listed, onClose, onDone }: { batch: ImportBatch; onClose: () => void; onDone: (d: ImportBatchDetail) => void }) {
   const [reason, setReason] = useState('');
   const [error, setError] = useState<ApiError | null>(null);
   const [busy, setBusy] = useState(false);
   const toast = useToast();
+  // Relu à l'ouverture de la fenêtre : la liste peut dater d'avant un commentaire ou un temps saisi.
+  const fresh = useQuery(() => call('imports.get', { id: listed.id }), [listed.id]);
+  const batch = fresh.data ?? listed;
+  const added = addedSentence(batch);
   const submit = async () => {
     setBusy(true);
     setError(null);
     try {
-      const d = await call('imports.revert', { id: batch.id, reason });
+      const d = await call('imports.revert', { id: batch.id, reason, ...(batch.revertible.added ? { added: batch.revertible.added } : {}), ...(batch.revertible.detached ? { detached: batch.revertible.detached } : {}) });
       toast.success('Lot d’import annulé.');
       onDone(d);
     } catch (e) {
       setError(toApiError(e));
+      fresh.reload();
     } finally {
       setBusy(false);
     }
@@ -216,12 +231,17 @@ function RevertDialog({ batch, onClose, onDone }: { batch: ImportBatch; onClose:
       footer={
         <>
           <Button onClick={onClose}>Fermer</Button>
-          <Button variant="danger" disabled={busy || !reason.trim()} onClick={() => void submit()}>
+          <Button variant="danger" disabled={busy || fresh.loading || !reason.trim()} onClick={() => void submit()}>
             Annuler le lot
           </Button>
         </>
       }
     >
+      {added && (
+        <p className="banner banner-warning" role="status" data-imports="travail-ajoute">
+          {added}
+        </p>
+      )}
       {revertText(batch).map((text) => (
         <p key={text}>{text}</p>
       ))}
