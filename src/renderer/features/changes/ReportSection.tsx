@@ -78,6 +78,8 @@ export interface Preview {
   change: ChangeRow;
   plan: ReportPlan;
   writes: ReportWrite[];
+  /** Référence de l'élément découpé que la demande concerne, pour chacun de ses sous-éléments repoussés. */
+  splitRefs: ReadonlyMap<string, string>;
   kept: { ref: string; why: G.KeptWhy | { text: string } }[];
   /** Dates imposées et dates limites que le report ferait dépasser, par élément. */
   broken: { id: string; text: string }[];
@@ -92,7 +94,7 @@ export function buildPreview(data: ReportData, change: ChangeRow, affects: reado
   const rowDays = reportRowDays(data);
   const affected = affects.filter((l) => l.fromId === change.id).map((l) => l.toId);
   const plan = reportPlanOf(data, { approved: change.status === 'approved', delay: change.delay }, affected, rowDays);
-  if (plan.status !== 'ok' || !data.team) return { change, plan, writes: [], kept: [], broken: [], note: null };
+  if (plan.status !== 'ok' || !data.team) return { change, plan, writes: [], splitRefs: new Map(), kept: [], broken: [], note: null };
   const byId = new Map<string, Item>(data.items.map((i) => [i.id, i]));
   const refOf = (id: string) => byId.get(id)?.ref ?? G.OTHER_PROJECT_END;
   const w = reportWrites(data.def, plan.steps, (id) => byId.get(id), rowDays, data.team.calendar);
@@ -101,6 +103,7 @@ export function buildPreview(data: ReportData, change: ChangeRow, affects: reado
     change,
     plan,
     writes: w.writes,
+    splitRefs: new Map(plan.steps.flatMap((s) => (s.within === undefined ? [] : [[s.id, refOf(s.within)] as const]))),
     kept,
     broken: planWarnings(data, plan),
     note: daysNote(plan.steps),
@@ -140,7 +143,7 @@ export function ReportPreview({ preview, busy, onConfirm, onClose }: { preview: 
                         <td>
                           <span className="ref">{w.ref}</span> {w.title}
                         </td>
-                        <td>{w.direct ? 'concerné par la demande' : 'successeur'}</td>
+                        <td>{!w.direct ? 'successeur' : preview.splitRefs.has(w.item.id) ? `sous-élément de ${preview.splitRefs.get(w.item.id)}, concerné par la demande` : 'concerné par la demande'}</td>
                         <td data-col="jours">{days(w.days)}</td>
                         <td data-col="dates">
                           {step ? stepDates(step) : ''}

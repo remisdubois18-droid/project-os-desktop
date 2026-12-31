@@ -8,6 +8,8 @@
  * - l'impact est compté en **jours de travail** (question 5 au propriétaire, proposition prudente) ;
  * - chaque élément concerné (lien `changes.affects`), non terminé, non annulé et daté, est repoussé (début et échéance ensemble ; un jalon d'un bloc) de
  *   ce nombre de jours de travail **de son calendrier** (personne en charge, sinon l'équipe, résolu à l'écran et passé en données) ;
+ * - un élément concerné **découpé en sous-éléments** suit leurs dates : ce sont ses sous-éléments encore à faire qui sont repoussés, jamais ses dates
+ *   propres (D-1465, même règle que le Gantt) ; s'ils sont tous finis, rien ne bouge et c'est dit ;
  * - ses successeurs suivent la règle de GANTT-LIENS : `planSuccessorShift` (`core/domain/successor-shift.ts`), importé tel quel, **appelé en boucle**
  *   sur chaque élément concerné repoussé (le plan ne prend qu'une tâche bougée) ; un élément atteint plusieurs fois prend **le plus grand
  *   repoussement** (chaque plan respecte ses liens et un écart de lien croît avec le repoussement du successeur : le plus grand les respecte tous) ;
@@ -55,14 +57,19 @@ export interface ReportStep {
   mention: string | null;
   /** Élément concerné par la demande (sinon : successeur repoussé). */
   direct: boolean;
+  /** Élément concerné dont il est un sous-élément (D-1465) ; absent : concerné lui-même, ou successeur. */
+  within?: string;
   /** Ses demi-journées après le report (D-1368) ; absent : aucune à changer. */
   halves?: DayHalves | undefined;
 }
 
 export type ReportRefusal = 'not_approved' | 'unset' | 'unrated' | 'zero' | 'negative' | 'not_integer' | 'no_affected';
 
-/** `absent` : élément concerné qui n'est plus dans le projet (un lien « concerne » n'en sort jamais) : supprimé, ou hors de la copie tenue sur ce poste. */
-export type ReportKeptReason = KeptReason | 'absent';
+/**
+ * `absent` : élément concerné qui n'est plus dans le projet (un lien « concerne » n'en sort jamais) : supprimé, ou hors de la copie tenue sur ce poste ;
+ * `below_done` : élément concerné découpé dont tous les sous-éléments sont finis.
+ */
+export type ReportKeptReason = KeptReason | 'absent' | 'below_done';
 
 export type ReportPlan =
   | { status: 'ok'; days: number; steps: ReportStep[]; kept: { id: string; reason: ReportKeptReason }[] }
@@ -114,11 +121,20 @@ export function planChangeReport(a: ReportInput): ReportPlan {
   const take = (s: ReportStep) => {
     const known = steps.get(s.id);
     if (!known) steps.set(s.id, s);
-    else if (s.days > known.days) steps.set(s.id, { ...s, direct: known.direct || s.direct });
+    else if (s.days > known.days) steps.set(s.id, { ...s, direct: known.direct || s.direct, ...(known.within === undefined ? {} : { within: known.within }) });
   };
 
-  // 1. Les éléments concernés, chacun de n jours de travail de son calendrier.
+  // 1. Les éléments concernés, chacun de n jours de travail de son calendrier ; un élément découpé, par ses sous-éléments encore à faire (D-1465).
   const moved: MovedTask[] = [];
+  const pushOne = (t: ShiftTask, within?: string) => {
+    if (moved.some((m) => m.id === t.id)) return;
+    if (!dated(t)) return keep(t.id, 'no_dates');
+    const next = pushed(t.calendar ?? team, t, n.days);
+    if (next === null) return keep(t.id, 'out_of_range');
+    moved.push({ id: t.id, ...next });
+    take({ id: t.id, days: n.days, ...next, mention: t.mention ?? null, direct: true, ...(within === undefined ? {} : { within }) });
+  };
+  const split: string[] = [];
   for (const id of affected) {
     const t = byId.get(id);
     if (!t) {
@@ -129,27 +145,37 @@ export function planChangeReport(a: ReportInput): ReportPlan {
       keep(id, t.category);
       continue;
     }
-    if (!dated(t)) {
-      keep(id, 'no_dates');
-      continue;
-    }
-    const next = pushed(t.calendar ?? team, t, n.days);
-    if (next === null) {
-      keep(id, 'out_of_range');
-      continue;
-    }
-    moved.push({ id, ...next });
-    take({ id, days: n.days, ...next, mention: t.mention ?? null, direct: true });
+    const below = (a.bars?.get(id) ?? []).flatMap((x) => byId.get(x) ?? []);
+    // Sans sous-élément daté, il est à ses propres dates, comme dans le Gantt.
+    if (below.some(dated)) split.push(id);
+    else pushOne(t);
+  }
+  // Après les éléments nommés par la demande : l'un d'eux peut être un sous-élément d'un autre.
+  for (const id of split) {
+    const open = a.bars!.get(id)!.flatMap((x) => byId.get(x) ?? []).filter((t) => t.category !== 'done' && t.category !== 'cancelled');
+    if (open.length === 0) keep(id, 'below_done');
+    for (const t of open) pushOne(t, id);
   }
 
   // 2. Leurs successeurs : le plan de GANTT-LIENS, en boucle sur chaque élément concerné repoussé ; le plus grand repoussement l'emporte.
-  for (const m of moved) {
-    const plan = planSuccessorShift({ moved: m, tasks: a.tasks, links: a.links, ...(a.bars ? { bars: a.bars } : {}), calendar: team, max, ...(a.projectItemIds ? { projectItemIds: a.projectItemIds } : {}) });
+  const follow = (from: MovedTask | readonly MovedTask[]): Exclude<ReportPlan, { status: 'ok' }> | null => {
+    const plan = planSuccessorShift({ moved: from, tasks: a.tasks, links: a.links, ...(a.bars ? { bars: a.bars } : {}), calendar: team, max, ...(a.projectItemIds ? { projectItemIds: a.projectItemIds } : {}) });
     if (plan.status === 'cycle') return { status: 'cycle', ids: plan.ids };
     if (plan.status === 'too_many') return { status: 'too_many', max };
     if (plan.status === 'no_calendar') return { status: 'no_calendar' };
     for (const s of plan.shifts) take({ ...s, direct: false });
     for (const k of plan.kept) keep(k.id, k.reason);
+    return null;
+  };
+  for (const m of moved) {
+    const refusal = follow(m);
+    if (refusal) return refusal;
+  }
+  // Le début d'un élément découpé ne recule que si ses premiers sous-éléments reculent tous : ce qui le suit se lit une fois déplacés tous les éléments
+  // que la demande déplace. Eux seuls : une suivante déjà repoussée n'est pas encore à sa place.
+  if (moved.length > 1) {
+    const refusal = follow([...steps.values()].filter((s) => s.direct).map(({ id, start, end, halves }) => ({ id, start, end, ...(halves ? { halves } : {}) })));
+    if (refusal) return refusal;
   }
 
   // 3. Borne sur le total du report.

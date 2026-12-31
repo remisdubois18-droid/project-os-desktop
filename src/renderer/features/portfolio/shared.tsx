@@ -89,7 +89,7 @@ function EndCell({ end, currentProjectId, onItem, menu }: { end: DependencyEnd; 
     );
   }
   const here = end.projectId === currentProjectId;
-  const dates = [end.start ? `début ${formatDateFr(end.start)}` : null, end.due ? `échéance ${formatDateFr(end.due)}` : null].filter(Boolean).join(', ');
+  const dates = [end.start ? `début ${formatDateFr(end.start)}` : null, end.due ? `${end.fromSubItems ? 'fin' : 'échéance'} ${formatDateFr(end.due)}` : null].filter(Boolean).join(', ');
   // Élément du projet ouvert : le menu commun, posé par l'onglet. Celui d'un autre projet s'ouvre et se copie seulement.
   const carrier = here
     ? { 'data-item-id': end.itemId }

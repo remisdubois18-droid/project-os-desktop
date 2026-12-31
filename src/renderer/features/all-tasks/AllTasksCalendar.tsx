@@ -10,6 +10,7 @@ import { dayMark, type DayMark } from '../../../core/domain/day-marks';
 import { findType } from '../../../core/domain/method-model';
 import { typesShown } from '../../../core/domain/all-tasks';
 import { dayLongName } from '../../../core/domain/calendar-weeks';
+import { projectSpans } from '../../../core/domain/wbs-rollup';
 import { itemReadOnlyReason, itemWritable } from '../../../core/domain/project-writable';
 import { projectPrefix, qualifiedRef } from '../../../core/domain/qualified-ref';
 import { call } from '../../api/client';
@@ -22,6 +23,7 @@ import { useCalendarMove, type CalendarMove } from '../projects/calendar-move/us
 import { CalendarDayDialog, useDayDialogFocus } from '../projects/views/CalendarDayDialog';
 import { CalendarArrows, CalendarGrid, CalendarModes, CalendarTitle, entriesOfDay, listDays, placeEntry, type PlacedEntry } from '../projects/views/CalendarGrid';
 import { CalendarList, DayAdd } from '../projects/views/CalendarParts';
+import { PARENT_FIXED } from '../projects/gantt/gantt-messages';
 import { createItem, type GanttCall, type GanttUndo } from '../projects/gantt/gantt-write';
 import { addFields, addTypes, addedText, oneDay, placesFor, type AddDays, type AddPlace } from '../projects/views/calendar-add';
 import { NO_RANGE_TYPE, addName } from '../projects/views/calendar-messages';
@@ -82,15 +84,19 @@ export function AllTasksCalendar({ projects, everyProject, today, tools, onOpen,
   const moreSelector = useCallback((iso: string) => `[data-date="${iso}"] .calendar-more`, []);
   useDayDialogFocus(openDay, modeButton, moreSelector);
 
-  const { entries, owners, late, blocked, undated } = useMemo(() => {
+  const { entries, owners, late, blocked, undated, split } = useMemo(() => {
     const entries: PlacedEntry[] = [];
     const owners = new Map<string, ProjectTasks>();
     const late = new Set<string>();
     const blocked = new Map<string, string>();
     let undated = 0;
-    for (const owner of projects)
+    /** Éléments découpés : aux dates de leurs sous-éléments, comme dans le calendrier de leur projet (D-1466). */
+    const split = new Set<string>();
+    for (const owner of projects) {
+      const spans = projectSpans(owner.def, owner.items);
+      for (const id of spans.parentIds) split.add(id);
       for (const task of owner.tasks) {
-        const entry = placeEntry(owner.def, named(owner, task.item));
+        const entry = placeEntry(owner.def, named(owner, task.item), spans.rolled(task.item) ? spans : undefined);
         if (!entry) {
           undated += 1;
           continue;
@@ -100,9 +106,10 @@ export function AllTasksCalendar({ projects, everyProject, today, tools, onOpen,
         if (task.late) late.add(entry.id);
         if (task.blocked !== null) blocked.set(entry.id, task.blocked);
       }
+    }
     // Un même jour : les blocages, puis les retards, puis projet par projet.
     const rank = ({ id }: PlacedEntry) => (blocked.has(id) ? 0 : late.has(id) ? 1 : 2);
-    return { entries: entries.sort((a, b) => rank(a) - rank(b)), owners, late, blocked, undated };
+    return { entries: entries.sort((a, b) => rank(a) - rank(b)), owners, late, blocked, undated, split };
   }, [projects]);
   const ownerOf = (item: Item): ProjectTasks => owners.get(item.id)!;
 
@@ -243,6 +250,7 @@ export function AllTasksCalendar({ projects, everyProject, today, tools, onOpen,
       </>
     );
   };
+  const fixed = { why: (item: Item) => (isWritable(item) && split.has(item.id) ? PARENT_FIXED : null), say: setRefused };
   // Ouverte depuis « +N autres », la fiche y ramène.
   const open = (item: Item) => onOpen(ownerOf(item).project.id, item.id, openDay !== null ? moreSelector(openDay) : undefined);
   const common = { defOf: (item: Item) => ownerOf(item).def, late, blocked, today };
@@ -265,7 +273,7 @@ export function AllTasksCalendar({ projects, everyProject, today, tools, onOpen,
           {mode === 'list' ? (
             <CalendarList {...common} tintOf={colorOf} days={listDays(entries, anchor).map((d) => ({ ...d, mark: markOf(d.iso) }))} before={projectOf} onOpen={open} />
           ) : (
-            <CalendarGrid {...common} tintOf={colorOf} mode={mode} anchor={anchor} entries={entries} markOf={markOf} move={move} markBefore={projectOf} add={addIn} onRange={canAdd ? pickDays : undefined} picked={adding} onOpen={open} onMore={setOpenDay} />
+            <CalendarGrid {...common} tintOf={colorOf} mode={mode} anchor={anchor} entries={entries} markOf={markOf} move={move} fixed={fixed} markBefore={projectOf} add={addIn} onRange={canAdd ? pickDays : undefined} picked={adding} onOpen={open} onMore={setOpenDay} />
           )}
         </>
       )}

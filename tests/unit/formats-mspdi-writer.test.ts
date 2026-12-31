@@ -88,6 +88,16 @@ describe('export en XML de projet', () => {
     expect(mspdiXml({ name: '', title: '', tasks: [task({ uid: '1', wbs: '1.1', outlineNumber: '1.1', outlineLevel: 2 })], resources: [] })).toContain('<Name>Tâche 1</Name><WBS>1.1</WBS><OutlineNumber>1.1</OutlineNumber><OutlineLevel>2</OutlineLevel>');
   });
 
+  it('jalon : un instant, le soir ou à l’heure du fichier ; un « jalon » qui dure garde son début (D-1468)', () => {
+    const day = { start: '2027-03-01', finish: '2027-03-01', milestone: true, durationHours: 0 };
+    const hoursOf = (o: Partial<MspdiTask>) => /<Start>(.*?)<\/Start><Finish>(.*?)<\/Finish>/.exec(mspdiXml({ name: '', title: '', tasks: [task({ uid: '1', ...day, ...o })], resources: [] }))!.slice(1).map((x) => x.slice(5));
+    expect(hoursOf({})).toEqual(['03-01T17:00:00', '03-01T17:00:00']);
+    expect(hoursOf({ durationHours: null })).toEqual(['03-01T17:00:00', '03-01T17:00:00']);
+    expect(hoursOf({ scheduling: { constraint: null, deadline: null, halves: { start: false, end: true } } })).toEqual(['03-01T12:00:00', '03-01T12:00:00']);
+    expect(hoursOf({ startTime: '08:00', finishTime: '08:00' })).toEqual(['03-01T08:00:00', '03-01T08:00:00']);
+    expect(hoursOf({ finish: '2027-03-03', durationHours: 24, startTime: '08:00', finishTime: '17:00' })).toEqual(['03-01T08:00:00', '03-03T17:00:00']);
+  });
+
   it('durées MPX', () => {
     expect([mpxDurationHours('5d'), mpxDurationHours('2.5d'), mpxDurationHours('1w'), mpxDurationHours('30m'), mpxDurationHours('1mo'), mpxDurationHours('3ed'), mpxDurationHours('?')]).toEqual([40, 20, 40, 0.5, 160, 24, null]);
   });

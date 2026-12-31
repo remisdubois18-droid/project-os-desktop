@@ -67,7 +67,7 @@ interface StateEvent {
   correlation_id: string | null;
 }
 
-interface ItemRow {
+export interface ItemRow {
   id: string;
   project_id: string;
   type_key: string;

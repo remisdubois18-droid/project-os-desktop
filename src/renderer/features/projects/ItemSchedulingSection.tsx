@@ -9,13 +9,14 @@ import type { Item, Link } from '../../../core/contracts/entities';
 import type { MethodDefinition } from '../../../core/contracts/method';
 import { dateDrivers, type DateDrivers, type DriverLink, type LatestPlace } from '../../../core/domain/date-drivers';
 import { formatDateFr, toIsoDate } from '../../../core/domain/dates';
-import { halvesOver, halvesText, WHOLE_DAYS, type DayHalves } from '../../../core/domain/day-halves';
+import { halvesText, shownOn, WHOLE_DAYS, type DayHalves } from '../../../core/domain/day-halves';
 import { effectiveTiming, isMilestoneType, timingLong, type TimedTask } from '../../../core/domain/link-timing';
 import { stateCategory } from '../../../core/domain/method-model';
 import { codedRef, withProjectCode } from '../../../core/domain/qualified-ref';
 import { checkScheduling, CONSTRAINT_LABELS, CONSTRAINT_TYPES, hasScheduling, needsDate, NO_CONSTRAINT_LABEL, schedulingOf, storedScheduling, type ConstraintType, type TaskScheduling } from '../../../core/domain/task-constraint';
 import { leafPauses, pausesIn, pausesText } from '../../../core/domain/task-pauses';
 import { plural } from '../../../core/domain/text';
+import { projectSpans } from '../../../core/domain/wbs-rollup';
 import { planningSpan } from '../../../core/domain/workday-spans';
 import type { WorkCalendar } from '../../../core/domain/workdays';
 import { DEPENDENCY_KIND, REPLACEMENT_END_LABEL, timedTaskOf } from '../../../core/portfolio/dependencies';
@@ -101,7 +102,9 @@ async function readElsewhere(link: Link, projectId: string): Promise<Predecessor
     const here = item.projectId === projectId;
     const name = { ref: here ? item.ref : codedRef(withProjectCode(project), item.ref), title: item.title, ...(here ? {} : { project: project.name }) };
     if (item.deletedAt || project.deletedAt) return { ...name, span: null, out: 'deleted' };
-    return { ...name, ...(await placeOf(item, method.definition, timedTaskOf(item, method.definition), await readDays(item.projectId))) };
+    // Ce lien n'est contrôlé nulle part dans ce planning : un élément découpé finit avec ses sous-éléments, il faut donc lire son projet.
+    const [days, items] = await Promise.all([readDays(item.projectId), call('items.list', { projectId: item.projectId })]);
+    return { ...name, ...placeOf(item, method.definition, timedTaskOf(item, method.definition, projectSpans(method.definition, items)), days) };
   } catch {
     return { ref: '', title: '', span: null, out: 'unread' };
   }
@@ -145,12 +148,7 @@ export async function readWhy(item: Item, def: MethodDefinition, projectItems: r
   const items = projectItems.filter((i) => !i.deletedAt).map((i) => (i.id === item.id ? item : i));
   const byId = new Map(items.map((i) => [i.id, i]));
   // Un parent est à la période de ses sous-éléments, comme dans le planning.
-  const spanOf = (i: Item): TimedTask | null => {
-    const spans = items.filter((c) => c.parentId === i.id).flatMap((c) => spanOf(c) ?? []);
-    if (spans.length === 0) return timedTaskOf(i, def);
-    const bar = { start: spans.map((x) => x.start).sort()[0]!, end: spans.map((x) => x.end).sort().at(-1)! };
-    return { ...bar, milestone: false, halves: halvesOver(spans, bar) };
-  };
+  const spans = projectSpans(def, items);
   // Les liens « fin → début » et « début → début » d'un parent valent pour ses sous-éléments (D-329).
   const parents: Item[] = [];
   for (let p = item.parentId ? byId.get(item.parentId) : undefined; p && !parents.includes(p); p = p.parentId ? byId.get(p.parentId) : undefined) parents.push(p);
@@ -162,7 +160,7 @@ export async function readWhy(item: Item, def: MethodDefinition, projectItems: r
       const timing = effectiveTiming({ type: l.dependencyType, lag: l.lagDays });
       if ((l.fromId !== item.id && !via) || (via && timing.type !== 'fs' && timing.type !== 'ss')) return [];
       const pred = byId.get(l.toId);
-      const read = pred ? Promise.resolve<Predecessor>({ ref: pred.ref, title: pred.title, ...placeOf({ ...pred, pauses: pausesOf(pred.id) }, def, spanOf(pred), projectDays) }) : readElsewhere(l, item.projectId);
+      const read = pred ? Promise.resolve<Predecessor>({ ref: pred.ref, title: pred.title, ...placeOf({ ...pred, pauses: pausesOf(pred.id) }, def, timedTaskOf(pred, def, spans), projectDays) }) : readElsewhere(l, item.projectId);
       return [read.then((p): DriverLink => ({ ...p, ...timing, ...(via ? { via: via.ref } : {}) }))];
     }),
   );
@@ -180,7 +178,10 @@ interface Draft {
 const schedulingIn = (d: Draft): TaskScheduling & { halves: DayHalves } => ({ constraint: d.type === '' ? null : { type: d.type, date: needsDate(d.type) ? d.date || null : null }, deadline: d.deadline || null, halves: d.halves });
 
 export function ItemSchedulingSection({ item, def, items, readOnly = false }: { item: Item; def: MethodDefinition; items: readonly Item[]; /** Fiche en consultation : ce qui est imposé et pourquoi, sans rien changer. */ readOnly?: boolean }) {
-  const now = schedulingOf(item);
+  const span = planningSpan(def, item);
+  const stored = schedulingOf(item);
+  // Raccourcie à un seul jour, une tâche « après-midi → midi » n'a plus de demi-journée : ses deux marques ne se montrent plus, et partent au prochain enregistrement (PN-07).
+  const now = span ? storedScheduling({ ...stored, halves: shownOn(span, stored.halves) }) : stored;
   const [draft, setDraft] = useState<Draft | null>(null);
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState('');
@@ -226,7 +227,6 @@ export function ItemSchedulingSection({ item, def, items, readOnly = false }: { 
   if (!showsScheduling(def, item)) return null;
   const parent = items.some((i) => i.parentId === item.id && !i.deletedAt);
   const milestone = isMilestoneType(def, item.typeKey);
-  const span = planningSpan(def, item);
   const oneDay = span !== null && span.start === span.end;
   return (
     <section ref={section} data-testid="item-scheduling" aria-label={SCHEDULING_TITLE}>
