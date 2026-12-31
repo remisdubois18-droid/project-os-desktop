@@ -12,6 +12,7 @@ import { Sign, StatusIcon } from './icons';
 import { modalOpen, restoreFocus } from './ui';
 import { lastGestures, type UndoOutcome, type UndoOwner } from './undo/last-gestures';
 import './toast-actions.css';
+import './toast-place.css';
 
 /** Geste porté par une notification (NOV-19, ERG-05). */
 export interface ToastAction {
@@ -244,6 +245,19 @@ export function toastsWidthBeside(dialogRight: number | null, viewWidth: number)
   return free >= BESIDE_MIN_WIDTH ? free : null;
 }
 
+/** Place libre au-dessus d'un dialogue, à partir de laquelle une annonce d'une ligne y tient. */
+const LINE_HEIGHT = 40;
+
+/**
+ * Annonce posée au-dessus du dialogue ouvert, sur une ligne, hors de ses boutons (UXE-19) : seulement une annonce seule, courte et sans détail.
+ * Une erreur ou une suite d'annonces garde sa place d'avant. Fonction pure, essayée seule.
+ */
+export function toastFitsAbove(toasts: readonly Pick<Toast, 'tone' | 'title' | 'lines' | 'actions'>[], dialogTop: number | null): boolean {
+  const [only, second] = toasts;
+  if (dialogTop === null || dialogTop < LINE_HEIGHT + 4 || !only || second || only.tone === 'error' || (only.lines?.length ?? 0) > 0) return false;
+  return only.title.length + (only.actions ?? []).reduce((n, a) => n + a.label.length + 2, 0) <= 80;
+}
+
 /** Cadre du dernier élément qui répond au sélecteur (le dialogue du dessus est le dernier ouvert), ou `null`. */
 function lastRect(selector: string): DOMRect | null {
   const all = document.querySelectorAll(selector);
@@ -254,22 +268,42 @@ function lastRect(selector: string): DOMRect | null {
  * Tient la zone des notifications à côté du dialogue ouvert, sinon au-dessus de son pied, tant qu'une notification est affichée : recalcul à
  * l'ouverture ou à la fermeture d'un dialogue, quand son contenu change et quand la fenêtre change de taille.
  */
-function useClearOfDialog(zone: { current: HTMLDivElement | null }, active: boolean): void {
+function useClearOfDialog(zone: { current: HTMLDivElement | null }, toasts: readonly Toast[]): void {
+  const active = toasts.length > 0;
   const [bottom, setBottom] = useState<number | null>(null);
   const [beside, setBeside] = useState<number | null>(null);
+  /** Au-dessus du dialogue. */
+  const [above, setAbove] = useState(false);
+  /** Fiche ouverte à côté de la page : l'annonce reste sur la page. */
+  const [right, setRight] = useState<number | null>(null);
+  const now = useRef(toasts);
+  now.current = toasts;
   useLayoutEffect(() => {
     if (!active || typeof window === 'undefined') {
       setBottom(null);
       setBeside(null);
+      setAbove(false);
+      setRight(null);
       return;
     }
     let frame = 0;
     const measure = () => {
       frame = 0;
-      const free = toastsWidthBeside(lastRect('.modal-backdrop .modal')?.right ?? null, window.innerWidth);
+      const dialog = lastRect('.modal-backdrop:not(.is-aside) .modal');
+      const sheet = dialog ? null : lastRect('.modal-backdrop.is-aside .modal');
+      const left = sheet ? toastsWidthBeside(0, sheet.left) : null;
+      setRight(sheet && left !== null ? Math.round(window.innerWidth - sheet.left + TOASTS_GAP) : null);
+      if (left !== null) {
+        setBeside(left);
+        setBottom(null);
+        return setAbove(false);
+      }
+      const free = toastsWidthBeside((dialog ?? sheet)?.right ?? null, window.innerWidth);
+      const over = free === null && toastFitsAbove(now.current, dialog?.top ?? null);
       const width = zone.current?.getBoundingClientRect().width ?? 0;
       setBeside(free);
-      setBottom(free !== null ? null : toastsBottomAbove(lastRect('.modal-backdrop .modal-footer'), { width: window.innerWidth, height: window.innerHeight }, width));
+      setAbove(over);
+      setBottom(free !== null || over ? null : toastsBottomAbove(lastRect('.modal-backdrop .modal-footer'), { width: window.innerWidth, height: window.innerHeight }, width));
     };
     const later = () => {
       if (frame === 0) frame = window.requestAnimationFrame(measure);
@@ -283,14 +317,16 @@ function useClearOfDialog(zone: { current: HTMLDivElement | null }, active: bool
       window.removeEventListener('resize', later);
       if (frame !== 0) window.cancelAnimationFrame(frame);
     };
-  }, [active, zone]);
+  }, [active, toasts, zone]);
   useLayoutEffect(() => {
     const el = zone.current;
     if (!el) return;
     el.style.maxWidth = beside === null ? '' : `min(420px, ${beside}px)`;
     el.style.bottom = bottom === null ? '' : `${bottom}px`;
     el.style.maxHeight = bottom === null ? '' : `max(80px, calc(100vh - ${bottom + TOASTS_GAP}px))`;
-  }, [bottom, beside, zone]);
+    el.style.right = right === null ? '' : `${right}px`;
+    el.classList.toggle('is-above-dialog', above);
+  }, [bottom, beside, right, above, zone]);
 }
 
 /**
@@ -302,7 +338,7 @@ export function ToastList({ toasts, onClose, onClear }: { toasts: Toast[]; onClo
   const hiddenErrors = new Set(errors.slice(0, Math.max(0, errors.length - MAX_SHOWN_ERRORS)).map((t) => t.id));
   const shown = toasts.filter((t) => !hiddenErrors.has(t.id));
   const zone = useRef<HTMLDivElement | null>(null);
-  useClearOfDialog(zone, toasts.length > 0);
+  useClearOfDialog(zone, toasts);
   // F8 mène au dernier avis ; le geste fait au clavier rend le focus à l'endroit d'avant, l'avis partant avec son bouton.
   const origin = useRef<HTMLElement | null>(null);
   useLayoutEffect(() => {

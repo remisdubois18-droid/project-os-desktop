@@ -12,8 +12,8 @@ import { APP_GESTURES, PROJECT_GESTURES } from '../features/search/gestures';
 export const NEW_MARKS_KEY = 'projectos.ui.new';
 /** Avant cette version, l'application ne signalait rien : un poste déjà utilisé part de là. */
 const BEFORE_MARKS = '0.10.10';
-/** Au-delà de ce nombre de versions qui ont apporté une nouveauté à signaler, une fonction jamais ouverte n'est plus nouvelle : le menu ne garde pas de point pour toujours. */
-const VERSIONS_SHOWN = 3;
+/** Seulement la dernière version qui a apporté une nouveauté à signaler (UXE-18) : avec trois, presque chaque ligne du menu avait son point, et rien ne ressortait. */
+const VERSIONS_SHOWN = 1;
 /** Un espace créé depuis plus longtemps a déjà servi sur une version d'avant. */
 const NEW_WORKSPACE_MS = 24 * 3600 * 1000;
 

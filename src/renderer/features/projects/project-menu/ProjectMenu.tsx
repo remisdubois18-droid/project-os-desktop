@@ -15,7 +15,7 @@
  */
 import { useEffect, useRef, useState } from 'react';
 import { MenuIcon, Sign } from '../../../components/icons';
-import { NewDot } from '../../../components/new-dot';
+import { NewDot, newTitle } from '../../../components/new-dot';
 import { seeTab, useNewMarks, useNewTabs } from '../../../shell/new-marks';
 import { meaningInLabel } from '../../../../core/ui/lexique';
 import './project-menu.css';
@@ -108,6 +108,8 @@ export function ProjectMenu<K extends string>({
             const open = g.tabs.some((t) => t.key === active);
             const current = open ? (single ? 'page' : 'true') : undefined;
             const folded = foldedTabs(g, active);
+            // Fonctions nouvelles de l'espace fermé ; ouvert, chaque rubrique porte la sienne.
+            const dots = single || !open ? g.tabs.flatMap((t) => fresh.get(t.key) ?? []) : undefined;
             return (
               <li key={g.key} className={open ? 'project-space open' : 'project-space'}>
                 <button
@@ -118,13 +120,13 @@ export function ProjectMenu<K extends string>({
                   data-rubriques={JSON.stringify(g.tabs.map((t) => ({ key: t.key, label: t.label })))}
                   {...(single ? { 'data-tab': single.key, 'data-rubrique': single.label } : {})}
                   {...(single ? {} : { 'aria-expanded': open, ...(open ? { 'aria-controls': `project-space-${g.key}` } : {}) })}
-                  title={g.purpose}
+                  title={newTitle(dots, g.purpose)}
                   // Reclic sur l'espace déjà ouvert : rien ne change (sa rubrique ouverte garde son point et sa saisie).
                   onClick={() => (single ? onChange(single.key) : open ? onChange(active) : onSpace(g))}
                 >
                   <MenuIcon entryKey={`projet:${g.key}`} />
                   <span className="nav-label">{g.label}</span>
-                  {(single || !open) && <NewDot of={g.tabs.flatMap((t) => fresh.get(t.key) ?? [])} />}
+                  <NewDot of={dots} />
                 </button>
                 {open && single && star}
                 {open && !single && (
@@ -137,7 +139,7 @@ export function ProjectMenu<K extends string>({
                           aria-current={t.key === active ? 'page' : undefined}
                           data-tab={t.key}
                           data-rubrique={t.label}
-                          title={meaningInLabel(t.label)}
+                          title={newTitle(fresh.get(t.key), meaningInLabel(t.label))}
                           onClick={() => onChange(t.key)}
                         >
                           <span className="nav-label">{t.label}</span>
@@ -153,7 +155,7 @@ export function ProjectMenu<K extends string>({
                           className="sidebar-link project-space-more"
                           data-testid="project-menu-more"
                           aria-expanded={more.includes(g.key)}
-                          title={folded.map((t) => t.label).join(', ')}
+                          title={newTitle(more.includes(g.key) ? undefined : folded.flatMap((t) => fresh.get(t.key) ?? []), folded.map((t) => t.label).join(', '))}
                           onClick={() => toggleMore(g.key)}
                         >
                           {more.includes(g.key) ? 'Voir moins' : `Voir ${folded.length} de plus`}
