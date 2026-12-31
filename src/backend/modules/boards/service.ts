@@ -12,6 +12,7 @@ import {
   compareFreeColumns,
   missingStatusColumns,
   validateColumnLabel,
+  BOARD_MAX_COLUMNS,
   validateNewColumns,
   type BoardModeInfo,
   type FreeColumn,
@@ -22,6 +23,8 @@ import { limitUnderMin } from '../../../core/domain/board-look';
 import { limitClearedSummary, limitProblem, limitSetSummary } from '../../../core/domain/board-limits';
 import { cardHasDoneBox, DONE_DELETED, DONE_NOT_ON_BOARD, DONE_ON_STEPS, doneSummary } from '../../../core/domain/board-done';
 import { findType } from '../../../core/domain/method-model';
+import { rankBetween } from '../../../core/domain/rank';
+import { foldText } from '../../../core/domain/text';
 import type { WorkspaceSession } from '../../workspace/session';
 import { startColumnId } from './migrations';
 import { readStatusChoice, statusLayout } from './status-choice';
@@ -226,6 +229,48 @@ export class BoardService {
       p.columns.forEach((c, i) => this.insertColumn(b, labels[i]!, c.rank, now, who));
       this.recordAdded(b, labels);
       return this.state(b);
+    });
+  }
+
+  /** Noms des colonnes en service, dans l'ordre, et colonnes que le tableau peut encore recevoir (les archivées comptent). */
+  columnRoom(projectId: string, viewKey: string): { names: string[]; free: number } {
+    const rows = this.s.db.all<{ label: string; archived: number }>(
+      `SELECT c.label, EXISTS (SELECT 1 FROM board_archived_columns a WHERE a.project_id = c.project_id AND a.view_key = c.view_key AND a.column_id = c.id) AS archived
+       FROM board_columns c WHERE c.project_id = ? AND c.view_key = ? ORDER BY c.rank, c.id`, projectId, viewKey);
+    return { names: rows.filter((r) => !Number(r.archived)).map((r) => r.label), free: Math.max(0, BOARD_MAX_COLUMNS - rows.length) };
+  }
+
+  /**
+   * Colonnes d'un tableau repris d'un autre outil (D-1530), aux noms d'origine et dans l'ordre ; une colonne du même nom est reprise. Avec `stateKey`, la
+   * colonne est celle de ce statut : y déplacer une carte change son statut. Rend la colonne de chaque entrée.
+   */
+  takeColumns(p: { projectId: string; viewKey: string; columns: readonly { label: string; stateKey: string | null }[] }): string[] {
+    return this.s.tx(() => {
+      const b = this.board(p.projectId, p.viewKey, true);
+      this.requireBoard(b);
+      const known = this.columnRows(b.project.id, b.view.key).sort((x, y) => compareFreeColumns(toFree(x), toFree(y)));
+      const archived = new Set(this.s.db.all<{ column_id: string }>('SELECT column_id FROM board_archived_columns WHERE project_id = ? AND view_key = ?', b.project.id, b.view.key).map((r) => r.column_id));
+      const before = known.filter((k) => !archived.has(k.id));
+      const now = this.s.now();
+      const who = this.s.actor.name;
+      const added: string[] = [];
+      let last = known.at(-1)?.rank ?? null;
+      const ids = p.columns.map((c) => {
+        const check = validateColumnLabel(c.label);
+        if (!check.ok) throw new PosError('VALIDATION', check.message);
+        const same = before.find((k) => foldText(k.label) === foldText(check.label));
+        if (same) return same.id;
+        const message = validateNewColumns(known.length, 1);
+        if (message) throw new PosError('VALIDATION', message);
+        const statusId = b.info.mode === 'fixed' && c.stateKey !== null ? startColumnId(b.project.id, b.view.key, c.stateKey) : null;
+        last = rankBetween(last, null);
+        const id = this.insertColumn(b, check.label, last, now, who, statusId !== null && !known.some((k) => k.id === statusId) ? statusId : undefined);
+        known.push({ id, project_id: b.project.id, view_key: b.view.key, label: check.label, rank: last });
+        added.push(check.label);
+        return id;
+      });
+      if (added.length) this.recordAdded(b, added);
+      return ids;
     });
   }
 

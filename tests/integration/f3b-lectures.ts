@@ -210,6 +210,7 @@ export const READ_METHODS: ReadonlySet<string> = new Set([
   'imports.mappings.list',
   'imports.odbStatus',
   'imports.preview',
+  'imports.previewBoard',
   'imports.scanDocuments',
   'items.availableTransitions',
   'items.get',

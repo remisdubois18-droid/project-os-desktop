@@ -8,6 +8,7 @@ import type { WorkspaceSession } from '../../workspace/session';
 import type { BackendModule, Handlers } from '../types';
 import { importsMigrations } from './migrations';
 import { ImportService } from './service';
+import { BoardImportService } from './board';
 import { accessStatus } from './access';
 import { odbStatus } from './odb';
 import { PosError } from '../../../core/contracts/errors';
@@ -27,6 +28,7 @@ export const importsModule: BackendModule = {
   createHandlers: (ctx): Handlers<keyof ImportsApi & string> => {
     const mappings = () => ctx.requireSession().service('imports.mappings', (x) => new SavedMappingService(x));
     const svc = () => service(ctx.requireSession(), ctx.requireSession);
+    const board = () => ctx.requireSession().service('imports.board', (x) => new BoardImportService(x));
     // MPXJ de remplacement déposé par la personne (LGPL-2.1 § 6, D-341) : dossier des réglages du poste.
     configureMppReplacement(ctx.app.opts?.settingsDir ?? null);
     return {
@@ -43,6 +45,8 @@ export const importsModule: BackendModule = {
       'imports.mappings.list': (p) => mappings().list(p.projectId, p.typeKey),
       'imports.mappings.save': (p) => mappings().save(p),
       'imports.mappings.delete': (p) => mappings().delete(p.projectId, p.id),
+      'imports.previewBoard': (p) => board().previewBoard(p),
+      'imports.executeBoard': (p) => board().executeBoard(p),
     };
   },
   replication: {
