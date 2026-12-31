@@ -81,7 +81,8 @@ Scenario 'R6 disque rempli pendant la copie' {
     $x = 'V:\Project OS'; Poser $V12 "/S /currentuser /D=$x"; $avant = Empreinte $x
     $p = Start-Process $V13 -ArgumentList "/S --updated /currentuser --force-run /D=$x" -PassThru; $null = $p.Handle
     $null = Jusqu { Test-Path -LiteralPath "$x\~pos-neuf\resources" } $p
-    $l = (Get-PSDrive V).Free - 30MB; fsutil file createnew V:\autre.bin $l | Out-Null; Dire "  reste $([int]((Get-PSDrive V).Free/1MB)) Mio"
+    for ($i = 0; $i -lt 40 -and -not (Test-Path V:\autre.bin); $i++) { fsutil file createnew V:\autre.bin ((Get-PSDrive V).Free - 40MB) | Out-Null } # la copie avance pendant ce temps : la taille lue peut déjà manquer
+    Verifier 'disque rempli pour de vrai' (Test-Path V:\autre.bin); Dire "  reste $([int]((Get-PSDrive V).Free/1MB)) Mio"
     Verifier 'l''installateur finit' ($p.WaitForExit(180000)); Verifier 'code 8' ($p.ExitCode -eq 8) "$($p.ExitCode)"
     Verifier 'ancienne version rouverte' (Ouverte $x 60); FermerAppli
     Verifier 'ancienne version identique, sans reste' ((Empreinte $x) -eq $avant)
