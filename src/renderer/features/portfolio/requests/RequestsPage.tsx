@@ -145,6 +145,10 @@ export function RequestsPage() {
       ) : (
         <>
           <div className="demand-toolbar">
+            <label htmlFor="demand-search" className="sr-only">
+              Rechercher une demande
+            </label>
+            <input id="demand-search" type="search" placeholder="Rechercher une demande" value={query} onChange={(e) => setQuery(e.target.value)} />
             <span role="group" aria-label="Présentation" className="view-choice">
               <Button size="sm" aria-pressed={view === 'list'} onClick={() => choose('list')}>
                 Liste
@@ -181,10 +185,6 @@ export function RequestsPage() {
                 </option>
               ))}
             </select>
-            <label htmlFor="demand-search" className="sr-only">
-              Rechercher une demande
-            </label>
-            <input id="demand-search" type="search" placeholder="Rechercher une demande" value={query} onChange={(e) => setQuery(e.target.value)} />
           </div>
           <p className="muted small demand-totals" role="status">
             {totalsText(shown, all.length)}

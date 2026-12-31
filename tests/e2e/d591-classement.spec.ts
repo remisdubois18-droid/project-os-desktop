@@ -69,7 +69,7 @@ test('ranger, retrouver et lier des documents', async () => {
   // Lien et retour.
   const related = page.getByTestId('documents-related');
   await related.getByRole('button', { name: 'Lier un document…' }).click();
-  await page.getByPlaceholder('Titre ou référence').fill('etude');
+  await page.getByPlaceholder('Rechercher', { exact: true }).fill('etude');
   await page.getByRole('dialog').getByRole('button', { name: /Étude de prix/ }).click();
   await expect(related.locator('[data-related="to"]')).toContainText('Étude de prix');
   await related.scrollIntoViewIfNeeded();

@@ -706,7 +706,7 @@ charge de chaque personne, avant et après. Les fins prévues des étapes ne bou
 
 ### Exporter le graphe des dépendances
 
-**Exporter le graphe (.vsdx)…** enregistre un dessin pour Visio, depuis la rubrique d’un projet ou la vue du portefeuille. Chaque élément
+**Exporter…**, au bout du titre, enregistre un dessin pour Visio (.vsdx), depuis la rubrique d’un projet ou la vue du portefeuille. Chaque élément
 est une forme ; une flèche va de l’élément attendu vers celui qui attend. Rangez le fichier hors du dossier de l’Espace de travail.
 
 ## Charge partagée

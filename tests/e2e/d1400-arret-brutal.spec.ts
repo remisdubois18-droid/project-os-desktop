@@ -92,7 +92,7 @@ test('sondage, analyse et modèle : repris là où ils s’écrivaient', async (
   let { app, page, projectId } = await debut(s);
 
   await ongletProjet(page, 'Sondages', { exact: true });
-  await page.getByRole('button', { name: 'Nouveau sondage' }).click();
+  await page.getByRole('button', { name: '+ Sondage' }).click();
   await page.getByRole('dialog').getByRole('button', { name: 'Créer le brouillon' }).click();
   await page.getByLabel('Consigne (facultatif)').fill(TEXTE);
   ({ app, page } = await panne(s, app, page, 'ui.waitingDrafts', TEXTE));

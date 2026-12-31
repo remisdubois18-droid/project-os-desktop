@@ -16,7 +16,7 @@ Un schéma est un document du projet. **Chaque enregistrement fait une nouvelle 
 ## Créer un schéma
 
 1. Dans le projet, ouvrez le volet **Documents**, puis la rubrique **Schémas**.
-2. Cliquez sur **Nouveau schéma**.
+2. Cliquez sur **+ Schéma**.
 3. Donnez un titre et choisissez la sorte de schéma.
 4. Choisissez un **Point de départ**, s’il est proposé : vide, des sections déjà posées, ou l’un de vos modèles.
 5. Si la méthode en a plusieurs, choisissez le **Type de document**.

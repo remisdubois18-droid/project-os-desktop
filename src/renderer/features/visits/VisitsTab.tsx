@@ -19,6 +19,7 @@ import { LateNote } from '../../components/overdue';
 import { CoverImage } from '../../components/CoverImage';
 import { formatDate } from '../../components/dates';
 import { rowGestureFocus } from '../../components/gesture-focus';
+import { MenuButton, type MenuEntry } from '../../components/Menu';
 import { KeyFigures } from '../../components/KeyFigures';
 import { useLateCount } from '../../components/late-days';
 import { MoreHelp } from '../../components/MoreHelp';
@@ -380,6 +381,11 @@ export function VisitsTab({ ctx }: { ctx: ProjectContext }) {
       {rows.length === 0 ? <p className="muted">{o.reserves.length === 0 ? 'Aucune réserve notée.' : show === 'late' ? 'Aucune réserve en retard.' : 'Toutes les réserves sont levées.'}</p> : <Reserves ctx={ctx} rows={rows} config={config} overview={o} by={grouping} today={today} onAsk={setAsked} />}
     </>
   );
+  /** Autres façons de noter une réserve : sous un seul bouton, pour garder les gestes principaux sur la ligne du titre (UXE-20). */
+  const others: MenuEntry[] = [];
+  const askFrom = (kind: 'spots' | 'phone') => () => setAsked({ kind, end: rowGestureFocus(document.activeElement as HTMLElement) });
+  if (newReserve && r.planField) others.push({ key: 'plan', label: 'Noter sur le plan…', onSelect: askFrom('spots') });
+  if (newReserve && newVisit && r.visitField) others.push({ key: 'phone', label: 'Noter avec un téléphone…', onSelect: askFrom('phone') });
   return (
     <section className="visits-tab" aria-labelledby="visits-title">
       <h2 id="visits-title" className="sr-only">
@@ -391,15 +397,12 @@ export function VisitsTab({ ctx }: { ctx: ProjectContext }) {
             + {name(r.typeKey)}
           </Button>
         )}
-        {newReserve && r.planField && (
-          <Button onClick={(e) => setAsked({ kind: 'spots', end: rowGestureFocus(e.currentTarget) })}>Noter sur le plan…</Button>
-        )}
         {newVisit && (
           <Button variant={newReserve ? 'secondary' : 'primary'} onClick={() => ctx.createItem(v.typeKey)}>
             + {name(v.typeKey)}
           </Button>
         )}
-        {newReserve && newVisit && r.visitField && <Button onClick={(e) => setAsked({ kind: 'phone', end: rowGestureFocus(e.currentTarget) })}>Noter avec un téléphone…</Button>}
+        {others.length > 1 ? <MenuButton label="Noter autrement" entries={others} testId="visits-other-ways" /> : others.map((o) => <Button key={o.key} onClick={o.onSelect}>{o.label}</Button>)}
         {total > 0 && <RegisterExportButton register="visits" project={ctx.project} />}
       </PageActions>
       <MoreHelp lead="Chaque réserve dit qui doit la lever, où elle est et pour quand.">

@@ -65,7 +65,7 @@ extensions, jours de travail.
 Cet export range une copie du Journal, ou une partie, dans un fichier chiffré.
 
 1. Posez vos filtres : seules les lignes trouvées seront exportées.
-2. Cliquez sur **Exporter en CSV…**, puis saisissez deux fois un mot de passe.
+2. Cliquez sur **Exporter…**, puis saisissez deux fois un mot de passe.
 3. Cliquez sur **Exporter** et choisissez où ranger le fichier.
 
 **À savoir :**
