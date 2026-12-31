@@ -78,7 +78,7 @@ import { SearchWindow } from './SearchWindow';
 import { PORTFOLIO_VIEWS, portfolioChoices } from '../features/portfolio/views';
 import type { FrameAct } from '../features/search/gestures';
 import { seeEntry, startNewMarks, useNewEntries } from './new-marks';
-import { NewDot } from '../components/new-dot';
+import { NewDot, newTitle } from '../components/new-dot';
 import { readProjectFavorite, useProjectFavorites } from './menu/project-favorites';
 import { otherDialogOpen, shortcutOpensSearch } from '../features/search/use-search';
 import { lazyScreen, preloadLazyScreens, preloadScreen } from '../components/lazy-screen';
@@ -425,7 +425,7 @@ export function WorkspaceLayout({ workspace }: { workspace: WorkspaceInfo }) {
   if (activeKey !== SHELL_KEYS.help) lastEntryBeforeHelp.current = activeKey;
   // Un favori n'est jamais marqué « page affichée » : sa place habituelle, dans les groupes, l'est déjà.
   const entryButton = (key: string, label: string, favorite = false, project?: string) => (
-    <button type="button" className={!favorite && markedKey === key ? 'nav-item active' : 'nav-item'} aria-current={!favorite && markedKey === key ? 'page' : undefined} onClick={() => openEntry(key)}>
+    <button type="button" className={!favorite && markedKey === key ? 'nav-item active' : 'nav-item'} aria-current={!favorite && markedKey === key ? 'page' : undefined} title={favorite ? undefined : newTitle(newOnes.get(key))} onClick={() => openEntry(key)}>
       <MenuIcon entryKey={project ? 'partie:projet' : key} />
       <span className="nav-label">
         {label}

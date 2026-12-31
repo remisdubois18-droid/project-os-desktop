@@ -306,7 +306,7 @@ Sauf dans **Complet**, des rubriques qui se ressemblent n’en font plus qu’un
 
 Dans un projet, cela vaut quand sa méthode a une liste nommée **Changements** ou **Livrables** qui montre tout. Une liste d’un autre nom, comme **Carnet de produit**, garde sa rubrique.
 
-Un point bleu à côté d’une rubrique signale une fonction nouvelle. Il part quand vous ouvrez cette rubrique. La case sous **Fonctions nouvelles**, dans **Apparence**, le coupe.
+Un point bleu à côté d’une rubrique signale une fonction de la dernière version. Posez la souris sur la ligne pour lire son nom. Le point part quand vous ouvrez cette rubrique. La case sous **Fonctions nouvelles**, dans **Apparence**, le coupe.
 
 La plupart des images de ce guide montrent le menu **Complet**. Le [Départ rapide](00-depart-rapide.md) montre **Groupes à ouvrir**. Avec **Groupes à ouvrir**, une rubrique que vous ne voyez pas est dans un groupe fermé. **Rechercher ou demander** l’ouvre aussi.
 

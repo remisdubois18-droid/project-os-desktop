@@ -1,0 +1,7 @@
+@layer apparence {
+/* UXE-19 : au-dessus du dialogue ouvert, l'annonce tient sur une ligne et ne couvre aucun de ses boutons. */
+.toasts.is-above-dialog { inset: 4px auto auto 50%; max-width: calc(100vw - 32px); transform: translateX(-50%); }
+.is-above-dialog > .toast { display: flex; align-items: center; gap: 10px; padding: 6px 40px 6px 12px; white-space: nowrap; }
+.is-above-dialog .toast-actions { flex-wrap: nowrap; margin: 0; }
+.is-above-dialog .toast-close { top: 5px; }
+}
