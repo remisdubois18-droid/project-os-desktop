@@ -398,6 +398,8 @@ export const READ_METHODS: ReadonlySet<string> = new Set([
   'vault.status',
   'workcal.get',
   'workcal.people',
+  // Jours changés par un collègue (D-1482) : lus dans les envois signés.
+  'workcal.inTeam',
   'workspace.cancelOpening',
   'workspace.close',
   'workspace.current',
