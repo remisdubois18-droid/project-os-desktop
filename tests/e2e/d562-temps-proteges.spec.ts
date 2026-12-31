@@ -139,7 +139,7 @@ test('plusieurs éléments à la corbeille, clôture, projet supprimé : la mêm
   await rubrique(page, 'Projets');
   await ouvrirProjet(page, 'Chantier');
   await ongletProjet(page, 'Actions', { exact: true });
-  await page.getByRole('checkbox', { name: 'Choisir toutes les lignes' }).check({ force: true });
+  await page.getByRole('checkbox', { name: 'Choisir toutes les lignes' }).check();
   await page.getByTestId('list-bulk-more').click();
   await page.getByRole('menuitem', { name: 'Mettre à la corbeille…' }).click();
   const question = page.getByRole('dialog', { name: 'Mettre à la corbeille' });

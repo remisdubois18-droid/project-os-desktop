@@ -13,6 +13,7 @@ import { cadrer, CAMILLE, creerMesProjets, HUGO, INES, jour, NADIA, reposer } fr
 import { ongletProjet } from './helpers/onglets-projet';
 import { photoGuide } from './helpers/photo-guide';
 import { appelPont } from './helpers/pont';
+import { cocher } from './helpers/cocher';
 
 /** Jour à `n` jours d'aujourd'hui ; un samedi ou un dimanche devient le vendredi d'avant. */
 const jourOuvre = (n: number): string => {
@@ -158,7 +159,7 @@ test('images du guide : la liste, la fiche, les gestes en lot, l’arbre, les po
     await page.getByTestId('kanban-filter-clear').click();
     await page.getByTestId('item-colors-open').click();
     await reglage.getByRole('button', { name: 'Ajouter une couleur' }).click();
-    await reglage.getByRole('radio', { name: 'Rouge' }).check({ force: true });
+    await cocher(reglage.getByRole('radio', { name: 'Rouge' }));
     await reglage.getByRole('button', { name: 'Ajouter une condition' }).click();
     await reglage.getByLabel('Condition 1 : information').selectOption({ label: 'Priorité' });
     await reglage.getByRole('checkbox', { name: 'Haute', exact: true }).check();

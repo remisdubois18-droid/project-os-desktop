@@ -74,7 +74,7 @@ test('liste : terminer, modifier sur place, gestes groupés, groupes, vue gardé
   await expect.poll(async () => (await get(c)).state).toBe('en_cours');
 
   // Choisir les trois lignes, décaler les échéances de deux jours : celle sans échéance est dite.
-  await page.getByRole('checkbox', { name: 'Choisir toutes les lignes' }).check({ force: true });
+  await page.getByRole('checkbox', { name: 'Choisir toutes les lignes' }).check();
   const bar = page.getByTestId('list-bulk');
   await expect(bar).toContainText('3 lignes choisies');
   await shot(page, 'd561-lignes-choisies');

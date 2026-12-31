@@ -110,7 +110,7 @@ test('plusieurs échéances avancées d’un coup : le nombre se lit, et la rais
   const late = await make('Commander le matériel', { debut: addDays(today, 3), echeance: addDays(today, 5) });
   const fine = await make('Prévenir les services', { echeance: addDays(today, 9) });
   await ongletProjet(page, 'Actions', { exact: true });
-  await page.getByRole('checkbox', { name: 'Choisir toutes les lignes' }).check({ force: true });
+  await page.getByRole('checkbox', { name: 'Choisir toutes les lignes' }).check();
   await page.getByTestId('list-bulk').getByRole('button', { name: 'Changer l’échéance…' }).click();
   const dialog = page.getByRole('dialog');
   await dialog.getByRole('radio', { name: 'Décaler' }).check();

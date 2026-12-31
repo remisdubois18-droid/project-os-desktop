@@ -8,6 +8,7 @@ import { lisibleClairEtSombre } from './helpers/accessibilite';
 import { rubrique } from './helpers/espaces';
 import { ongletProjet } from './helpers/onglets-projet';
 import { api, setupFree } from './helpers/t6-colonnes';
+import { cocher } from './helpers/cocher';
 
 const fiche = (page: Page) => page.getByRole('dialog');
 const titre = (page: Page) => fiche(page).locator('#item-title');
@@ -114,7 +115,7 @@ test('fiche : précédente et suivante dans l’ordre de l’écran, puis à cô
     const autre = (await api<{ id: string }>(page, 'projects.create', { name: 'Déménagement', code: 'DM', methodKey: 'builtin.simple', fields: {} })).id;
     await creer(autre, 'Réserver le camion', { echeance: '2027-03-13' });
     await rubrique(page, 'Toutes les tâches');
-    await page.locator('main').getByRole('radio', { name: 'Liste' }).check({ force: true });
+    await cocher(page.locator('main').getByRole('radio', { name: 'Liste' }));
     await page.locator('main').getByRole('button', { name: 'Brancher tout le réseau' }).click();
     await expect(titre(page)).toHaveValue('Brancher tout le réseau');
     await expect(rang(page)).toContainText('Fiche 1 sur 4');

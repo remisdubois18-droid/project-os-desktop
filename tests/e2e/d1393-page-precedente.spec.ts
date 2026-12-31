@@ -8,6 +8,7 @@ import { lisibleClairEtSombre } from './helpers/accessibilite';
 import { ouvrirProjet, partie, rubrique } from './helpers/espaces';
 import { ongletProjet } from './helpers/onglets-projet';
 import { api, setupFree } from './helpers/t6-colonnes';
+import { cocher } from './helpers/cocher';
 
 const retour = (page: Page) => page.getByRole('button', { name: 'Page précédente' });
 const suite = (page: Page) => page.getByRole('button', { name: 'Page suivante' });
@@ -72,7 +73,7 @@ test('page précédente et page suivante, à la souris et au clavier', async () 
     // La partie se rouvre là où on l'a laissée : un seul pas.
     await partie(page, 'Portefeuille');
     await expect(page.locator('main h1')).toContainText('Toutes les tâches');
-    await page.locator('main').getByRole('radio', { name: 'Liste' }).check({ force: true });
+    await cocher(page.locator('main').getByRole('radio', { name: 'Liste' }));
     await page.locator('main').getByRole('button', { name: 'Brancher le réseau' }).click();
     await expect(page.getByRole('dialog').locator('#item-title')).toHaveValue('Brancher le réseau');
     await page.keyboard.press('Escape');
