@@ -66,7 +66,7 @@ describe('script de l’installateur', () => {
   const setup = read('installateur/pose.nsh');
   const code = [main, common, setup].join('\n').split('\n').filter((l) => !/^\s*;/.test(l)).join('\n');
 
-  const body = (name: string) => new RegExp(`Function ${name}\\n([\\s\\S]*?)\\nFunctionEnd`).exec(code)![1]!;
+  const body = (name: string) => new RegExp(`Function (?:\\$\\{POS_UN\\})?${name}\\n([\\s\\S]*?)\\nFunctionEnd`).exec(code)![1]!;
   /** Les textes de `steps` se suivent dans cet ordre dans `text`. */
   const inOrder = (text: string, steps: string[]) => {
     let at = -1;
@@ -78,14 +78,14 @@ describe('script de l’installateur', () => {
   };
 
   it('aucun dossier du programme vidé en bloc : seuls les dossiers de travail, l’ancien LibreOffice et les réglages choisis le sont', () => {
-    const allowed = /^RMDir \/r "(\$(INSTDIR|posPlace|posFolder)\\\$\{POS_(NEW|OLD)\}|\$posAside|\$\{POS_OLD_LO_DIR\}|\$\{POS_SETTINGS_DIR\})"/;
+    const allowed = /^RMDir \/r "(\$(INSTDIR|posPlace|posFolder)\\\$\{POS_(NEW|OLD|DONE)\}|\$posAside|\$\{POS_OLD_LO_DIR\}|\$\{POS_SETTINGS_DIR\})"/;
     expect(code.match(/RMDir \/r .*/g)!.filter((l) => !allowed.test(l))).toEqual([]);
     // Où l'ancienne version est rangée : dans son dossier, sous un nom qu'une personne ne donnerait pas, ou dans celui de l'installateur.
     expect(new Set(code.match(/StrCpy \$posAside .*/g))).toEqual(
       new Set(['StrCpy $posAside "$posFolder\\${POS_OLD}"', 'StrCpy $posAside "$PLUGINSDIR\\$0"', 'StrCpy $posAside "$INSTDIR\\${POS_NEW}"', 'StrCpy $posAside "$PLUGINSDIR\\ancien"']),
     );
-    expect([...common.matchAll(/^!define POS_(?:NEW|OLD) "(.*?)"/gm)].map((m) => m[1])).toEqual(['~pos-neuf', '~pos-avant']);
-    expect(setup).toMatch(/POS_ROOT_3 .*\|~pos-neuf\|~pos-avant\|"/);
+    expect([...common.matchAll(/^!define POS_(?:NEW|OLD|DONE) "(.*?)"/gm)].map((m) => m[1])).toEqual(['~pos-neuf', '~pos-avant', '~pos-fini']);
+    expect(setup).toMatch(/POS_ROOT_3 .*\|~pos-neuf\|~pos-avant\|~pos-fini\|"/);
     expect(main).toMatch(/!macro customRemoveFiles\n[\s\S]*fichiers\.txt[\s\S]*un\.posMoveOut[\s\S]*un\.posDropWork[\s\S]*un\.posRemoveListed[\s\S]*!macroend/);
   });
 
@@ -93,7 +93,7 @@ describe('script de l’installateur', () => {
     expect(body('posPrepare')).not.toMatch(/posSetAside|posMove|posRemoveListed|DeleteRegKey/);
     expect(body('posPrepare')).toContain('Call posStopAll');
     expect(body('posBeginCopy')).toContain('StrCpy $INSTDIR "$posTarget\\${POS_NEW}"');
-    inOrder(body('posSwap'), ['Call posVerifyFiles', 'Call posNotCopied', 'Call posStopAll', 'Call posSetAsideAll', 'Call posMoveIn', 'Call posVerifyFiles', 'Call posPutBackAll', 'StrCpy $posStep ""', 'Call posDropAside']);
+    inOrder(body('posSwap'), ['Call posVerifyFiles', 'Call posNotCopied', 'Call posStopAll', 'Call posSetAsideAll', 'Call posCheckRoom', 'Call posPutBackAll', 'Call posMoveIn', 'Call posVerifyFiles', 'Call posTakeOut', 'Call posPutBackAll', 'StrCpy $posStep ""', 'InstallLocation "$INSTDIR"', 'UninstallString', 'Call posDropAside', 'DeleteRegKey HKCU']);
     // Ces trois crochets d'electron-builder existent toujours, dans cet ordre : inscription relue, copie, inscription écrite.
     const template = (name: string) => readFileSync(resolve('node_modules/app-builder-lib/templates/nsis', name), 'utf8');
     inOrder(template('installSection.nsh'), ['handleUninstallResult SHELL_CONTEXT', 'SetOutPath $INSTDIR', '!insertmacro installApplicationFiles', '!insertmacro registryAddInstallInfo', '!insertmacro customInstall']);
@@ -104,12 +104,20 @@ describe('script de l’installateur', () => {
   });
 
   it('le reste d’une installation coupée laisse la place : tout ce qui est rangé peut être remis (D-1451)', () => {
-    // « resources » sans app.asar : pas reconnu en entier, mais les fichiers que la nouvelle version y pose sont rangés d'abord.
-    inOrder(body('posListOld'), ['Call posListFolder', '${ElseIf} $posFolder == $INSTDIR', 'Call posListKnown']);
+    // « resources » sans app.asar, ou un lien : pas reconnu en entier, mais ce que la nouvelle version y pose est rangé d'abord.
+    inOrder(body('posListOld'), ['Call posListFolder', '${If} $posFolder == $INSTDIR', 'Call posListKnown', 'FileClose $posHandle']);
+    // Une liste coupée par un disque plein : rien ne bouge.
+    inOrder(body('posSetAside'), ['Call posListOld', '${If} $posUnlisted == ""', 'Call posMoveOut']);
+    expect(code.match(/FileWrite \$posHandle/g)).toHaveLength(1);
+    // Un échange coupé net : l'ancienne version revient avant qu'on efface les restes, et tout reste possible ensuite.
+    inOrder(body('posPrepare'), ['Call posRestoreCut', 'Call posRestoreCut', 'Call posRestoreCut', 'Call posDropWork', 'Call posCheckSpace', 'Call posStopAll']);
+    inOrder(body('posDropWork'), ['!ifndef BUILD_UNINSTALLER', '${If} ${FileExists} "$posFolder\\${POS_DONE}\\*.*"', 'RMDir /r "$posFolder\\${POS_OLD}"']);
+    inOrder(body('posDropAside'), ['CreateDirectory "$posFolder\\${POS_DONE}"', 'RMDir /r "$posAside"', 'RMDir "$posFolder\\${POS_DONE}"']);
     const kinds = (name: string) => [...body(name).matchAll(/StrCpy \$0 "(compte|place|cible)"/g)].map((m) => m[1]);
     expect(kinds('posSetAsideAll')).toEqual(['compte', 'place', 'cible']);
     expect(kinds('posPutBackAll')).toEqual(kinds('posSetAsideAll'));
     expect(kinds('posSwap').sort()).toEqual(['cible', 'compte', 'place']);
+    expect(kinds('posPrepare')).toEqual(['compte', 'place', 'cible']);
   });
 
   it('l’ancien désinstallateur n’est jamais lancé', () => {

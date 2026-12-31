@@ -24,7 +24,7 @@
 ; à reconnaître un dossier qui ne contient que le programme, et à retirer une version dont le désinstallateur vide tout le dossier.
 !define POS_ROOT_1 "|locales|resources|${APP_EXECUTABLE_FILENAME}|${UNINSTALL_FILENAME}|uninstallerIcon.ico|LICENSE.electron.txt|LICENSES.chromium.html|"
 !define POS_ROOT_2 "|chrome_100_percent.pak|chrome_200_percent.pak|resources.pak|icudtl.dat|snapshot_blob.bin|v8_context_snapshot.bin|vk_swiftshader_icd.json|"
-!define POS_ROOT_3 "|d3dcompiler_47.dll|dxcompiler.dll|dxil.dll|ffmpeg.dll|libEGL.dll|libGLESv2.dll|vk_swiftshader.dll|vulkan-1.dll|elevate.exe|~pos-neuf|~pos-avant|"
+!define POS_ROOT_3 "|d3dcompiler_47.dll|dxcompiler.dll|dxil.dll|ffmpeg.dll|libEGL.dll|libGLESv2.dll|vk_swiftshader.dll|vulkan-1.dll|elevate.exe|~pos-neuf|~pos-avant|~pos-fini|"
 
 Var posVolume     ; disque d'un dossier
 Var posFree       ; place libre de ce disque, en Mo
@@ -38,6 +38,7 @@ Var posKeepLinks  ; "1" si la personne avait enlevé le raccourci du Bureau de l
 Var posKeepMenu
 Var posPlace      ; dossier de la version en place, ou $INSTDIR
 Var posTarget     ; $INSTDIR, pendant que la copie va dans ${POS_NEW}
+Var posUnlisted   ; "1" : la liste d'une version en place n'a pas pu être écrite
 Var posStep       ; "copie" tant que rien n'a été échangé : tout arrêt laisse la version en place
 Var posLocation   ; inscription de la version en place, retirée le temps qu'electron-builder renonce à lancer son désinstallateur
 Var posUninstall
@@ -226,6 +227,36 @@ Function posPropose
   ${EndIf}
 FunctionEnd
 
+; $1 = "" si le dossier $0, ou le dernier de son chemin qui existe déjà, est bien à cette place ; sinon l'endroit où mène un lien.
+Function posRealPlace
+  Push $2
+  Push $3
+  StrCpy $2 $0
+  ${DoUntil} ${FileExists} "$2\*.*"
+    ${GetParent} "$2" $1
+    ${If} $1 == ""
+    ${OrIf} $1 == $2
+      ${ExitDo}
+    ${EndIf}
+    StrCpy $2 $1
+  ${Loop}
+  StrCpy $1 ""
+  System::Call 'kernel32::CreateFileW(w r2, i 0, i 7, p 0, i 3, i 0x02000000, p 0) p .r3' ; FILE_FLAG_BACKUP_SEMANTICS (liens suivis)
+  ${If} $3 P<> -1
+    System::Call 'kernel32::GetFinalPathNameByHandleW(p r3, w .r1, i ${NSIS_MAX_STRLEN}, i 0) i .n'
+    System::Call 'kernel32::CloseHandle(p r3)'
+    System::Call 'kernel32::GetLongPathNameW(w r2, w .r2, i ${NSIS_MAX_STRLEN}) i .n'
+    ${If} $1 == "\\?\$2"
+      StrCpy $1 ""
+    ${Else}
+      StrCpy $1 $1 "" 4
+    ${EndIf}
+  ${EndIf}
+  ClearErrors
+  Pop $3
+  Pop $2
+FunctionEnd
+
 ; Juge le dossier $0 : $posText = "" s'il convient, sinon la raison. L'emplacement déjà tenu par Project OS et celui que l'installateur
 ; propose conviennent même s'ils contiennent autre chose : on n'y touche qu'aux fichiers du programme.
 Function posJudgeFolder
@@ -234,13 +265,13 @@ Function posJudgeFolder
   StrCpy $posText ""
   ${If} $installMode == "all"
     ; Pour tous les comptes : la place que Windows prévoit pour un programme commun.
-    StrLen $1 "$PROGRAMFILES64\"
-    StrCpy $1 $0 $1
-    ${If} $1 != "$PROGRAMFILES64\"
-      StrLen $1 "$PROGRAMFILES32\"
-      StrCpy $1 $0 $1
-      ${If} $1 != "$PROGRAMFILES32\"
-        StrCpy $posText "Pour tous les comptes de cet ordinateur, ${PRODUCT_NAME} s'installe seulement dans Program Files :$\r$\n$PROGRAMFILES64\${APP_FILENAME}"
+    Call posInPrograms
+    ${If} $R0 != "1"
+      StrCpy $posText "Pour tous les comptes de cet ordinateur, ${PRODUCT_NAME} s'installe seulement dans Program Files :$\r$\n$PROGRAMFILES64\${APP_FILENAME}"
+    ${Else}
+      Call posRealPlace
+      ${If} $1 != ""
+        StrCpy $posText "Pour tous les comptes de cet ordinateur, ${PRODUCT_NAME} s'installe seulement dans un vrai dossier de Program Files. Celui-ci est un lien :$\r$\n$0$\r$\nIl mène à :$\r$\n$1"
       ${EndIf}
     ${EndIf}
   ${EndIf}
@@ -451,6 +482,16 @@ FunctionEnd
 
 ; ----- Échange avec la version en place ------------------------------------------------------------------------------------------
 
+; Ajoute une ligne à la liste ouverte dans $posHandle. Un disque plein ne doit pas donner une liste coupée : ce qu'elle oublierait resterait sur
+; le chemin de la nouvelle version.
+!macro posNote LINE
+  ClearErrors
+  FileWrite $posHandle "${LINE}$\r$\n"
+  ${If} ${Errors}
+    StrCpy $posUnlisted "1"
+  ${EndIf}
+!macroend
+
 ; Pile : un dossier sous $posFolder. Inscrit dans $posHandle ses fichiers, puis lui-même. Un lien n'est pas suivi.
 Function posListFolder
   Exch $0
@@ -474,15 +515,15 @@ Function posListFolder
         Push "$0\$2"
         Call posListFolder
       ${ElseIf} $3 = 0x410
-        FileWrite $posHandle "D            $0\$2$\r$\n"
+        !insertmacro posNote "D            $0\$2"
       ${Else}
-        FileWrite $posHandle "F            $0\$2$\r$\n"
+        !insertmacro posNote "F            $0\$2"
       ${EndIf}
     ${EndIf}
     FindNext $1 $2
   ${Loop}
   FindClose $1
-  FileWrite $posHandle "D            $0$\r$\n"
+  !insertmacro posNote "D            $0"
   Pop $4
   Pop $3
   Pop $2
@@ -490,40 +531,32 @@ Function posListFolder
   Pop $0
 FunctionEnd
 
-; Pile : « resources » ou « locales », sans le contenu qui dirait que ce dossier est au programme : le reste d'une installation coupée net, ou
-; un dossier de la personne. Inscrit seulement les fichiers que la nouvelle version va y poser : ils lui laissent la place.
+; Ajoute à la liste ce que la nouvelle version va remplacer dans $INSTDIR : posListOld n'a pas reconnu le reste d'une installation coupée net
+; (« resources » sans app.asar), ni suivi un lien. Un fichier inscrit deux fois ne bouge qu'une fois.
 Function posListKnown
-  Exch $0
-  Push $1
-  Push $2
-  StrLen $1 "$0\"
   FileOpen $R9 "$PLUGINSDIR\fichiers.txt" r
   ${Do}
     Call posNextLine
     ${If} $R6 == ""
       ${ExitDo}
     ${EndIf}
-    StrCpy $2 "$R8\" $1
-    ${If} $2 == "$0\"
-    ${AndIf} ${FileExists} "$posFolder\$R8"
-      StrCpy $2 "F"
+    ${If} ${FileExists} "$posFolder\$R8"
+      StrCpy $R3 "F"
       ${If} ${FileExists} "$posFolder\$R8\*.*"
-        StrCpy $2 "D"
+        StrCpy $R3 "D"
       ${EndIf}
-      ${If} $2 == $R6
-        FileWrite $posHandle "$R6            $R8$\r$\n"
+      ${If} $R3 == $R6 ; un dossier de la personne au nom d'un fichier du programme n'est pas touché
+        !insertmacro posNote "$R6            $R8"
       ${EndIf}
     ${EndIf}
   ${Loop}
   FileClose $R9
-  Pop $2
-  Pop $1
-  Pop $0
 FunctionEnd
 
 ; Inscrit dans $posList les fichiers de programme trouvés dans $posFolder, quelle que soit la version.
 Function posListOld
   FileOpen $posHandle $posList w
+  !insertmacro posNote "#" ; une liste vide se distingue d'une liste illisible
   FindFirst $R1 $R2 "$posFolder\*.*"
   ${DoWhile} $R2 != ""
     Push $R2
@@ -540,18 +573,18 @@ Function posListOld
           ${OrIf} ${FileExists} "$posFolder\$R2\*.pak"
             Push $R2
             Call posListFolder
-          ${ElseIf} $posFolder == $INSTDIR
-            Push $R2
-            Call posListKnown
           ${EndIf}
         ${EndIf}
       ${ElseIfNot} ${FileExists} "$posFolder\$R2\*.*"
-        FileWrite $posHandle "F            $R2$\r$\n"
+        !insertmacro posNote "F            $R2"
       ${EndIf}
     ${EndIf}
     FindNext $R1 $R2
   ${Loop}
   FindClose $R1
+  ${If} $posFolder == $INSTDIR
+    Call posListKnown
+  ${EndIf}
   FileClose $posHandle
   ClearErrors
 FunctionEnd
@@ -584,11 +617,32 @@ FunctionEnd
 ; retenu.
 Function posSetAside
   StrCpy $posProblem ""
+  StrCpy $posUnlisted ""
   Call posAsideOf
   ${If} $posFolder != ""
     Call posListOld
-    Call posMoveOut
+    ${If} $posUnlisted == ""
+      Call posMoveOut
+    ${Else}
+      StrCpy $posProblem $posList
+    ${EndIf}
   ${EndIf}
+FunctionEnd
+
+; Retire de $posAside ses dossiers vides. Un fichier qui y serait encore n'est jamais effacé ici.
+Function posTidyAside
+  FileOpen $R9 $posList r
+  ${Do}
+    Call posNextLine
+    ${If} $R6 == ""
+      ${ExitDo}
+    ${ElseIf} $R6 == "D"
+      RMDir "$posAside\$R8"
+    ${EndIf}
+  ${Loop}
+  FileClose $R9
+  RMDir "$posAside"
+  ClearErrors
 FunctionEnd
 
 ; Prend dans $posAside les fichiers de $posList et les met dans $posFolder. $posBroken nomme le premier qui n'a pas pu y aller.
@@ -615,9 +669,7 @@ Function posPutBack
   Call posAsideOf
   ${If} $posFolder != ""
     Call posMoveIn
-    ${If} $posBroken == ""
-      RMDir /r "$posAside" ; dossiers vides
-    ${EndIf}
+    Call posTidyAside
   ${EndIf}
   Pop $1
   ${If} $1 != ""
@@ -637,12 +689,135 @@ Function posPutBackAll
   Call posPutBack
 FunctionEnd
 
+; Une installation précédente a été coupée net pendant l'échange : la version $0, encore rangée à part, revient à sa place avant toute autre
+; chose. Même si la suite échoue ou si la personne annule, elle marche. Ce qui occupe sa place vient de l'échange coupé.
+Function posRestoreCut
+  Call posAsideOf
+  ${If} $posFolder == ""
+  ${OrIf} $posAside != "$posFolder\${POS_OLD}"
+  ${OrIfNot} ${FileExists} "$posAside\*.*"
+  ${OrIf} ${FileExists} "$posFolder\${POS_DONE}\*.*"
+    Return
+  ${EndIf}
+  SetOutPath $TEMP ; un dossier courant ne peut pas être retiré
+  Push $posList
+  Push $posFolder
+  Call posStopChecked
+  StrCpy $posUnlisted ""
+  StrCpy $posFolder $posAside
+  FileOpen $posHandle $posList w
+  !insertmacro posNote "#"
+  FindFirst $R1 $R2 "$posAside\*.*"
+  ${DoWhile} $R2 != ""
+    ${If} $R2 != "."
+    ${AndIf} $R2 != ".."
+      ${If} ${FileExists} "$posAside\$R2\*.*"
+        Push $R2
+        Call posListFolder
+      ${Else}
+        !insertmacro posNote "F            $R2"
+      ${EndIf}
+    ${EndIf}
+    FindNext $R1 $R2
+  ${Loop}
+  FindClose $R1
+  FileClose $posHandle
+  Pop $posFolder
+  Pop $posList
+  ${If} $posUnlisted != ""
+    StrCpy $posText "Le disque des fichiers temporaires de Windows est plein.$\r$\n$\r$\nLibérez de la place, puis relancez cet installateur."
+    StrCpy $posExitCode ${POS_EXIT_SPACE}
+    Call posStop
+  ${EndIf}
+  StrCpy $posProblem ""
+  FileOpen $R9 $posList r
+  ${Do}
+    Call posNextLine
+    ${If} $R6 == ""
+      ${ExitDo}
+    ${ElseIf} $R6 == "F"
+    ${AndIf} ${FileExists} "$posAside\$R8"
+      Call posHold
+      ${If} $posHeldOk == "1"
+        Delete "$posFolder\$R8"
+      ${EndIf}
+    ${EndIf}
+  ${Loop}
+  FileClose $R9
+  Call posRelease
+  Call posMoveIn
+  Call posTidyAside
+  ${If} $posBroken != ""
+    Call posNoneLeft
+  ${EndIf}
+FunctionEnd
+
+; Retire de $INSTDIR ce que posMoveIn vient d'y mettre : ce qui n'est plus dans ${POS_NEW}. La place était libre avant (posCheckRoom).
+Function posTakeOut
+  FileOpen $R9 $posList r
+  ${Do}
+    Call posNextLine
+    ${If} $R6 == ""
+      ${ExitDo}
+    ${EndIf}
+    ${IfNot} ${FileExists} "$posAside\$R8"
+    ${OrIf} $R6 == "D"
+      Call posHold
+      ${If} $posHeldOk != "1"
+        ${Continue}
+      ${EndIf}
+      ${If} $R6 == "D"
+        Call posDropFolder
+      ${Else}
+        Delete "$posFolder\$R8"
+      ${EndIf}
+    ${EndIf}
+  ${Loop}
+  FileClose $R9
+  Call posRelease
+  ClearErrors
+FunctionEnd
+
+; Retire le dossier $posFolder\$R8 s'il est vide. Un lien de $INSTDIR reste : Windows le retirerait même quand il mène à des fichiers.
+Function posDropFolder
+  System::Call 'kernel32::GetFileAttributesW(w "$posFolder\$R8") i .R3'
+  IntOp $R3 $R3 & 0x400
+  ${If} $R3 = 0
+  ${OrIf} $posFolder != $INSTDIR
+    RMDir "$posFolder\$R8"
+  ${EndIf}
+FunctionEnd
+
+; $posProblem : ce qui occupe encore, dans $INSTDIR, la place d'un fichier ou d'un dossier de la nouvelle version ; "" si tout est libre.
+Function posCheckRoom
+  StrCpy $posProblem ""
+  FileOpen $R9 "$PLUGINSDIR\fichiers.txt" r
+  ${Do}
+    Call posNextLine
+    ${If} $R6 == ""
+      ${ExitDo}
+    ${EndIf}
+    ${If} ${FileExists} "$INSTDIR\$R8"
+      ${If} $R6 == "F"
+      ${OrIfNot} ${FileExists} "$INSTDIR\$R8\*.*"
+        StrCpy $posProblem "$INSTDIR\$R8"
+        ${ExitDo}
+      ${EndIf}
+    ${EndIf}
+  ${Loop}
+  FileClose $R9
+  ClearErrors
+FunctionEnd
+
 ; Efface la version $0, rangée à part, et les dossiers qu'elle laisse vides. Ses fichiers sont tous partis : ce qui porte encore leur nom ici
-; est à la nouvelle version.
+; est à la nouvelle version. ${POS_DONE} le dit d'abord : coupé ensuite, ou retenu par un antivirus, ce n'est plus qu'un reste.
 Function posDropAside
   Call posAsideOf
   ${If} $posFolder == ""
     Return
+  ${EndIf}
+  ${If} $posAside == "$posFolder\${POS_OLD}"
+    CreateDirectory "$posFolder\${POS_DONE}"
   ${EndIf}
   FileOpen $R9 $posList r
   ${Do}
@@ -652,13 +827,16 @@ Function posDropAside
     ${ElseIf} $R6 == "D"
       Call posHold
       ${If} $posHeldOk == "1"
-        RMDir "$posFolder\$R8"
+        Call posDropFolder
       ${EndIf}
     ${EndIf}
   ${Loop}
   FileClose $R9
   Call posRelease
   RMDir /r "$posAside"
+  ${IfNot} ${FileExists} "$posAside\*.*"
+    RMDir "$posFolder\${POS_DONE}"
+  ${EndIf}
   ${If} $posFolder != $INSTDIR
     RMDir "$posFolder"
   ${EndIf}
@@ -719,19 +897,7 @@ Function posPrepare
     StrCpy $posExitCode ${POS_EXIT_FOLDER}
     Call posStop
   ${EndIf}
-  ; Restes d'une installation coupée net (courant, arrêt forcé).
-  StrCpy $posFolder $INSTDIR
-  Call posDropWork
-  ; 2. La place, avant de fermer l'application.
-  posSpaceAgain:
-  Call posCheckSpace
-  ${If} $posText != ""
-    MessageBox MB_RETRYCANCEL|MB_ICONEXCLAMATION|MB_TOPMOST "$posText" /SD IDCANCEL IDRETRY posSpaceAgain
-    StrCpy $posText ""
-    StrCpy $posExitCode ${POS_EXIT_SPACE}
-    Call posStop
-  ${EndIf}
-  ; 3. L'application fermée partout où elle est remplacée.
+  ; 2. Ce qui est déjà installé.
   StrCpy $posOther ""
   ${If} $installMode == "all"
     ReadRegStr $posOther HKCU "${INSTALL_REGISTRY_KEY}" InstallLocation
@@ -747,6 +913,33 @@ Function posPrepare
     Call posFullPath
     Pop $posPlace
   ${EndIf}
+  ; 3. Une installation précédente coupée net (courant, arrêt forcé) : la version en place redevient entière, les restes sont effacés.
+  StrCpy $0 "compte"
+  Call posRestoreCut
+  StrCpy $0 "place"
+  Call posRestoreCut
+  StrCpy $0 "cible"
+  Call posRestoreCut
+  StrCpy $posFolder $posPlace
+  Call posDropWork
+  StrCpy $posFolder $INSTDIR
+  Call posDropWork
+  ${If} ${FileExists} "$INSTDIR\${POS_NEW}\*.*"
+  ${OrIf} ${FileExists} "$INSTDIR\${POS_DONE}\*.*"
+    StrCpy $posText "Une installation interrompue a laissé des fichiers qu'un autre logiciel tient, dans ce dossier :$\r$\n$INSTDIR$\r$\n$\r$\nRedémarrez l'ordinateur, puis relancez cet installateur."
+    StrCpy $posExitCode ${POS_EXIT_OLD}
+    Call posStop
+  ${EndIf}
+  ; 4. La place, avant de fermer l'application.
+  posSpaceAgain:
+  Call posCheckSpace
+  ${If} $posText != ""
+    MessageBox MB_RETRYCANCEL|MB_ICONEXCLAMATION|MB_TOPMOST "$posText" /SD IDCANCEL IDRETRY posSpaceAgain
+    StrCpy $posText ""
+    StrCpy $posExitCode ${POS_EXIT_SPACE}
+    Call posStop
+  ${EndIf}
+  ; 5. L'application fermée partout où elle est remplacée.
   Call posStopAll
   ; Un raccourci enlevé par la personne ne revient pas (D-1426) ; la dernière page de l'assistant propose de remettre celui du Bureau.
   StrCpy $posKeepLinks "0"
@@ -761,7 +954,7 @@ Function posPrepare
       StrCpy $posKeepMenu "1"
     ${EndIf}
   ${EndIf}
-  ; 4. Sans cette ligne de l'inscription, electron-builder ne cherche pas à lancer l'ancien désinstallateur. posBeginCopy la remet aussitôt.
+  ; 6. Sans cette ligne de l'inscription, electron-builder ne cherche pas à lancer l'ancien désinstallateur. posBeginCopy la remet aussitôt.
   ReadRegStr $posUninstall SHELL_CONTEXT "${UNINSTALL_REGISTRY_KEY}" UninstallString
   DeleteRegValue SHELL_CONTEXT "${UNINSTALL_REGISTRY_KEY}" UninstallString
   StrCpy $posUninstallUser ""
@@ -856,10 +1049,25 @@ Function posSwap
   ${If} $posBroken != ""
     Call posNoneLeft
   ${EndIf}
-  ${If} $posProblem != ""
+  ${If} $posUnlisted != ""
+    Call posNotCopied
+  ${ElseIf} $posProblem != ""
     MessageBox MB_RETRYCANCEL|MB_ICONEXCLAMATION|MB_TOPMOST "La version en place n'a pas pu être remplacée : un autre logiciel tient ce fichier.$\r$\n$posProblem$\r$\n$\r$\nFermez ce logiciel, puis cliquez sur Réessayer. Avec Annuler, l'ancienne version reste comme elle était." /SD IDCANCEL IDRETRY posSwapAgain
     StrCpy $posText ""
     StrCpy $posExitCode ${POS_EXIT_OLD}
+    Call posStop
+  ${EndIf}
+  Call posCheckRoom
+  ${If} $posProblem != ""
+    Push $posProblem
+    StrCpy $posProblem ""
+    Call posPutBackAll
+    Pop $posProblem
+    ${If} $posBroken != ""
+      Call posNoneLeft
+    ${EndIf}
+    StrCpy $posText "La nouvelle version n'a pas été installée : sa place est prise par ce fichier ou ce dossier, qui n'est pas à ${PRODUCT_NAME}.$\r$\n$posProblem$\r$\n$\r$\nDéplacez-le, puis relancez cet installateur."
+    StrCpy $posExitCode ${POS_EXIT_KEPT}
     Call posStop
   ${EndIf}
   StrCpy $posFolder $INSTDIR
@@ -872,7 +1080,7 @@ Function posSwap
   ${EndIf}
   ${If} $posProblem != ""
     Push $posProblem
-    Call posRemoveListed ; ce qui vient d'être posé
+    Call posTakeOut
     StrCpy $posProblem ""
     Call posPutBackAll
     Pop $posProblem
@@ -885,6 +1093,14 @@ Function posSwap
   StrCpy $posStep ""
   SetErrorLevel -1
   RMDir /r "$INSTDIR\${POS_NEW}"
+  ; Inscrite aussitôt à sa place : coupée ici, l'installation suivante et la désinstallation la trouvent. electron-builder écrit le reste.
+  WriteRegStr SHELL_CONTEXT "${INSTALL_REGISTRY_KEY}" InstallLocation "$INSTDIR"
+  StrCpy $0 "/currentuser"
+  ${If} $installMode == "all"
+    StrCpy $0 "/allusers"
+  ${EndIf}
+  WriteRegStr SHELL_CONTEXT "${UNINSTALL_REGISTRY_KEY}" UninstallString '"$INSTDIR\${UNINSTALL_FILENAME}" $0'
+  WriteRegStr SHELL_CONTEXT "${UNINSTALL_REGISTRY_KEY}" QuietUninstallString '"$INSTDIR\${UNINSTALL_FILENAME}" $0 /S'
   StrCpy $0 "cible"
   Call posDropAside
   StrCpy $0 "place"
@@ -1057,7 +1273,7 @@ FunctionEnd
 ; Chaque fichier de cette version est dans $posFolder, à sa taille, et le désinstallateur est bien celui de cette version : $posProblem = "",
 ; sinon le premier qui ne va pas.
 Function posVerifyFiles
-  StrCpy $posProblem ""
+  StrCpy $posProblem "fichiers.txt" ; liste illisible
   System::Alloc 36 ; WIN32_FILE_ATTRIBUTE_DATA
   Pop $R4
   FileOpen $R9 "$PLUGINSDIR\fichiers.txt" r
@@ -1067,6 +1283,7 @@ Function posVerifyFiles
       ${ExitDo}
     ${EndIf}
     ${If} $R6 == "F"
+      StrCpy $posProblem ""
       System::Call 'kernel32::GetFileAttributesExW(w "$posFolder\$R8", i 0, p R4) i .R3'
       ${If} $R3 = 0
         StrCpy $posProblem $R8
