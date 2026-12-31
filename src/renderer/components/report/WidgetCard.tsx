@@ -1,5 +1,5 @@
 /** Un cadre composé (D-577, D-699) : nombre, graphique ou tableau, dans un rapport ou au tableau de bord d'un projet. « Voir les lignes » montre d'où vient une valeur. */
-import { dimLabel, type ProjectChart, type ReportWidgetResult } from '../../../core/contracts/api/portfolio-reports';
+import { placeLabel, type ProjectChart, type ReportWidgetResult } from '../../../core/contracts/api/portfolio-reports';
 import { seriesText } from '../../../core/portfolio/chart-look';
 import { widgetNotes } from '../../../core/portfolio/reporting';
 import { Chart } from '../chart/Chart';
@@ -67,17 +67,23 @@ export function WidgetCard({ widget: w, result: r, currency, preview = false, wi
 }
 
 function WidgetTable({ widget: w, result: r, currency, onRows }: Pick<WidgetCardProps, 'widget' | 'result' | 'currency' | 'onRows'>) {
+  const summed = r.seriesTotals !== undefined;
   return (
     <div className="table-wrap">
       <table className="table" aria-label={r.title}>
         <thead>
           <tr>
-            <th scope="col">{dimLabel(w.group!, r.fields)}</th>
+            <th scope="col">{placeLabel(w.group!, { period: w.period, fields: r.fields })}</th>
             {r.series.map((s) => (
               <th key={s.key} scope="col" className="report-num">
                 {s.label}
               </th>
             ))}
+            {summed && (
+              <th scope="col" className="report-num">
+                Ensemble
+              </th>
+            )}
           </tr>
         </thead>
         <tbody>
@@ -93,18 +99,20 @@ function WidgetTable({ widget: w, result: r, currency, onRows }: Pick<WidgetCard
                   {seriesText(g.values[i], s, currency)}
                 </td>
               ))}
+              {summed && <td className="report-num report-total">{seriesText(g.total, r.series[0]!, currency)}</td>}
             </tr>
           ))}
         </tbody>
-        {w.split === null && r.groups.length > 1 && (
+        {r.groups.length > 1 && (
           <tfoot>
             <tr>
               <th scope="row">Ensemble</th>
-              {r.totals.map((t, i) => (
+              {(r.seriesTotals ?? r.totals).map((t, i) => (
                 <td key={i} className="report-num">
                   {seriesText(t, r.series[i]!, currency)}
                 </td>
               ))}
+              {summed && <td className="report-num">{seriesText(r.totals[0], r.series[0]!, currency)}</td>}
             </tr>
           </tfoot>
         )}

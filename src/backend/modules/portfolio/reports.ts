@@ -18,6 +18,8 @@ import { NO_PEOPLE_SOURCE, PEOPLE_DIRECTORY_SERVICE, personResolver, type People
 import { methodFollows } from '../../../core/portfolio/indicators';
 import { monthLabel, REPORT_CATEGORY_LABELS, REPORT_SITUATION_LABELS, reportRows, runReport, type ReportFact, type ReportLookup } from '../../../core/portfolio/reporting';
 import { fieldsContext, itemKits, once, projectKit, type ReportFieldsContext } from '../../../core/portfolio/report-fields';
+import { budgetYearsOf } from '../../../core/portfolio/budget-years';
+import { projectBudget } from '../../../core/finance/project-budget';
 import { nameTaken } from '../../../core/portfolio/names';
 import { answerLateDays } from '../../../core/portfolio/request-follow';
 import { assigneeOf } from '../../../core/reminders/work';
@@ -110,6 +112,7 @@ function projectLines(s: WorkspaceSession, svc: PortfolioService, seen: readonly
         risks: row.risks.applicable ? row.risks.value.open : null,
       },
       currency: budget?.currency ?? null,
+      budgetYears: once(() => budgetYearsOf(projectBudget(def, items, project.fields))),
       dims: {
         ...shared,
         phase: named(row.phase.applicable ? row.phase.value.label : null),

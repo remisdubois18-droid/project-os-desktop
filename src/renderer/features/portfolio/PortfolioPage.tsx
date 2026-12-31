@@ -12,6 +12,7 @@ import { ErrorBanner, Spinner } from '../../components/ui';
 import { IndicatorsPanel } from './IndicatorsPanel';
 import { ExportDependenciesAction } from './ExportDependenciesAction';
 import { DependencyTable, Rules, todayIso } from './shared';
+import { BudgetYearsPanel } from './budget/BudgetYearsPanel';
 import { WorkloadPanel } from './WorkloadPanel';
 import { plural } from '../../components/text';
 import { UncountedNotice } from '../../components/UncountedNotice';
@@ -123,8 +124,8 @@ export function PortfolioPage({ view }: { /** Absent : la vue d'ensemble. */ vie
       <PageActionsSlot value={actionsSlot}>
         <PageExportSlot value={exportSlot}>
           <div className="tab-panel" role="region" aria-labelledby="portfolio-view-title" data-portfolio-view={panel}>
-            {/* « Dépendances » et « Programmes et objectifs » ont leur propre lecture, donc leur propre avis. */}
-            {view && panel !== 'dependencies' && panel !== 'programs' && <UncountedNotice counts={overview.data?.unreadable} />}
+            {/* « Dépendances », « Programmes et objectifs » et « Budget par année » ont leur propre lecture, donc leur propre avis. */}
+            {view && panel !== 'dependencies' && panel !== 'programs' && panel !== 'budget' && <UncountedNotice counts={overview.data?.unreadable} />}
             {panel === 'indicators' && (
               <div data-print-root="portfolio">
                 <PrintHeading title="Indicateurs du portefeuille" subtitle={`Imprimé le ${today.split('-').reverse().join('/')}`} />
@@ -140,6 +141,7 @@ export function PortfolioPage({ view }: { /** Absent : la vue d'ensemble. */ vie
             )}
             {panel === 'dependencies' && <DependenciesPanel includeClosed={includeClosed} />}
             {panel === 'workload' && <WorkloadPanel includeClosed={includeClosed} />}
+            {panel === 'budget' && <BudgetYearsPanel today={today} includeClosed={includeClosed} />}
             {panel === 'roadmap' && <RoadmapPanel today={today} includeClosed={includeClosed} onShowDependencies={() => show('dependencies')} />}
             {panel === 'releases' && <ReleasesPanel today={today} />}
             {panel === 'priorities' && <PrioritiesPanel includeClosed={includeClosed} />}

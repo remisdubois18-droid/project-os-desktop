@@ -142,7 +142,7 @@ L’application est rangée en **cinq parties**. Chacune a ses rubriques, toujou
 Au départ, trois groupes de **Portefeuille** sont fermés. Cliquez sur leur nom pour les ouvrir :
 
 - **Suivi commun** : **Registre des décisions**, **Risques et problèmes**, **Fournisseurs et marchés**.
-- **Planifier et décider** : huit vues, décrites au [chapitre 7](07-portefeuille.md).
+- **Planifier et décider** : neuf vues, décrites au [chapitre 7](07-portefeuille.md).
 - **Personnes et moyens** : **Liste des personnes**, **Matériel et salles**, **Équipe**.
 
 Dans **Paramètres**, **Services branchés** et **Avancé** s’ouvrent de même.
