@@ -413,7 +413,7 @@ Vous n’avez rien à refaire.
 
 - **Project OS s’est arrêté d’un coup** : rouvrez-le. L’échange reprend où il en était, sans perdre ni doubler une modification.
 - **Le dossier ou le serveur ne répond plus** : continuez à travailler. Vos modifications partent dès qu’il revient, si Project OS est ouvert.
-- **L’écran parle du coffre à mots de passe** : ouvrez la partie **Paramètres**, rubrique **Coffre à mots de passe**, et déverrouillez-le.
+- **L’écran parle du coffre à mots de passe** : ouvrez la partie **Paramètres**, rubrique **Protection et mots de passe**, et déverrouillez-le.
   Les échanges reprennent ensuite.
 
 **À savoir :** l’équipe ne remplace pas vos sauvegardes. Continuez à en faire ([chapitre 2](02-espace-sauvegarde.md)).

@@ -32,6 +32,7 @@ import { WorkloadScenarioDialog } from './WorkloadScenarioDialog';
 import { HandoverDialog, type HandoverDone } from './HandoverDialog';
 import { takenOverLine } from '../../../core/resources/handover';
 import { Sign } from '../../components/icons';
+import { REPLAN_ANCHOR } from '../../components/anchor-focus';
 
 const slug = (s: string) => s.replace(/\W+/g, '-');
 
@@ -51,7 +52,7 @@ function LateList({ items, unit }: { items: SharedContribution[]; unit: string }
       <ul>
         {items.map((x, i) => (
           <li key={`${x.projectId}:${x.itemId}:${i}`}>
-            <SourceLink projectId={x.projectId} tab="tab:timesheets" label={`${x.projectName} · ${codedRef(x, x.ref)} ${x.title} : ${formatAmount(x.load)} ${unit} en retard — ouvrir « À replanifier » (rubrique « Temps » du projet)`}>
+            <SourceLink projectId={x.projectId} tab="tab:timesheets" anchor={REPLAN_ANCHOR} label={`${x.projectName} · ${codedRef(x, x.ref)} ${x.title} : ${formatAmount(x.load)} ${unit} en retard — ouvrir « À replanifier » (rubrique « Temps » du projet)`}>
               {x.projectName} · {codedRef(x, x.ref)} {x.title}
             </SourceLink>{' '}
             : {formatAmount(x.load)} {unit}

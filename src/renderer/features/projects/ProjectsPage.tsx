@@ -27,6 +27,7 @@ import { FavoriteStar, FAVORITES_TITLE_ID, MarksReason, ProjectMarksBlocks, Proj
 import { ProjectSearchField } from './ProjectSearchField';
 import { FAVORITE_FAILED, FAVORITES_FULL, LIST_TITLE, RECENT_CLEARED, cutName, favoriteAnnounced } from './project-marks-messages';
 import { useProjectMarks } from './use-project-marks';
+import './projects-tools.css';
 import { ProjectCopyDialog } from './project-copy/ProjectCopyDialog';
 import { PROJECT_COPY_ENTRY } from './project-copy/project-copy-messages';
 import { lazyScreen } from '../../components/lazy-screen';
@@ -38,6 +39,8 @@ import { OpenExampleButton } from './OpenExampleButton';
 
 /** Repli des façons de créer autres que « Nouveau projet » (S4, D-450). */
 export const OTHER_WAYS_TO_CREATE = 'Autres façons de créer';
+/** Reprendre un projet tenu ailleurs (UXE-08) : la rubrique « Import » n'est pas là où on le cherche. */
+export const IMPORT_ENTRY = 'Importer un fichier (Excel, MS Project)…';
 
 const STATUS_LABEL = { active: 'Actif', closed: 'Clôturé', archived: 'Archivé' } as const;
 
@@ -183,24 +186,29 @@ export function ProjectsPage() {
         </div>
       </header>
       {/* Audit de simplicité (S4, D-450) : un seul bouton de création en tête ; les trois autres façons sont repliées. */}
-      <OtherActions label={OTHER_WAYS_TO_CREATE}>
-        <div className="input-row">
-          <Button onClick={() => setFromTemplate(true)} data-testid="from-template-open-dialog">
-            {FROM_TEMPLATE_ENTRY}
-          </Button>
-          {hasAssistant && <Button onClick={() => setDescribing(true)}>{PROPOSE_ENTRY}</Button>}
-          <Button onClick={openNewBoard}>{NEW_BOARD}</Button>
-          <Button onClick={() => setFromModel(true)} data-testid="from-model-open">
-            {FROM_MODEL_ENTRY}
-          </Button>
-          <Button onClick={() => setDuplicating(true)} data-testid="project-copy-open-dialog">
-            {PROJECT_COPY_ENTRY}
-          </Button>
-          <Button onClick={() => askOpenFolder(true)}>{OPEN_FOLDER}</Button>
-          {/* La liste complète dit si l'exemple est déjà là : avant, le bouton en créerait un second. */}
-          {everyone.data && <OpenExampleButton today={toIsoDate(new Date())} existing={everyone.data.find((p) => p.id === prefs?.start.example)?.id} />}
-        </div>
-      </OtherActions>
+      {/* UXE-04 : la recherche et ces autres façons sur une seule ligne, les projets récents plus haut. */}
+      <div className="projects-tools">
+        {fieldShown && <ProjectSearchField value={searchText} found={shown.length} onChange={setQuery} />}
+        <OtherActions label={OTHER_WAYS_TO_CREATE}>
+          <div className="input-row">
+            <Button onClick={() => setFromTemplate(true)} data-testid="from-template-open-dialog">
+              {FROM_TEMPLATE_ENTRY}
+            </Button>
+            {hasAssistant && <Button onClick={() => setDescribing(true)}>{PROPOSE_ENTRY}</Button>}
+            <Button onClick={openNewBoard}>{NEW_BOARD}</Button>
+            <Button onClick={() => setFromModel(true)} data-testid="from-model-open">
+              {FROM_MODEL_ENTRY}
+            </Button>
+            <Button onClick={() => setDuplicating(true)} data-testid="project-copy-open-dialog">
+              {PROJECT_COPY_ENTRY}
+            </Button>
+            <Button onClick={() => askOpenFolder(true)}>{OPEN_FOLDER}</Button>
+            <Button onClick={() => navigate({ kind: 'section', key: 'imports' })}>{IMPORT_ENTRY}</Button>
+            {/* La liste complète dit si l'exemple est déjà là : avant, le bouton en créerait un second. */}
+            {everyone.data && <OpenExampleButton today={toIsoDate(new Date())} existing={everyone.data.find((p) => p.id === prefs?.start.example)?.id} />}
+          </div>
+        </OtherActions>
+      </div>
       {newBoard && (
         <NewBoardField
           trigger={boardTrigger.current}
@@ -256,7 +264,6 @@ export function ProjectsPage() {
         <TrashedChip count={trashedList.length} pressed={filter === 'trashed'} onClick={() => setFilter('trashed')} />
       </div>
       )}
-      {fieldShown && <ProjectSearchField value={searchText} found={shown.length} onChange={setQuery} />}
       <p className="sr-only" role="status" data-testid="project-marks-announce">
         {markAnnounce}
       </p>

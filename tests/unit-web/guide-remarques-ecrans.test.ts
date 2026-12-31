@@ -186,8 +186,8 @@ describe('dossier et partage', () => {
   it('don sans fichier : reprendre la main, puis donner de nouveau', () => {
     expect(shown('features/sharing/RelaysPanel.tsx')).toContain('Choisissez « Reprendre la main », puis donnez le projet de nouveau.');
   });
-  it('coffre inutilisable : la page s’appelle « Coffre à mots de passe »', () => {
-    expect(refusalSentence('signing_unavailable')).toContain('Paramètres › Coffre à mots de passe');
+  it('coffre inutilisable : la page s’appelle « Protection et mots de passe »', () => {
+    expect(refusalSentence('signing_unavailable')).toContain('Paramètres › Protection et mots de passe');
   });
   it('partager avec l’équipe et protéger la copie du dossier ont deux noms', () => {
     expect(shown('features/team/ProjectAccess.tsx')).toContain('Partager avec l’équipe…');

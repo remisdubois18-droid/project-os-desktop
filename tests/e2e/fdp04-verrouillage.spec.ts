@@ -164,7 +164,7 @@ test('inactivité : réglage de la durée, verrouillage, réglage gardé au lanc
   let { app, page } = await launch(s);
   try {
     await createWorkspace(page, s, 'Pause');
-    await rubrique(page, 'Coffre à mots de passe');
+    await rubrique(page, 'Protection et mots de passe');
     const after = page.locator('#lock-after');
     await expect(after).toHaveValue('15');
     await after.selectOption('5');
@@ -180,7 +180,7 @@ test('inactivité : réglage de la durée, verrouillage, réglage gardé au lanc
     await app.close();
     ({ app, page } = await launch(s));
     await reopen(page, 'Pause');
-    await rubrique(page, 'Coffre à mots de passe');
+    await rubrique(page, 'Protection et mots de passe');
     await expect(page.locator('#lock-after')).toHaveValue('5');
   } finally {
     await app.close();
@@ -192,7 +192,7 @@ test('mot de passe retenu sur ce poste : aucun verrouillage, le réglage l’exp
   const { app, page } = await launch(s);
   try {
     await createWorkspace(page, s, 'Retenu', true);
-    await rubrique(page, 'Coffre à mots de passe');
+    await rubrique(page, 'Protection et mots de passe');
     await expect(page.locator('[data-lock-after]')).toContainText('Sans effet pour cet Espace de travail');
     await power(app, 'lock-screen');
     // Le travail continue sans rien redemander : un verrouillage lancé à tort couperait la création du projet.

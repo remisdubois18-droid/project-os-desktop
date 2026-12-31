@@ -207,6 +207,8 @@ describe('suites-v2 — retour à « Mon travail » à la fermeture de la fiche 
     expect(myWorkReturnOf(route, 'p1')).toBe('i1');
     expect(screenBehind(route)).toEqual({ kind: 'section', key: 'team', anchor: 'a-verifier' });
     expect(screenBehind({ ...route, returnTo: 'my-work' })).toEqual({ kind: 'my-work', anchor: 'i1' });
+    // UXE-07 : une rubrique ou une vue du Portefeuille reprend à la ligne refermée.
+    for (const returnTo of ['all-tasks', 'decisions', 'portfolio-releases'] as const) expect(screenBehind({ ...route, returnTo })).toEqual({ kind: 'section', key: returnTo, anchor: 'i1' });
   });
 
   it('règle pure `myWorkReturnOf` : l’élément de la route seulement si elle vient de « Mon travail », pour ce projet, avec un élément', () => {

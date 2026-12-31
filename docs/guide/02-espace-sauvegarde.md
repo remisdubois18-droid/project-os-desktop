@@ -84,7 +84,7 @@ l’application ne connaît pas n’est pas signalé.
 
 ### Changer le mot de passe
 
-1. Ouvrez **Paramètres**, **Coffre à mots de passe**, partie **Changer de mot de passe**.
+1. Ouvrez **Paramètres**, **Protection et mots de passe**, partie **Changer de mot de passe**.
 2. Tapez le mot de passe actuel, puis deux fois le nouveau. Il faut 12 caractères au moins.
 3. Si quelqu’un a pu connaître l’ancien, cochez **Renouveler aussi la clé** : voir [Renouveler la clé des projets](#renouveler-la-clé-des-projets).
 4. Cliquez sur **Changer le mot de passe**, et notez le nouveau en lieu sûr.
@@ -107,7 +107,7 @@ Pour le verrouiller vous-même, cliquez sur le cadenas, en bas du menu de gauche
 
 Après le mot de passe, vous retrouvez la page où vous étiez.
 
-Pour changer cette durée, allez dans **Paramètres**, **Coffre à mots de passe**, **Verrouiller l’Espace de travail sans activité**. Choisissez
+Pour changer cette durée, allez dans **Paramètres**, **Protection et mots de passe**, **Verrouiller l’Espace de travail sans activité**. Choisissez
 de 5 à 60 minutes, ou **Jamais**. Le verrouillage de l’ordinateur et la veille comptent toujours.
 
 **À savoir :**
@@ -276,7 +276,7 @@ La **clé de secours** est une feuille de treize mots. Elle rouvre l’Espace de
 
 Elle vous est proposée dès la création de l’Espace de travail. Pour la créer plus tard :
 
-1. Dans **Paramètres**, **Coffre à mots de passe**, partie **Clé de secours à imprimer**, cliquez sur **Créer la clé de secours…**.
+1. Dans **Paramètres**, **Protection et mots de passe**, partie **Clé de secours à imprimer**, cliquez sur **Créer la clé de secours…**.
 2. Donnez le mot de passe de l’Espace de travail, puis cliquez sur **Montrer la feuille**.
 3. Cliquez sur **Imprimer la feuille…**, ou recopiez-la à la main.
 4. Cliquez sur **J’ai ma feuille** et recopiez les trois mots demandés, pour vérifier qu’elle est lisible.
@@ -302,7 +302,7 @@ La feuille reste valable ensuite, et le Journal note qu’elle a servi.
 
 **À savoir :**
 
-- L’Espace de travail est déjà ouvert ? Dans **Coffre à mots de passe**, ouvrez **Mot de passe oublié ?**, puis cliquez sur **Fermer l’Espace de
+- L’Espace de travail est déjà ouvert ? Dans **Protection et mots de passe**, ouvrez **Mot de passe oublié ?**, puis cliquez sur **Fermer l’Espace de
   travail et utiliser la feuille**.
 - Votre ordinateur est perdu ? La feuille et une sauvegarde faite après sa création suffisent : voir [Restaurer](#restaurer).
 
@@ -329,7 +329,7 @@ proposée. Un mot de passe oublié ne pourra plus être remplacé.
 Une personne ne doit plus suivre vos projets, mais elle a pu garder une ancienne sauvegarde ? Renouvelez la clé. Elle n’ouvrira pas les prochaines
 copies de vos projets rangés dans leur dossier.
 
-1. Dans **Paramètres**, **Coffre à mots de passe**, remplissez **Changer de mot de passe** et cochez **Renouveler aussi la clé**.
+1. Dans **Paramètres**, **Protection et mots de passe**, remplissez **Changer de mot de passe** et cochez **Renouveler aussi la clé**.
 2. Lisez la liste des projets qui n’auront plus de mot de passe, puis cliquez sur **Changer le mot de passe**.
 3. Suivez l’avancement au même endroit, sous **Clé des projets**. Un dossier absent est nommé, et se met à jour à son retour.
 4. Cliquez sur **Faire une sauvegarde…** aussitôt : celles d’avant n’ouvriront plus seules ces dossiers.
@@ -490,7 +490,7 @@ rarement, jusqu’à toutes les 4 heures. **Sauvegarder maintenant** réessaie t
 | « Le système refuse l’écriture dans ce dossier » | Choisissez un dossier où vous pouvez écrire. |
 | « Le mot de passe est introuvable dans le coffre » | Saisissez-le de nouveau dans la carte et enregistrez. |
 | « La dernière sauvegarde programmée a échoué » | Lisez la phrase en dessous : elle donne la raison, par exemple un fichier abîmé. |
-| Le coffre du poste est verrouillé | Déverrouillez-le dans **Paramètres**, **Coffre à mots de passe**. |
+| Le coffre du poste est verrouillé | Déverrouillez-le dans **Paramètres**, **Protection et mots de passe**. |
 | Aucun coffre chiffré n’est utilisable sur ce poste | Créez-en un au même endroit, puis refaites le réglage. |
 | Réglage fait sur un autre poste, ou Espace de travail déplacé ou copié | Refaites le réglage sur ce PC. |
 

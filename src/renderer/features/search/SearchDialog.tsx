@@ -32,6 +32,7 @@ import { SearchResults } from './SearchResults';
 import {
   SEARCH_ARCHIVED_LABEL,
   SEARCH_BUTTON,
+  SEARCH_BUTTON_SHORT,
   SEARCH_CAPPED,
   SEARCH_REQUESTS_NOTE,
   SEARCH_DRAFT_REFUSAL,
@@ -73,7 +74,7 @@ import './search-entree.css';
 export function SearchButton({ onOpen }: { onOpen(): void }) {
   return (
     <button type="button" className="search-open search-open-top" onClick={onOpen} aria-haspopup="dialog" aria-keyshortcuts="Control+K" title="Ctrl + K">
-      <Sign kind="search" /> <span className="search-open-label">{SEARCH_BUTTON}</span>
+      <Sign kind="search" /> <span className="search-open-label">{SEARCH_BUTTON_SHORT}<span className="search-open-more">{SEARCH_BUTTON.slice(SEARCH_BUTTON_SHORT.length)}</span></span>
       <kbd className="search-open-kbd" aria-hidden="true">Ctrl K</kbd>
     </button>
   );

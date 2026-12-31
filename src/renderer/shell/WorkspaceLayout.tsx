@@ -585,14 +585,16 @@ export function WorkspaceLayout({ workspace }: { workspace: WorkspaceInfo }) {
                 <div className="project-menu-head">
                   <span className="sidebar-ws-label">Projet ouvert</span>
                   <strong className="project-menu-name" title={screenName}>{screenName ?? '…'}</strong>
-                  <button type="button" className="sidebar-link" title="Ouvrir un autre projet" onClick={() => go({ kind: 'project-choice' })}>
-                    Autre projet
-                  </button>
-                  {beside.offered && (
-                    <button type="button" className="sidebar-link" aria-label="Regarder un autre projet à côté" title="Regarder un autre projet à côté, dans une seconde fenêtre" onClick={beside.show}>
-                      <Sign kind="beside" />
+                  <span className="project-menu-acts">
+                    <button type="button" className="sidebar-link" title="Ouvrir un autre projet" onClick={() => go({ kind: 'project-choice' })}>
+                      Autre projet
                     </button>
-                  )}
+                    {beside.offered && (
+                      <button type="button" className="sidebar-link" aria-label="Regarder un autre projet à côté" title="Regarder un autre projet à côté, dans une seconde fenêtre" onClick={beside.show}>
+                        <Sign kind="beside" />
+                      </button>
+                    )}
+                  </span>
                 </div>
               )}
               {/* Place vide, réservée au portail du menu du projet : React n'y rend rien lui-même. */}

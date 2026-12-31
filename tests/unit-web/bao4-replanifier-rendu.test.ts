@@ -25,9 +25,9 @@ const entry: ReplanEntry = {
   note: null,
 };
 const noop = () => undefined;
-const render = (canApply: boolean) =>
+const render = (canApply: boolean, startOpen = true) =>
   renderToStaticMarkup(
-    createElement(ReplanView, { ids: 'r', text: '1 élément à replanifier : …', entries: [entry], canApply, unit: 'j', asOf: '2026-10-08', busy: false, errors: new Map(), onApply: noop, onDismiss: noop, onOpen: noop }),
+    createElement(ReplanView, { ids: 'r', startOpen, text: '1 élément à replanifier : …', entries: [entry], canApply, unit: 'j', asOf: '2026-10-08', busy: false, errors: new Map(), onApply: noop, onDismiss: noop, onOpen: noop }),
   );
 
 describe('relecture m6 — « Appliquer cette date » seulement sur un projet modifiable', () => {
@@ -46,6 +46,13 @@ describe('relecture m6 — « Appliquer cette date » seulement sur un projet mo
     expect(html.match(/<button[^>]*Appliquer cette date/g)?.length).toBe(1);
     expect(html).toContain('Appliquer cette date (15/10/2026)');
     expect(html).not.toContain('data-timesheets="a-replanifier-lecture"');
+  });
+});
+
+describe('D-1511 — la section tient en une ligne tant qu’on ne l’ouvre pas', () => {
+  it('repliée : son nom et son nombre se lisent, le reste est caché ; dépliée à l’arrivée d’un lien', () => {
+    expect(render(true, false)).toMatch(/aria-expanded="false" aria-controls="r-replan-body">.*À replanifier \(1\)<\/button><\/h2><div id="r-replan-body" hidden="">/);
+    expect(render(true)).toMatch(/aria-expanded="true".*<div id="r-replan-body">/);
   });
 });
 

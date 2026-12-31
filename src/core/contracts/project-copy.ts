@@ -143,7 +143,7 @@ export function parseProjectHolder(bytes: Uint8Array): ProjectHolder | null {
 /** Pourquoi la copie attend. Une cause du dossier (`ProjectFolderCause`) a déjà sa phrase ; celles-ci s'y ajoutent. */
 export const PROJECT_COPY_WAITS = {
   signature: 'Le coffre à mots de passe de cet ordinateur est fermé, et la copie en a besoin. Choisissez « Mettre à jour la copie maintenant » pour l’ouvrir.',
-  noVault: 'Le coffre à mots de passe de cet ordinateur n’est pas utilisable, et la copie en a besoin. Ouvrez « Paramètres », puis « Coffre à mots de passe ».',
+  noVault: 'Le coffre à mots de passe de cet ordinateur n’est pas utilisable, et la copie en a besoin. Ouvrez « Paramètres », puis « Protection et mots de passe ».',
   key: 'Le fichier qui sert à rouvrir les copies n’est pas le bon.',
   tooBig: 'Ce projet est trop gros pour qu’une copie en soit faite. La dernière copie reste en place.',
   unwritable: 'Une donnée de ce projet empêche d’en faire une copie lisible. La dernière copie reste en place. Exportez le journal technique depuis l’Aide, puis transmettez-le.',
