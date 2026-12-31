@@ -226,6 +226,44 @@ describe('annonce avant l’effacement (D-1441)', () => {
     expect(await left()).toEqual(none);
   });
 
+  it('durée arrêtée puis remise : l’annonce d’avant ne compte plus', async () => {
+    later(25);
+    expect(await shown()).not.toBeNull();
+    const kinds = ['audio', 'transcript'] as const;
+    for (const kind of kinds) await app.call('recordings.setAutoRetention', { kind, enabled: false });
+    await daysLater(40);
+    for (const kind of kinds) {
+      const { fingerprint } = await app.call('recordings.previewRetention', { kind });
+      await app.call('recordings.setAutoRetention', { kind, enabled: true, fingerprint });
+    }
+    expect(await app.call('recordings.retentionNotice')).toMatchObject({ sounds: 1, transcripts: 1, noted: false });
+    await daysLater(2);
+    expect(await left()).toEqual(both);
+    expect(await shown()).not.toBeNull();
+    await daysLater(7);
+    expect(await left()).toEqual(none);
+  });
+
+  it('espace ouvert tour à tour sur deux ordinateurs : chacun annonce une fois, et l’effacement se fait', async () => {
+    const other = env.makeApp({ clock: () => new Date(now), secrets: new MemorySecretStore(), settingsDir: join(env.root, 'autre-poste') });
+    const visit = async (station: BackendApp) => {
+      await station.call('workspace.open', { directory: dir, password: PASSWORD });
+      const said = await station.call('recordings.retentionNoticeShown');
+      await station.call('workspace.close');
+      return said === null ? 0 : 1;
+    };
+    await app.call('workspace.close');
+    later(24);
+    const said = [0, 0];
+    for (let day = 0; day < 12; day++) {
+      said[day % 2]! += await visit(day % 2 === 0 ? app : other);
+      later(1);
+    }
+    expect(said).toEqual([1, 1]);
+    await app.call('workspace.open', { directory: dir, password: PASSWORD });
+    expect(await left()).toEqual(none);
+  });
+
   it('compte rendu publié après l’annonce : l’échéance recule, elle est annoncée de nouveau', async () => {
     later(25);
     expect(await shown()).not.toBeNull();

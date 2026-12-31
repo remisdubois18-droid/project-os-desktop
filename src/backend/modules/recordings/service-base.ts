@@ -25,6 +25,7 @@ import { type Call, type CaptureRow, type ConsentRow, NO_SOUND_MESSAGE, RECORDIN
 
 /** Réglage qui porte la marque des annonces d'effacement montrées sur ce poste (D-1441). */
 const NOTICE_MARK = 'retention.notices';
+const MARKED_STATIONS = 20;
 
 /** Socle commun des couches du service des enregistrements (voir `service.ts`). */
 export abstract class RecordingServiceBase {
@@ -273,8 +274,8 @@ export abstract class RecordingServiceBase {
         .map((r) => ({ id: r.id, meetingId: r.meeting_id, meetingTitle: title(r.meeting_id), label: r.file_name, createdAt: r.created_at, startAt: startAt(r.meeting_id, { createdAt: r.created_at, recordedAt: r.created_at }), deletedAt: r.audio_deleted_at, held: held(r.project_id) }));
     }
     return this.s.db
-      .all<TranscriptRow & { recorded_at: string; first_text_at: string | null }>(
-        `SELECT t.*, r.created_at AS recorded_at, f.at AS first_text_at FROM recording_transcripts t JOIN recordings r ON r.id = t.recording_id
+      .all<Pick<TranscriptRow, 'id' | 'meeting_id' | 'project_id' | 'version' | 'characters' | 'created_at' | 'deleted_at'> & { recorded_at: string; first_text_at: string | null }>(
+        `SELECT t.id, t.meeting_id, t.project_id, t.version, t.characters, t.created_at, t.deleted_at, r.created_at AS recorded_at, f.at AS first_text_at FROM recording_transcripts t JOIN recordings r ON r.id = t.recording_id
          LEFT JOIN (SELECT recording_id, MIN(created_at) AS at FROM recording_transcripts WHERE deleted_at IS NULL GROUP BY recording_id) f ON f.recording_id = t.recording_id ORDER BY t.created_at`,
       )
       .map((t) => ({ id: t.id, meetingId: t.meeting_id, meetingTitle: title(t.meeting_id), label: `Transcription v${t.version} (${t.characters} caractères)`, createdAt: t.created_at, startAt: startAt(t.meeting_id, { createdAt: t.created_at, recordedAt: t.recorded_at, firstTextAt: t.first_text_at }), deletedAt: t.deleted_at, held: held(t.project_id) }));
@@ -305,17 +306,27 @@ export abstract class RecordingServiceBase {
   /** Annonces qui comptent encore : celles de ce poste, pour cet espace et non pour une copie (même marque des deux côtés). */
   private announced(): ShownNotices {
     const entry = this.notices?.get(this.s.info);
-    return entry && entry.mark === this.setting<{ mark: string }>(NOTICE_MARK)?.value.mark ? entry.shown : {};
+    return entry && entry.mark === this.noticeMarks()[entry.station] ? entry.shown : {};
+  }
+
+  /** Une marque par ordinateur : un espace ouvert tour à tour sur deux postes garde les annonces de chacun. */
+  private noticeMarks(): Readonly<Record<string, string>> {
+    return this.setting<Record<string, string>>(NOTICE_MARK)?.value ?? {};
   }
 
   /** Nouvelle marque : le poste d'abord, puis l'espace. Un arrêt entre les deux vaut « copie » : tout est annoncé de nouveau, rien ne part. */
-  private noteNotices(entry: Omit<StationNotice, 'mark'>): void {
+  private noteNotices(entry: Omit<StationNotice, 'mark' | 'station'>): void {
     const mark = newId();
-    this.notices!.set(this.s.info, { mark, ...entry });
-    this.s.tx(() => this.putSetting(NOTICE_MARK, { mark }));
+    const station = this.notices!.get(this.s.info)?.station ?? newId();
+    this.notices!.set(this.s.info, { station, mark, ...entry });
+    this.s.tx(() => {
+      // Les postes les plus récents seulement : un ordinateur oublié annonce de nouveau.
+      const { [station]: _was, ...others } = this.noticeMarks();
+      this.putSetting(NOTICE_MARK, Object.fromEntries([...Object.entries(others), [station, mark] as const].slice(-MARKED_STATIONS)));
+    });
   }
 
-  /** Projet dégelé (`RECORDING_NOTICES_PORT`) : aucune annonce d'avant ne compte plus. */
+  /** Projet dégelé (`RECORDING_NOTICES_PORT`), effacement automatique activé de nouveau : aucune annonce d'avant ne compte plus. */
   restartNotices(): void {
     this.s.db.run('DELETE FROM recording_settings WHERE key = ?', NOTICE_MARK);
   }
@@ -373,6 +384,7 @@ export abstract class RecordingServiceBase {
       }
       this.s.tx(() => {
         this.putRule(p.kind, { ...rule, auto: { enabledBy: this.s.actor.name, enabledAt: this.s.now() } });
+        this.restartNotices();
         this.record(
           null,
           RECORDING_RETENTION_ENTITY,

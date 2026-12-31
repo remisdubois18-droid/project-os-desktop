@@ -1,7 +1,7 @@
 /**
  * Annonces d'effacement montrées sur ce poste (D-1441), dans ses réglages et non dans l'espace. Une marque tirée au sort, la même des deux côtés,
- * change à chaque ouverture (comme `retention/station-mark.ts`) : une copie remise au même endroit ou un dossier apporté d'un autre poste n'a
- * pas la bonne, tout y est annoncé de nouveau. Fichier absent ou illisible : même effet, jamais un effacement de trop.
+ * change à chaque ouverture (comme `retention/station-mark.ts`) : une ancienne copie remise au même endroit n'a pas la bonne, un autre poste
+ * n'en a pas encore, tout y est annoncé de nouveau. Fichier absent ou illisible : même effet, jamais un effacement de trop.
  */
 import { mkdirSync, readFileSync, realpathSync } from 'node:fs';
 import { dirname, join } from 'node:path';
@@ -10,8 +10,8 @@ import { writePrivateFileDurable } from '../../util/files';
 import { sha256 } from '../../util/hash';
 
 const day = z.iso.date();
-/** `last` : jour de la dernière ouverture ; `before` : celui d'avant, un autre jour ; `shown` : jour d'annonce de chaque élément. */
-const entrySchema = z.object({ mark: z.string(), last: day, before: day.nullable(), shown: z.record(z.string(), day) });
+/** `station` : ce poste, dans la liste des marques de l'espace ; `last` : jour de la dernière ouverture ; `before` : celui d'avant, un autre jour ; `shown` : jour d'annonce de chaque élément. */
+const entrySchema = z.object({ station: z.string(), mark: z.string(), last: day, before: day.nullable(), shown: z.record(z.string(), day) });
 const fileSchema = z.object({ version: z.literal(1), workspaces: z.record(z.string(), entrySchema) });
 
 export type StationNotice = z.infer<typeof entrySchema>;
