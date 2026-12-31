@@ -10,6 +10,7 @@ import { expect, test, type ElectronApplication, type Page } from '@playwright/t
 import { existsSync, readFileSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
 import type { ProjectOsBridge } from '../../src/core/contracts/bridge';
+import { ZipReader } from '../../src/backend/util/zip';
 import { AI_SOURCE_TYPE } from '../../src/core/documents/ai-mark';
 import { launch, sandbox, shot } from './app';
 import { autresGestes } from './helpers/autres-gestes';
@@ -117,6 +118,16 @@ test('RGPD : réponse à une personne hors de la liste, suppression d’un enreg
 
     // 3. Les modèles RGPD, depuis la page des durées de conservation.
     await rubrique(page, 'Durées de conservation');
+    const fiche = join(s.root, 'fiche-du-registre.docx');
+    await stubDialogs(app, audio, fiche);
+    await page.getByRole('button', { name: 'Enregistrer la fiche du registre remplie…' }).click();
+    await expect(page.getByText(/Fiche enregistrée\. Il reste \d+ passages surlignés à compléter\./)).toBeVisible();
+    await shot(page, 'rgpd-07-fiche-du-registre');
+    const zip = ZipReader.open(fiche);
+    const xml = zip.read(zip.entries.find((e) => e.name === 'word/document.xml')!).toString('utf8');
+    zip.close();
+    for (const said of ['Contacts des fournisseurs', '90 jours', 'Direction de projet']) expect(xml).toContain(said);
+    expect(xml).not.toContain('Quentin');
     await page.getByRole('button', { name: 'Ouvrir les modèles RGPD' }).click();
     await expect(page.locator('#contenu')).toContainText('analyse d’impact');
     await shot(page, 'rgpd-06-modeles');

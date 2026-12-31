@@ -345,6 +345,8 @@ export async function launch(s: Sandbox, opts: LaunchOptions = {}): Promise<{ ap
   await page.context().addInitScript(SIGNALER_LES_ENCARTS);
   await page.evaluate(SIGNALER_LES_ENCARTS);
   await page.waitForLoadState('domcontentloaded');
+  // Une horloge reculée vieillit l'espace : sans cela, les points des fonctions nouvelles (D-1415) seraient dans les menus et sur les images.
+  if (opts.env?.POS_E2E_CLOCK_FILE) await page.evaluate(() => (globalThis as unknown as { localStorage: { setItem(k: string, v: string): void } }).localStorage.setItem('projectos.ui.new', JSON.stringify({ base: '99.0.0', seen: [] })));
   APPS.set(page, app);
   if ((executablePath || commeInstalle()) && opts.cheminsLibres !== false) await choisirRacinesEssaiEmpaquete(app);
   if (process.env.POS_E2E_CAPTURE_FERMETURE === '1') captureALaFermeture(app, page);

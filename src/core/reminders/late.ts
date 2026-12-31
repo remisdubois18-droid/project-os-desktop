@@ -1,10 +1,10 @@
 /**
  * Compteur d'un retard (D-620) d'après le choix de la personne et les jours de travail lus (`workcal.get`) : le même pour les écrans et pour
- * les fichiers exportés. Un projet emprunté compte avec les jours portés par son prêt ; une copie illisible, avec les jours du calendrier.
+ * les fichiers exportés. Un projet emprunté compte avec les jours portés par son prêt, un projet qui a ses propres jours avec les siens ; illisibles, avec les jours du calendrier.
  */
 import type { WorkcalState } from '../contracts/api/workcal';
 import { calendarLate, lateCounter, type LateCounter, type LateUnit } from '../domain/late-days';
-import { calendarsForProject, LentCopyError } from '../domain/workcal-lent';
+import { calendarsForProject, LentCopyError, projectsWithDays } from '../domain/workcal-lent';
 import { calendarsOf } from '../domain/workcal-resolve';
 import { calendarOfPersons, type CalendarOfPerson } from './compute';
 
@@ -13,7 +13,7 @@ export function lateCounterFrom(unit: LateUnit, state: WorkcalState | null, toda
   if (unit === 'calendar' || !state) return calendarLate;
   const common = calendarOfPersons(calendarsOf(state), today);
   const carried = new Map<string, CalendarOfPerson | null>();
-  for (const { projectId } of state.carried ?? []) {
+  for (const projectId of projectsWithDays(state)) {
     try {
       carried.set(projectId, calendarOfPersons(calendarsForProject(state, projectId), today));
     } catch (e) {

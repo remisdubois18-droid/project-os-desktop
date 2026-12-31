@@ -15,7 +15,7 @@ import type { SharedCapacity, SharedContribution, SharedCurrentPeriod, SharedNam
 import { foldText, plural } from '../domain/text';
 import { closeReasonText, groupedText, isDistinctPair, mergeProposals, personResolver, type PeopleDirectory } from '../people';
 import { formatDateFr } from '../domain/dates';
-import { computeWorkloadDetailed, formatAmount, isOverload, periodAvailable, periodOf, periodsBetween, resolveFinanceConfig, roundAmount, usableDate, WORKLOAD_CAPACITY_TEXT, WORKLOAD_DAYS_TEXT, workloadDaysResolver, workloadFallbackText, workloadUnusableDatesText, type WorkloadDaysParam, type WorkloadRemainingParam } from '../finance';
+import { computeWorkloadDetailed, formatAmount, isOverload, periodAvailable, periodOf, periodsBetween, resolveFinanceConfig, roundAmount, usableDate, WORKLOAD_CAPACITY_TEXT, WORKLOAD_DAYS_TEXT, WORKLOAD_PROGRESS_TEXT, workloadDaysResolver, workloadFallbackText, workloadUnusableDatesText, type WorkloadDaysParam, type WorkloadRemainingParam } from '../finance';
 
 /** Ordre alphabétique français (même règle que `localeCompare(…, 'fr')`), collateur créé une fois (PERF-N03). */
 const FR_ORDER = new Intl.Collator('fr');
@@ -30,6 +30,8 @@ export interface WorkloadProjectInput {
    * jours dits sous chaque nom restent ceux de l'espace.
    */
   carried?: WorkloadDaysParam;
+  /** `carried` vient des jours propres au projet (D-1367), pas d'un prêt : la phrase le dit. */
+  ownDays?: boolean;
   /**
    * BAO-5 étape 2 (facultatif) : affectations des éléments de ce projet à plusieurs personnes (identifiant d'élément → parts en %), passées telles quelles à
    * la règle de l'onglet « Charge » (`computeWorkloadDetailed`, paramètre `assignments`). Absent, `null` ou élément sans part : inchangé. L'appelant ne
@@ -125,6 +127,10 @@ export function nameWarnings(group: SharedWorkloadGroup, people?: PeopleDirector
 /** Phrases d'un projet emprunté (CAL-l) : jamais de date, jamais un motif ; apostrophe typographique (U+2019). */
 const carriedText = (name: string): string =>
   `Projet emprunté « ${name} » : sa charge est répartie avec les jours de travail portés par le prêt, comme dans sa rubrique « Charge » ; les jours dits sous chaque nom sont ceux de votre Espace de travail : ils réduisent la capacité de chaque période, pas la charge de ce projet.`;
+const ownDaysText = (name: string, read: boolean): string =>
+  read
+    ? `Le projet « ${name} » a ses propres jours de travail : sa charge est répartie avec eux ; la capacité de chaque période suit les jours communs.`
+    : `Les jours de travail propres au projet « ${name} » ne se lisent pas : sa charge est répartie en jours du calendrier.`;
 const carriedUnreadableText = (name: string): string =>
   `Projet emprunté « ${name} » : les jours de travail portés par le prêt ne se lisent pas ; sa charge est répartie en jours du calendrier, jamais avec les jours de votre Espace de travail.`;
 
@@ -162,7 +168,7 @@ export function computeSharedWorkload(
   const groups = new Map<string, { periodKeys: Set<string>; resources: Map<string | null, Acc>; unscheduled: SharedContribution[] }>();
 
   const carriedNotes: string[] = [];
-  for (const { project, def, items, carried, assignments, remaining } of projects) {
+  for (const { project, def, items, carried, ownDays, assignments, remaining } of projects) {
     const state = financeStateOf(def);
     const config = state.config?.workload;
     if (!config) {
@@ -179,7 +185,7 @@ export function computeSharedWorkload(
     // Même règle que l'onglet « Charge » du projet, sur la période commune du portefeuille ; BAO-5 étape 2 : avec ses affectations et ses restes à faire.
     const detailed = computeWorkloadDetailed(def, { ...state, config: { ...state.config, workload: { ...config, period } } }, items, {}, carried === undefined ? days : carried, people, assignments ?? undefined, remainingOf(remaining));
     for (const [alias, name] of detailed.grouped) grouped.set(alias, name);
-    if (carried !== undefined) carriedNotes.push(carried === null ? carriedUnreadableText(project.name) : carriedText(project.name));
+    if (carried !== undefined) carriedNotes.push(ownDays ? ownDaysText(project.name, carried !== null) : carried === null ? carriedUnreadableText(project.name) : carriedText(project.name));
     const w = detailed.summary;
     calendarFallback += detailed.calendarFallback;
     unusableDates += detailed.unusableDates;
@@ -297,7 +303,7 @@ export function computeSharedWorkload(
       // R-a (D-265) : la règle de l'onglet « Charge » (`computeWorkloadDetailed`) exclut toujours les terminés ; `includeDone` n'y a plus d'effet.
       // BAO-4 (relance 6, R5-D1 b) : avec le jour du serveur, la règle du retard de l'onglet « Charge » ; BAO-5 étape 2 (D15) : et ses restes à faire.
       day !== null
-        ? `Seuls les objets non terminés comptent : un objet qui a des temps passés ou un reste à faire réestimé (rubrique « Temps ») compte pour son reste à faire, les autres pour leur charge saisie, en entier ; objets terminés et annulés exclus ; un objet non terminé dont la fin (ou la seule date) est avant le ${formatDateFr(day)} est compté « non planifié », comme dans la rubrique « Charge » du projet.`
+        ? `Seuls les objets non terminés comptent : un objet qui a des temps passés, un reste à faire réestimé ou un « % achevé » compte pour son reste à faire, les autres pour leur charge saisie, en entier ; objets terminés et annulés exclus ; un objet non terminé dont la fin (ou la seule date) est avant le ${formatDateFr(day)} est compté « non planifié », comme dans la rubrique « Charge » du projet. ${WORKLOAD_PROGRESS_TEXT}`
         : 'Seule la charge saisie des objets non terminés compte, en entier (pas de « reste à faire » calculé) : objets terminés et annulés exclus.',
       // Mandat D-288, tranche l4-1 (EXT-C-a, L4.9-e) : disponible de la période et reste en retard, dits à part.
       ...(day !== null

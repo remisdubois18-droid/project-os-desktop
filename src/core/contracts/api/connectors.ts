@@ -250,8 +250,9 @@ const mailSendInput = {
   subject: z.string().trim().min(1).max(500),
   body: z.string().min(1).max(200_000),
 };
-/** Formats du compte rendu publié qui se joint à un courriel : Word et page web, ceux de l'export simple de `meetings.exportMinutes` (sans modèle ; les formats par modèle ODT et PDF ne se joignent pas). */
-export const M365_MINUTES_FORMATS = ['docx', 'html'] as const;
+/** Formats du compte rendu publié qui se joint à un courriel : ceux de l'export simple de `meetings.exportMinutes`, sans modèle (PDF : D-1405). */
+export const M365_MINUTES_FORMATS = ['docx', 'pdf', 'html'] as const;
+export type MinutesPieceFormat = (typeof M365_MINUTES_FORMATS)[number];
 /**
  * Taille maximale de la pièce jointe à un courriel Microsoft 365 (octets) : au-delà, refus net, aucun envoi en morceaux.
  * 2 Mo : la pièce est encodée deux fois (base64 dans le message, puis le message entier pour `me/sendMail`), la requête
@@ -471,8 +472,11 @@ export const connectorsParams = {
   'connectors.mailTestSend': z.strictObject({ id: idSchema }),
   /** Derniers messages de la boîte (lecture seule : rien n'est marqué lu, déplacé ni supprimé). */
   'connectors.mailMessages': z.strictObject({ id: idSchema, limit: z.number().int().min(1).max(200).optional() }),
-  /** Message → proposition d'objet (à valider par un humain, D-08) ; un message n'est proposé qu'une fois. */
-  'connectors.mailPropose': z.strictObject({ id: idSchema, key: z.string().min(1).max(200), targetTypeKey: z.string().min(1), title: z.string().trim().min(1).max(500).optional() }),
+  /**
+   * Message → proposition d'objet (à valider par un humain, D-08) ; un message n'est proposé qu'une fois. `withText` : son texte est relu
+   * et proposé comme description (D-1398).
+   */
+  'connectors.mailPropose': z.strictObject({ id: idSchema, key: z.string().min(1).max(200), targetTypeKey: z.string().min(1), title: z.string().trim().min(1).max(500).optional(), withText: z.boolean().optional() }),
   /** Aperçu exact de l'envoi (rien n'est envoyé) ; l'empreinte est à rendre à `connectors.mailSend`. */
   'connectors.mailPreviewSend': z.strictObject({ ...mailSendInput, ...mailMinutesInput }),
   /** Envoi confirmé : accord explicite et empreinte de l'aperçu ; trace sans le texte (empreinte et taille). */

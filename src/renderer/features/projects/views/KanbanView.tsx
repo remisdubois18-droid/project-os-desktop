@@ -10,6 +10,7 @@
  * règle unique du noyau (`board-status.ts`). Les gestes groupés, les règles et les copies ne font que ranger (D-66). En « Non », le
  * tableau ne fait que ranger.
  */
+import { keyForWindow } from '../../../components/covering-window';
 import { useEffect, useRef, useState, type CSSProperties, type DragEvent, type KeyboardEvent } from 'react';
 import type { BoardSavedView } from '../../../../core/contracts/api/boards';
 import type { Item } from '../../../../core/contracts/entities';
@@ -816,14 +817,14 @@ export function KanbanView({ view, ctx }: { view: ViewDef; ctx: ProjectContext }
         filterKeys.frameProps.onKeyDown(e);
         const target0 = e.target as HTMLElement;
         const own = e.defaultPrevented || moveLocked || select.active ? undefined : items.find((i) => i.id === cardIdOf(target0) && hasItemRight(ctx.project, def, i.typeKey));
-        const shortcut = own && cardShortcut({ key: e.key, ctrlKey: e.ctrlKey, altKey: e.altKey, metaKey: e.metaKey, repeat: e.repeat, isComposing: e.nativeEvent.isComposing, target: target0 }, filterKeys.keys.enabled, document.querySelector('[role="dialog"]') !== null);
+        const shortcut = own && cardShortcut({ key: e.key, ctrlKey: e.ctrlKey, altKey: e.altKey, metaKey: e.metaKey, repeat: e.repeat, isComposing: e.nativeEvent.isComposing, target: target0 }, filterKeys.keys.enabled, keyForWindow(target0));
         if (own && shortcut && (shortcut !== 'labels' || labels.canEdit)) {
           e.preventDefault();
           onCardMenu(own, shortcut);
           return;
         }
         // Échap quitte le mode « Choisir des cartes », sauf si une fenêtre est ouverte ou si un champ de saisie a le focus (ils gardent la main).
-        if (e.key !== 'Escape' || !select.active || select.busy || e.defaultPrevented || document.querySelector('[role="dialog"]')) return;
+        if (e.key !== 'Escape' || !select.active || select.busy || e.defaultPrevented || keyForWindow(e.target)) return;
         const target = e.target as HTMLElement;
         if (target.closest('[role="menu"]') || (target.matches('input, textarea, select') && !target.matches('input[type="checkbox"]'))) return;
         e.preventDefault();

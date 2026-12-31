@@ -58,6 +58,10 @@ describe('fenêtres de pages', () => {
     expect(renderWidthFor(900, 1)).toBe(900);
     expect(renderWidthFor(1200, 2)).toBe(1600);
     expect(renderWidthFor(10, 1)).toBe(320);
+    // Page agrandie (D-1408) : le rendu suit, sans dépasser sa propre borne.
+    expect(renderWidthFor(900, 1, 1)).toBe(900);
+    expect(renderWidthFor(900, 1, 3)).toBe(2700);
+    expect(renderWidthFor(1200, 2, 4)).toBe(4800);
   });
   it('éviction du cache : seules les pages voulues restent', () => {
     const cache = new Map<number, string>([[1, 'a'], [2, 'b'], [5, 'c'], [9, 'd']]);

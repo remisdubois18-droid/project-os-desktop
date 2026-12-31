@@ -72,7 +72,7 @@ describe('départ d’une vue', () => {
     expect(startDisplay(def, board({ groupBy: 'person' }))).toEqual({ ...DEFAULT_DISPLAY, lanes: 'person' });
     expect(startDisplay(def, board({ groupBy: 'state' }))).toBe(DEFAULT_DISPLAY);
     // Les étiquettes appartiennent au projet : une méthode ne les propose pas.
-    expect(startGroups(def, list()).map((g) => g.key)).toEqual(['state', 'due', 'field:niveau', 'field:qui', 'phase']);
+    expect(startGroups(def, list()).map((g) => g.key)).toEqual(['state', 'due', 'field:niveau', 'field:themes', 'field:qui', 'phase']);
     expect(startGroups(def, list({ kind: 'calendar' }))).toEqual([]);
   });
 

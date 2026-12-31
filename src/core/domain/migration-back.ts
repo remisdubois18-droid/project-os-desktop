@@ -18,6 +18,8 @@ export interface GivenBack {
   fields: FieldValues;
   state?: string;
   phase?: string;
+  /** Choix qui auraient été rendus, mais ne vont plus avec un choix d'aujourd'hui (D-1424) : annoncés, jamais écrits. */
+  aside?: FieldValues;
 }
 
 /** Informations (`fields.<clé>`, `state`, `phase`) écrites depuis le premier passage, d'après le Journal : jamais rendues. */
@@ -26,9 +28,9 @@ const UNTOUCHED: Touched = new Set();
 
 /**
  * `kept` : valeurs d'avant le premier passage ; `now` : valeurs d'aujourd'hui, lues par la version que le projet quitte. `null` rendu :
- * l'information était vide, et ce que la nouvelle version y a calculé ne reste pas comme une saisie.
+ * l'information était vide, et ce que la nouvelle version y a calculé ne reste pas comme une saisie. `aside` reçoit les choix laissés de côté.
  */
-export function fieldsGivenBack(leftDefs: readonly FieldDef[], nowDefs: readonly FieldDef[], kept: FieldValues, now: FieldValues, title: string, touched: Touched = UNTOUCHED): FieldValues {
+export function fieldsGivenBack(leftDefs: readonly FieldDef[], nowDefs: readonly FieldDef[], kept: FieldValues, now: FieldValues, title: string, touched: Touched = UNTOUCHED, aside: FieldValues = {}): FieldValues {
   // Ce que le premier passage avait écrit : la même valeur aujourd'hui veut dire que personne n'y a touché.
   const written = migrateFieldValues([...leftDefs], [...nowDefs], kept, title).values;
   const out: FieldValues = {};
@@ -48,18 +50,21 @@ export function fieldsGivenBack(leftDefs: readonly FieldDef[], nowDefs: readonly
     const { value, issue } = normalizeFieldValue(def, before);
     if (!issue && value !== null) out[def.key] = value;
   }
-  return fitting(leftDefs, now, out);
+  return fitting(leftDefs, now, out, aside);
 }
 
 /** Un choix rendu qui ne va plus avec celui d'aujourd'hui (la ville d'un autre pays) reste de côté, dans un sens comme dans l'autre. */
-function fitting(defs: readonly FieldDef[], now: FieldValues, given: FieldValues): FieldValues {
+function fitting(defs: readonly FieldDef[], now: FieldValues, given: FieldValues, aside: FieldValues): FieldValues {
   const out = { ...given };
   for (;;) {
     const linked = defs.filter((d) => d.optionsFrom && (d.key in out || d.optionsFrom in out));
     const wrong = dependentIssues(defs, { ...now, ...out }, linked.map((d) => d.key)).map((i) => i.path!.replace('fields.', ''));
     const drop = wrong.map((key) => (key in out ? key : defs.find((d) => d.key === key)!.optionsFrom!)).filter((key) => key in out);
     if (drop.length === 0) return out;
-    for (const key of drop) delete out[key];
+    for (const key of drop) {
+      if (out[key] !== undefined && !isEmpty(out[key])) aside[key] = out[key];
+      delete out[key];
+    }
   }
 }
 
@@ -75,11 +80,13 @@ export function itemGivenBack(input: {
   const { left, now, item, kept, mappings, touched = UNTOUCHED } = input;
   const [before, today] = [findType(left, item.typeKey), findType(now, item.typeKey)];
   if (!before || !today) return null;
-  const fields = fieldsGivenBack([...before.fields, ...toolFields(left, item.typeKey)], [...today.fields, ...toolFields(now, item.typeKey)], kept.fields, item.fields, item.title, touched);
+  const aside: FieldValues = {};
+  const fields = fieldsGivenBack([...before.fields, ...toolFields(left, item.typeKey)], [...today.fields, ...toolFields(now, item.typeKey)], kept.fields, item.fields, item.title, touched, aside);
   const has = (m: MethodDefinition, state: string | null) => findWorkflow(m, item.typeKey)?.states.some((s) => s.key === state) === true;
   const moved = findWorkflow(now, item.typeKey) ? (mappings[item.typeKey]?.[kept.state ?? ''] ?? null) : null;
   const state = !touched.has('state') && kept.state !== null && has(left, kept.state) && !has(now, kept.state) && item.state === moved ? kept.state : undefined;
   const phase = !touched.has('phase') && kept.phase && !item.phase && left.phases.some((p) => p.key === kept.phase) && !now.phases.some((p) => p.key === kept.phase) ? kept.phase : undefined;
-  if (Object.keys(fields).length === 0 && state === undefined && phase === undefined) return null;
-  return { fields, ...(state !== undefined && { state }), ...(phase !== undefined && { phase }) };
+  const unfit = Object.keys(aside).length > 0;
+  if (Object.keys(fields).length === 0 && state === undefined && phase === undefined && !unfit) return null;
+  return { fields, ...(state !== undefined && { state }), ...(phase !== undefined && { phase }), ...(unfit && { aside }) };
 }

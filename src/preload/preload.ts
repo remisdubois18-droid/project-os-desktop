@@ -2,30 +2,10 @@
  * Preload (bac à sable) : expose uniquement le pont `window.projectOs` défini par le contrat.
  */
 import { contextBridge, ipcRenderer } from 'electron';
-import { IPC_EVENT_CHANNEL, IPC_INVOKE_CHANNEL, type AppEventName, type ProjectOsBridge } from '../core/contracts/bridge';
-import { unpackResponse } from '../core/contracts/bridge-pack';
+import { IPC_INVOKE_CHANNEL } from '../core/contracts/bridge';
+import { bridgeOver } from './bridge';
 
-const listeners = new Map<string, Set<(payload: unknown) => void>>();
-
-ipcRenderer.on(IPC_EVENT_CHANNEL, (_event, message: { event: AppEventName; payload: unknown }) => {
-  listeners.get(message.event)?.forEach((l) => l(message.payload));
-});
-
-const bridge: ProjectOsBridge = {
-  // Grande réponse de la partie locale emballée en texte (US-017, `bridge-pack.ts`) : déballée ici, jamais par l'écran.
-  invoke: async (method, params, options) =>
-    unpackResponse(await ipcRenderer.invoke(IPC_INVOKE_CHANNEL, options?.batch === undefined ? { method, params } : { method, params, batch: options.batch })) as never,
-  on(event, listener) {
-    let set = listeners.get(event);
-    if (!set) listeners.set(event, (set = new Set()));
-    const l = listener as (payload: unknown) => void;
-    set.add(l);
-    return () => set!.delete(l);
-  },
-  platform: process.platform,
-};
-
-contextBridge.exposeInMainWorld('projectOs', bridge);
+contextBridge.exposeInMainWorld('projectOs', bridgeOver(IPC_INVOKE_CHANNEL));
 
 /**
  * Garde de fermeture de la fenêtre (SM-10, ARB-R-17) : une notification SANS donnée du processus principal (« la fenêtre
@@ -56,18 +36,18 @@ const SHELTER_REQUEST_CHANNEL = 'pos:workspace-shelter-request';
 const SHELTER_ANSWER_CHANNEL = 'pos:workspace-shelter-answer';
 const LOCK_REFUSED_CHANNEL = 'pos:workspace-lock-refused';
 const LOCK_NOW_CHANNEL = 'pos:workspace-lock-now';
-const shelterListeners = new Set<(id: number) => void>();
+const shelterListeners = new Set<(id: number, closing: boolean) => void>();
 const refusedListeners = new Set<(why: 'busy' | 'failed' | 'later') => void>();
-ipcRenderer.on(SHELTER_REQUEST_CHANNEL, (_event, id: number) => {
+ipcRenderer.on(SHELTER_REQUEST_CHANNEL, (_event, id: number, closing: boolean) => {
   // Aucun écran d'espace affiché (pas encore dessiné, ou tombé en erreur) : aucune saisie à mettre à l'abri.
   if (shelterListeners.size === 0) ipcRenderer.send(SHELTER_ANSWER_CHANNEL, id, 'ok');
-  shelterListeners.forEach((l) => l(id));
+  shelterListeners.forEach((l) => l(id, closing === true));
 });
 ipcRenderer.on(LOCK_REFUSED_CHANNEL, (_event, why: 'busy' | 'failed' | 'later') => {
   refusedListeners.forEach((l) => l(why));
 });
 contextBridge.exposeInMainWorld('projectOsLock', {
-  onShelter(listener: (id: number) => void): () => void {
+  onShelter(listener: (id: number, closing: boolean) => void): () => void {
     shelterListeners.add(listener);
     return () => void shelterListeners.delete(listener);
   },
@@ -136,4 +116,8 @@ contextBridge.exposeInMainWorld('projectOsQuickAdd', {
   answer(message: unknown): void {
     ipcRenderer.send(QUICK_ANSWER_CHANNEL, message);
   },
+});
+/** Un second projet à côté (D-1393), dans une fenêtre qui ne fait que lire. Mêmes noms que dans `beside-window-host.ts`. */
+contextBridge.exposeInMainWorld('projectOsBeside', {
+  open: (projectId: string): Promise<boolean> => ipcRenderer.invoke('pos:beside-open', projectId) as Promise<boolean>,
 });

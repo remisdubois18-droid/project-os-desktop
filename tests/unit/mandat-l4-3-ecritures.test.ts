@@ -109,6 +109,17 @@ describe('mandat-l4-3 — écritures exactes d’un scénario, par différence a
     ]);
   });
 
+  it('demi-journées (D-1368) : une suivante repoussée écrit aussi la sienne, même quand ses dates ne changent pas', () => {
+    const { base, baies, recette } = situation08();
+    // « Recette » commence le lundi matin ; « Baies », reportée d'un jour, finit alors ce lundi à midi.
+    const halved: WorkloadScenarioBase = { ...base, projects: base.projects.map((p) => ({ ...p, items: p.items.map((i) => (i.id === baies.id ? { ...i, endHalf: true as const } : i.id === recette.id ? { ...i, endHalf: true as const } : i)) })) };
+    const opt = simulateWorkloadScenario(halved, ask([{ kind: 'postpone', itemId: baies.id, workdays: 1 }])).options[0]!;
+    const follower = opt.writes.find((x) => x.itemId === recette.id)!;
+    // Un jour et demi depuis le lundi après-midi : le mardi soir.
+    expect(follower).toMatchObject({ fields: {}, before: {}, halves: { before: { start: false, end: true }, after: { start: true, end: false } } });
+    expect(opt.writes.find((x) => x.itemId === baies.id)).not.toHaveProperty('halves');
+  });
+
   it('deux changements sur le même élément : une seule écriture, dans l’ordre de sa première modification', () => {
     const { base, baies, recette, cablage } = situation08();
     const opt = simulateWorkloadScenario(

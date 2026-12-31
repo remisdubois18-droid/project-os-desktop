@@ -12,6 +12,7 @@
  * L'appelant passe un modèle validé (`checkDiagram`) ; l'écrivain ne revalide pas (le service et l'impression le font).
  */
 import { escapeXml } from '../documents/xml';
+import { plural } from '../domain/text';
 import { diagramBounds, laneBands, LANE_HEADER, LANE_PADDING, nodeBox, shapeOf, type Box } from './geometry';
 import type { AnyDiagramModel, DiagramModel, DiagramNode } from './model';
 import { routeLabel } from './link-label';
@@ -162,7 +163,7 @@ export function diagramSvg(model: AnyDiagramModel, options: DiagramSvgOptions = 
   const kind = { mindmap: 'Carte d’idées', procedure: 'Procédure', orgchart: 'Organigramme' }[model.kind];
   const title = options.title?.trim() || kind;
   parts.push(el('title', {}, escapeXml(title)));
-  parts.push(el('desc', {}, escapeXml(`${kind} : ${model.nodes.length} nœud(s), ${model.edges.length} lien(s).`)));
+  parts.push(el('desc', {}, escapeXml(`${kind} : ${plural(model.nodes.length, 'forme', 'formes')}, ${plural(model.edges.length, 'lien', 'liens')}.`)));
   parts.push(el('rect', { x: 0, y: 0, width, height, fill: '#ffffff' }));
 
   // Couloirs : bandes derrière les nœuds, nom de l'acteur dans l'en-tête de gauche.

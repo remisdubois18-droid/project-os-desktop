@@ -10,6 +10,9 @@ export const READ_METHODS: ReadonlySet<string> = new Set([
   'myday.exportPage',
   'visits.exportSheet',
   'visits.readNotes',
+  // D-1406 : même chose pour la liste d'accueil et les arrivées relues.
+  'guests.exportDoor',
+  'guests.readArrivals',
   'analysis.exportPdf',
   'analysis.get',
   'analysis.list',
@@ -43,6 +46,7 @@ export const READ_METHODS: ReadonlySet<string> = new Set([
   'boardmodel.list',
   'cardfile.counts', 'cardfile.image', 'board.getLook', 'board.getFlow', 'board.getImages',
   'cardfile.list',
+  'cardfile.photoPlace',
   'checklist.counts',
   'checklist.list',
   'comment.counts',
@@ -181,6 +185,7 @@ export const READ_METHODS: ReadonlySet<string> = new Set([
   'documents.versionChanges',
   'documents.viewTemplate',
   'documents.viewVersion',
+  'drop.inside',
   'drop.read',
   'extensions.activity',
   'extensions.get',
@@ -286,6 +291,10 @@ export const READ_METHODS: ReadonlySet<string> = new Set([
   'projects.spaces',
   'proposals.list',
   'providers.answers',
+  // D-1395 : texte déjà arrivé d'une demande en cours, en mémoire seulement.
+  'providers.askPartial',
+  'providers.measure',
+  'providers.stationMemory',
   'providers.askPreview',
   'providers.askRuns',
   // D-582 : arrête la demande en cours, sans rien écrire (la trace vient de `providers.ask`).

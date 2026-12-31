@@ -78,6 +78,8 @@ export const ENCRYPTED_EXPORT_ANCHOR = 'backup-export-open';
 
 /** Repère de « Demandes » : l'accueil du Studio y ouvre un nouveau formulaire à remplir (D-702). */
 export const NEW_FORM_ANCHOR = 'nouveau-formulaire';
+/** Repère des formulaires de demande, repliés dans « Demandes » : un brouillon y attend (D-1401). */
+export const FORMS_ANCHOR = 'formulaires';
 
 export const NavigationContext = createContext<NavigationApi | null>(null);
 
@@ -85,4 +87,14 @@ export function useNavigation(): NavigationApi {
   const ctx = useContext(NavigationContext);
   if (!ctx) throw new Error('NavigationContext manquant');
   return ctx;
+}
+/** Repère d'un formulaire dans « Demandes » (D-1380) : un repère nu y désigne une demande. */
+export const formAnchor = (id: string): string => `formulaire-${id}`;
+export const readFormAnchor = (anchor: string | null): string | null => (anchor?.startsWith('formulaire-') ? anchor.slice('formulaire-'.length) : null);
+
+/** Repère d'une réservation et de son jour dans « Salles et matériel » (D-1380) ; un repère nu y désigne une salle ou un matériel. */
+export const bookingAnchor = (id: string, day: string): string => `reservation-${id}@${day}`;
+export function readBookingAnchor(anchor: string | null): { id: string; day: string } | null {
+  const [, id, day] = /^reservation-(.+)@(\d{4}-\d{2}-\d{2})$/.exec(anchor ?? '') ?? [];
+  return id !== undefined && day !== undefined ? { id, day } : null;
 }

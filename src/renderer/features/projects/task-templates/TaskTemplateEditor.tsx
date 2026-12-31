@@ -1,5 +1,6 @@
 /** Éditeur d'un modèle de tâche (D-736) : une tâche, ce qui est rangé dessous, leurs jours, leurs attentes et leurs rôles. */
-import { nameRoles, type ProjectTemplateContent, type TemplateLosses } from '../../../../core/project-templates';
+import { useState } from 'react';
+import { fitTemplate, nameRoles, type ProjectTemplateContent, type TemplateLosses } from '../../../../core/project-templates';
 import type { MethodVersionRecord } from '../../../../core/contracts/entities';
 import type { WorkTemplateOf } from '../../../../core/work-templates';
 import { call } from '../../../api/client';
@@ -34,8 +35,10 @@ export function TaskTemplateEditor(props: Props) {
   );
 }
 
-function Editor({ template, record, task, lost, onClose, onCopied, onRestored }: Props & { record: MethodVersionRecord; task: ProjectTemplateContent; lost: TemplateLosses }) {
+function Editor({ template, record, task, lost: lostBefore, onClose, onCopied, onRestored }: Props & { record: MethodVersionRecord; task: ProjectTemplateContent; lost: TemplateLosses }) {
+  const [lost, setLost] = useState(lostBefore);
   const draft = useTemplateDraft<ProjectTemplateContent>({
+    family: 'work',
     template,
     content: task,
     ready: (c) => {
@@ -44,6 +47,11 @@ function Editor({ template, record, task, lost, onClose, onCopied, onRestored }:
       const named = nameRoles(c, new Map());
       const clean = { ...named, items: named.items.map((i) => (i.phase === null ? i : { ...i, phase: null })) };
       return { template: { family: 'work', content: { kind: 'task', task: clean } }, clean };
+    },
+    refit: (c) => {
+      const fitted = fitTemplate(c, record.definition);
+      setLost(fitted.lost);
+      return { ...fitted.content, methodVersion: record.version, methodName: record.name };
     },
     onClose,
     onCopied,

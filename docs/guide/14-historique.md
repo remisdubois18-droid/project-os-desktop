@@ -28,6 +28,18 @@ Deux lignes peuvent surprendre :
   Cliquez pour les voir séparément.
 - **Dépendance entrante** : un élément d’un autre projet dépend maintenant d’un élément de celui-ci, ou n’en dépend plus.
 
+### Reprendre un ancien texte
+
+Une description ou des notes de réunion effacées par erreur se retrouvent ici.
+
+1. Dans l’**Historique** du projet ou de la fiche, repérez la ligne qui a changé le texte.
+2. Cliquez sur **Reprendre ce texte…**.
+3. Choisissez **Avant ce changement** ou **Après ce changement**, et relisez le texte.
+4. Cliquez sur **Reprendre ce texte**.
+
+Il remplace le texte d’aujourd’hui, qui reste lui aussi dans l’Historique : vous pouvez revenir en arrière. Le bouton est là pour les longs textes
+d’une fiche, les notes générales d’une réunion, les notes d’un point et la page à lire avant. Il disparaît si vous ne pouvez pas modifier l’élément. Une saisie de ce champ pas encore enregistrée ? Terminez-la d’abord.
+
 **À savoir :** la case des exceptions cherche dans les lignes déjà affichées. Cliquez sur **Afficher plus** pour remonter plus loin.
 
 ## Le Journal de l’Espace de travail

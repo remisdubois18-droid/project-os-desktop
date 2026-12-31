@@ -76,7 +76,7 @@ describe('CAL-i : fichiers selon leur genre', () => {
     expect(chez(kit.marie)).toHaveLength(2);
   });
 
-  it('la table de copie est la seule différence de tables reprises : 77 au lieu de 76, sur 128 au plus', async () => {
+  it('la table de copie est la seule différence de tables reprises : 79 au lieu de 78, sur 128 au plus', async () => {
     kit = await relayKit({ start: '2026-08-01T09:00:00.000Z' });
     await setDays();
     const lend = await call(kit.paul.app, 'projectfile.give', { projectId: P(), plain: true, to: 'Marie', until: '2026-11-20' });
@@ -98,7 +98,9 @@ describe('CAL-i : fichiers selon leur genre', () => {
     // + 1 : `provider_project_rules` (D-1010 : ce que l'IA peut recevoir d'un projet le suit).
     // + 1 : `plan_studies` (D-1050 : les variantes du planning suivent le projet).
     // + 2 : `runsheets` et `runsheet_steps` (D-789 : les déroulés d'un projet partent avec son fichier).
-    expect(tables).toHaveLength(77);
+    // + 1 : `card_comment_threads` (D-1390 : les commentaires réglés partent avec leur projet).
+    // + 1 : `workcal_project_days` (D-1367 : les jours de travail propres au projet le suivent).
+    expect(tables).toHaveLength(79);
     expect(tables.length).toBeLessThanOrEqual(PROJECT_FILE_LIMITS.tables);
   });
 });

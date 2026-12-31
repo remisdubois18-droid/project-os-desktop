@@ -17,6 +17,8 @@ const file = {
 export const dropParams = {
   /** Nom sûr, refus éventuel, et contenu d'un courriel (`.eml`, `.msg`). N'écrit rien. */
   'drop.read': z.strictObject(file),
+  /** Courriel joint à ce courriel, à lire à son tour (D-1398). N'écrit rien. */
+  'drop.inside': z.strictObject({ ...file, piece: z.number().int().min(0).max(RECEIVED_FILES_MAX - 1) }),
   /** Fait entrer le fichier, ou la pièce `piece` de ce courriel : nouveau document, pièce d'un élément ou pièce d'une réunion. */
   'drop.place': z.strictObject({
     ...file,
@@ -33,10 +35,13 @@ export interface DropPlaced {
   fileName: string;
   /** Document créé ; `null` pour une pièce jointe. */
   document: { id: string; ref: string } | null;
+  /** D-1430 : photo dont le lieu de la prise de vue a été retiré. Absent sinon. */
+  placeRemoved?: true;
 }
 
 export interface DropResults {
   'drop.read': DroppedFile;
+  'drop.inside': { fileName: string; bytes: Uint8Array };
   'drop.place': DropPlaced;
 }
 

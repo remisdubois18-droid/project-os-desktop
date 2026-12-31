@@ -5,7 +5,9 @@
  */
 import { lazy, Suspense, useState } from 'react';
 import type { ViewDef } from '../../../../core/contracts/method';
+import { useWorkcal } from '../../../api/workcal';
 import { Spinner } from '../../../components/ui';
+import { projectDaysWindow } from '../../registry';
 import type { ProjectContext } from '../../types';
 import { projectWritable, typesWritable } from '../../../../core/domain/project-writable';
 import { isCopy } from '../copy-text';
@@ -14,7 +16,7 @@ import { createVariant, useVariants, VariantNameDialog, VariantPlanning, Variant
 import { TimelineView } from '../views/TimelineView';
 import { LOAD_DEFAULT, useDisplay, type LoadDisplay } from '../views/view-display-memory';
 import { PlanAnalyse, type Analysis } from './PlanAnalyse';
-import { readOnlySentence, SWITCH_GANTT, SWITCH_LABEL, SWITCH_NETWORK, SWITCH_TEAM, SWITCH_TIMELINE } from './gantt-messages';
+import { PROJECT_DAYS, readOnlySentence, SWITCH_GANTT, SWITCH_LABEL, SWITCH_NETWORK, SWITCH_TEAM, SWITCH_TIMELINE } from './gantt-messages';
 import { planningMode, rememberPlanningMode, type PlanningMode } from './planning-mode';
 import './gantt-switch.css';
 import './gantt-switch-col.css';
@@ -69,14 +71,24 @@ function PlanningSwitchFor({ view, ctx }: { view: ViewDef; ctx: ProjectContext }
     }
     setBack(null);
   };
+  // Jours propres au projet (D-1367) : rien ne se montre ici tant qu'il suit ceux de l'équipe.
+  const workcal = useWorkcal();
+  const ownDays = workcal.data?.state.projects?.some((p) => p.projectId === ctx.project.id) === true;
+  const [daysOpen, setDaysOpen] = useState<boolean | null>(null);
+  const openDays = () => setDaysOpen(true);
   const refusal = typesWritable(ctx.project, ctx.method.definition, view.typeKeys) ? null : readOnlySentence(copy);
   const drawing = (of: ProjectContext, desk?: PlanDesk) => (
-    <GanttView key={`${mode} ${variant?.id ?? ''}`} view={view} ctx={of} desk={desk} load={load.shown} analysis={analysis === 'trend' ? null : analysis} onAnalysed={analysed} {...(mode === 'network' ? { drawing: 'network' as const } : {})} />
+    <GanttView key={`${mode} ${variant?.id ?? ''}`} view={view} ctx={of} desk={desk} load={load.shown} analysis={analysis === 'trend' ? null : analysis} onAnalysed={analysed} onProjectDays={canManage && workcal.data ? openDays : undefined} {...(mode === 'network' ? { drawing: 'network' as const } : {})} />
   );
   return (
     <>
       <div className="gantt-switch-col">
         {drawn && variants.data && <VariantsMenu variants={variants.data} current={variant?.id ?? null} canCreate={canManage} onOpen={setVariantId} onNew={() => setNaming(true)} />}
+        {ownDays && (
+          <button type="button" className="btn btn-ghost btn-sm" onClick={openDays} data-testid="plan-project-days">
+            {PROJECT_DAYS}
+          </button>
+        )}
         <PlanAnalyse def={ctx.method.definition} load={copy ? null : loadShown} trend={!variant} onChoose={analyse} />
         <div className="gantt-switch" role="radiogroup" aria-label={SWITCH_LABEL} data-testid="planning-switch">
           {(['timeline', 'gantt', 'network', 'team'] as const).map((m) => (
@@ -87,6 +99,7 @@ function PlanningSwitchFor({ view, ctx }: { view: ViewDef; ctx: ProjectContext }
           ))}
         </div>
       </div>
+      {daysOpen !== null && workcal.data && projectDaysWindow({ project: ctx.project, state: workcal.data.state, canEdit: canManage, open: daysOpen, onClose: () => setDaysOpen(false) })}
       {analysis === 'trend' && (
         <Suspense fallback={null}>
           <PlanTrendDialog

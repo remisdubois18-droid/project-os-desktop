@@ -94,6 +94,7 @@ export const KIND_LABELS: Record<string, string> = {
   // Jours de travail (calendrier de l'équipe et des personnes) : même libellés que le serveur (`journal-kinds.ts`).
   workcal_team: 'Jours de travail de l’équipe',
   workcal_person: 'Jours de travail d’une personne',
+  workcal_project: 'Jours de travail du projet',
   // SONDAGES (D9), BAO-22 (D4), BAO-4 (D7), BAO-5 (genres propres au poste).
   survey: 'Sondage',
   runsheet: 'Déroulé heure par heure',

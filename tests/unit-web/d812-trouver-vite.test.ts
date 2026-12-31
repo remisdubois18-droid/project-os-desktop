@@ -14,7 +14,7 @@ import { guideParts, searchGuide } from '../../src/renderer/features/help/guide-
 import { Markdown } from '../../src/renderer/features/help/markdown';
 import { statusButtonLabel } from '../../src/renderer/features/projects/SheetJumps';
 import type { CurrentProjectNav } from '../../src/renderer/features/projects/current-project-nav';
-import { onReminderSettings, requestReminderSettings, takeReminderSettings } from '../../src/renderer/shell/menu/reminders-request';
+import { onRemindersAsked, requestReminderSettings, takeRemindersAsked } from '../../src/renderer/shell/menu/reminders-request';
 import type { Route } from '../../src/renderer/shell/navigation';
 
 const project: CurrentProjectNav = {
@@ -94,17 +94,17 @@ describe('D-812 — « Rechercher ou demander »', () => {
 
   it('« Régler » se demande d’ailleurs, une seule fois, et s’oublie après 15 secondes', () => {
     let heard = 0;
-    const stop = onReminderSettings(() => heard++);
+    const stop = onRemindersAsked(() => heard++);
     requestReminderSettings(1_000);
     expect(heard).toBe(1);
-    expect(takeReminderSettings(2_000)).toBe(true);
-    expect(takeReminderSettings(2_000)).toBe(false);
+    expect(takeRemindersAsked(2_000)).toBe('settings');
+    expect(takeRemindersAsked(2_000)).toBeNull();
     requestReminderSettings(1_000);
-    expect(takeReminderSettings(20_000)).toBe(false);
+    expect(takeRemindersAsked(20_000)).toBeNull();
     stop();
     requestReminderSettings(1_000);
     expect(heard).toBe(2);
-    takeReminderSettings(1_000);
+    takeRemindersAsked(1_000);
   });
 });
 

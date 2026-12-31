@@ -15,7 +15,7 @@ import type { AskTaskKey } from '../../../core/providers/ask';
 import { call, toApiError, type ApiError } from '../../api/client';
 import { useQuery, type QueryState } from '../../api/hooks';
 import { Button, ErrorBanner, FormField, formatDateTime } from '../../components/ui';
-import { PendingPreview, QuestionForm, SentDetails, StopButton } from './conversation-parts';
+import { ArrivingAnswer, PendingPreview, QuestionForm, SentDetails } from './conversation-parts';
 import { eraseAnswer, useAskEnded, type Turn, type useConversation } from './conversation-store';
 import { dataClassesSummary } from './DataSettingsPanel';
 import { failureText } from './ProjectAssistantPanel';
@@ -99,10 +99,7 @@ export function ConversationCard({ conversation, connections, mark, title, intro
               <strong>Vous :</strong> <span style={{ whiteSpace: 'pre-wrap', overflowWrap: 'anywhere' }}>{t.question}</span>
             </p>
             {t.result === null ? (
-              <div className="providers-actions">
-                <span className="muted small">L’assistant réfléchit…</span>
-                {t.preview && <StopButton configId={t.preview.config.id} />}
-              </div>
+              <ArrivingAnswer preview={t.preview} />
             ) : t.result.answer ? (
               <div {...(t === lastAnswered ? { 'data-answer-current': '' } : {})}>
                 {answerView(t.result.answer, t.result.warnings, false)}

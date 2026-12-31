@@ -234,10 +234,13 @@ export interface ProjectTeamRights {
 export interface ClosedProject {
   /**
    * `access` : accès retiré ; `left` : équipe quittée ; `device` : cet ordinateur en est sorti, la personne y est encore par un autre ; `waiting` : un
-   * administrateur doit répondre (entrée en cours, ou deux ordinateurs à départager).
+   * administrateur doit répondre (entrée en cours, ou deux ordinateurs à départager). `beside` : jamais dit par le service, posé par la fenêtre
+   * « à côté », qui montre tout projet en lecture (D-1393).
    */
-  why: 'access' | 'left' | 'device' | 'waiting';
+  why: 'access' | 'left' | 'device' | 'waiting' | 'beside';
   at: string | null;
+  /** Avec `beside` : ce projet est partagé avec l'équipe. */
+  shared?: true;
   /** La copie se retire de cet ordinateur : ni un projet de la personne, ni un projet qui peut lui revenir d'un instant à l'autre. */
   removable: boolean;
 }
@@ -357,6 +360,8 @@ export interface MigrationPlan {
   dataLoss: { itemId: Id | null; ref: string; field: string; value: unknown; shown?: string }[];
   /** D-1091 : retour à la version d'avant ; valeurs, statuts et étapes que l'élément retrouve. Absent : passage ordinaire. */
   givenBack?: { ref: string; label: string; shown: string }[];
+  /** D-1424 : au même retour, choix d'avant laissés de côté parce que celui dont ils dépendent a changé ; `why` : la raison. */
+  leftAside?: { ref: string; label: string; shown: string; why?: string }[];
   /** Motifs empêchant la migration. */
   blocking: string[];
   /**
@@ -552,6 +557,12 @@ export interface Item {
   constraintType?: ConstraintType;
   constraintDate?: string;
   deadline?: string;
+  /**
+   * Demi-journées (D-1368) : commence l'après-midi de son premier jour, finit à midi de son dernier. Absents : journées entières. Écrits par
+   * `items.setScheduling` seulement ; règles : `day-halves.ts`.
+   */
+  startHalf?: true;
+  endHalf?: true;
   /** Rendu d'une copie partielle (voir `Project.copy`) — jamais une ligne réelle. */
   copy?: true;
 }

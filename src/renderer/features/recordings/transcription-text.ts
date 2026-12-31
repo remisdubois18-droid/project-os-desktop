@@ -92,6 +92,7 @@ export const FAILURES: Record<string, FailureText> = {
 
 /** Séparation des voix (D-1073). */
 export const VOICES_SENTENCE = 'Les voix sont séparées sur ce poste : rien n’est envoyé et aucune empreinte de voix n’est gardée. Comptez quelques minutes pour une heure de réunion.';
+export const MIXED_VOICES_SENTENCE = 'Un passage peut mêler deux personnes sous un seul nom, surtout dans un échange rapide : relisez avant de citer quelqu’un.';
 
 export function failureText(kind: string | null | undefined): FailureText {
   return (kind && FAILURES[kind]) || FAILURES.unknown!;

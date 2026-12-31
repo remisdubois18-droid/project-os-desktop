@@ -10,10 +10,12 @@ import { jsonEqual } from '../../../core/domain/canonical';
 import { diffRecords } from '../../../core/domain/diff';
 import { outOfLimits, settleComputed, valuesForRules, withoutFields } from '../../../core/domain/computed-limits';
 import { applyFormulas } from '../../../core/domain/expressions';
-import { applyFieldPatch, missingRequired } from '../../../core/domain/fields';
+import { applyFieldPatch, missingRequired, withoutToday } from '../../../core/domain/fields';
 import { dependentIssues } from '../../../core/domain/field-rules';
 import { evaluateRules } from '../../../core/domain/rules';
 import { findType, findWorkflow, stateCategory } from '../../../core/domain/method-model';
+import { futureDecisionWarning } from '../../../core/decisions/future-date';
+import { campaignWarning } from '../../../core/quality/campaigns';
 import { waveWarning } from '../../../core/rollout/waves';
 import { linkedResolver, type LinkedResolver } from '../../../core/domain/conditions';
 import { fileLinkId, fileLinkName, linkedIds, mapLinked } from '../../../core/domain/link-fields';
@@ -32,12 +34,13 @@ import { checkProgress, progressOf } from '../../../core/domain/actual-progress'
 import { toIsoDate } from '../../../core/domain/dates';
 import { withoutUndoneMoves } from '../../../core/domain/undone-moves';
 import { unreadableNames } from '../../../core/domain/unreadable-items';
+import type { DayHalves } from '../../../core/domain/day-halves';
 import { checkScheduling, schedulingOf, type ConstraintType, type TaskConstraint } from '../../../core/domain/task-constraint';
 // BAO-8, relance 1 de 4a (D-271, CH-211) : données de l'outil d'une ligne budgétaire (cause, coût, « vu », somme gardée).
 // Relance 2 (CH-231) : lecture tolérante (`toolReadFields`) ; (CH-233) : marque « dépassement disparu » à l'écriture.
 import { paidOverrunGoneMark } from '../../../core/finance/budget-outlook';
 import { toolFields, toolReadFields } from '../../../core/domain/tool-fields';
-import { passageWhoOf } from './passage-who';
+import { dueOfPassage, passageWhoOf } from './passage-who';
 import { ownPersonName, settlePersonFields } from './person-names';
 
 /** Délai pour annuler un changement de statut (D-605). */
@@ -95,6 +98,9 @@ interface ItemRow {
   deadline?: string | null;
   /** Place parmi les lignes du planning (D-945) ; nul : celle de la référence. */
   plan_rank?: string | null;
+  /** Demi-journées (D-1368) : 1, commence l'après-midi ; 1, finit à midi. */
+  start_half?: number | null;
+  end_half?: number | null;
 }
 
 export const isFieldValue = (value: unknown): boolean =>
@@ -143,6 +149,8 @@ export function toItem(r: ItemRow): Item {
     ...(r.constraint_type && r.constraint_date ? { constraintDate: r.constraint_date } : {}),
     ...(r.deadline ? { deadline: r.deadline } : {}),
     ...(r.plan_rank ? { planRank: r.plan_rank } : {}),
+    ...(r.start_half ? { startHalf: true as const } : {}),
+    ...(r.end_half ? { endHalf: true as const } : {}),
   };
 }
 
@@ -409,7 +417,7 @@ export class ItemService {
         type: { ...type, fields: [...type.fields, ...toolFields(def, type.key)] },
         workflow: findWorkflow(def, type.key),
         title: params.title,
-        fields: params.fields,
+        fields: params.origin?.kind === 'import' || params.origin?.kind === 'connector' ? withoutToday(type.fields, params.fields) : params.fields,
         references: (v) => this.checkReferences(type, project.id, v),
         phaseIssues: resolved.issues,
       });
@@ -537,8 +545,9 @@ export class ItemService {
     const workflow = findWorkflow(def, type.key);
     if (!workflow || item.deletedAt) return [];
     const options = transitionOptions(workflow, item, type.fields, type.key, itemLinkedResolver(this.s, def, item), passageWhoOf(this.s, def, item.projectId, () => this.lastStateAuthor(item)));
-    // Une vague se termine quand même avec des lignes ouvertes ; la personne le sait avant (D-864).
-    const warning = waveWarning(def, item, () => this.listReadable({ projectId: item.projectId }));
+    // Une vague ou une campagne se termine quand même avec des lignes ouvertes, des tests en échec… ; une décision se prend avec une date à venir. La personne le sait avant (D-864, D-1379, D-1384).
+    const items = () => this.listReadable({ projectId: item.projectId });
+    const warning = waveWarning(def, item, items) ?? campaignWarning(def, item, items) ?? futureDecisionWarning(def, item, toIsoDate(new Date(this.s.now())));
     return warning === null ? options : options.map((o) => (stateCategory(def, type.key, o.to) === 'done' ? { ...o, warning } : o));
   }
 
@@ -599,6 +608,7 @@ export class ItemService {
         references: (v) => this.checkReferences(type, project.id, v, current),
         today: toIsoDate(new Date(this.s.now())),
         me: ownPersonName(this.s),
+        due: dueOfPassage(this.s, def, project.id, type.key),
         who: passageWhoOf(this.s, def, project.id, () => this.lastStateAuthor(current)),
       });
       if (!decision.allowed) throw new PosError('TRANSITION_BLOCKED', decision.message, { reasons: decision.reasons, derogable: decision.derogable });
@@ -919,32 +929,48 @@ export class ItemService {
   }
 
   /**
-   * Contrainte de date et date limite (D-555), écrites ensemble. Comme `setProgress` : ni `rev`, ni dates, ni auteur de la fiche ; mêmes valeurs : rien
-   * d'écrit, rien d'inscrit. Aucune date de la tâche ne bouge : c'est « Recalculer le planning… » qui les applique, après accord.
+   * Contrainte de date, date limite (D-555) et demi-journées (D-1368) ; une valeur absente reste. Comme `setProgress` : ni `rev`, ni dates, ni auteur
+   * de la fiche ; mêmes valeurs : rien d'écrit, rien d'inscrit. Aucune date de la tâche ne bouge : c'est « Recalculer le planning… » qui les applique, après accord.
    */
-  setScheduling(params: { id: string; constraint: TaskConstraint | null; deadline: string | null; correlationId?: string | undefined }): Item {
+  setScheduling(params: { id: string; constraint?: TaskConstraint | null | undefined; deadline?: string | null | undefined; halves?: DayHalves | undefined; correlationId?: string | undefined }): Item {
     return this.s.tx(() => {
       const current = this.get(params.id);
       if (current.deletedAt) throw new PosError('IMMUTABLE', 'Cet élément est supprimé : restaurez-le avant de changer ses contraintes de date.');
       const project = this.s.projects.get(current.projectId);
       this.s.projects.assertWritable(project);
-      const verdict = checkScheduling({ constraint: params.constraint, deadline: params.deadline });
-      if (!verdict.ok) throw new PosError('VALIDATION', verdict.message, [{ path: verdict.field, message: verdict.message }]);
       const was = schedulingOf(current);
-      const before = { constraintType: was.constraint?.type ?? null, constraintDate: was.constraint?.date ?? null, deadline: was.deadline };
-      const wanted = { constraintType: params.constraint?.type ?? null, constraintDate: params.constraint?.date ?? null, deadline: params.deadline };
-      const changes = (['constraintType', 'constraintDate', 'deadline'] as const).filter((k) => before[k] !== wanted[k]).map((k) => ({ field: k, before: before[k], after: wanted[k] }));
+      const { constraint = was.constraint, deadline = was.deadline, halves = was.halves } = params;
+      const verdict = checkScheduling({ constraint, deadline });
+      if (!verdict.ok) throw new PosError('VALIDATION', verdict.message, [{ path: verdict.field, message: verdict.message }]);
+      const valuesOf = (c: TaskConstraint | null, limit: string | null, h: DayHalves | undefined) => ({
+        constraintType: c?.type ?? null,
+        constraintDate: c?.date ?? null,
+        deadline: limit,
+        startHalf: h?.start ? true : null,
+        endHalf: h?.end ? true : null,
+      });
+      const before = valuesOf(was.constraint, was.deadline, was.halves);
+      const wanted = valuesOf(constraint, deadline, halves);
+      const changes = (['constraintType', 'constraintDate', 'deadline', 'startHalf', 'endHalf'] as const).filter((k) => before[k] !== wanted[k]).map((k) => ({ field: k, before: before[k], after: wanted[k] }));
       if (changes.length === 0) return current;
       // Tâche parente : sa barre suit ses sous-éléments, une contrainte n'y aurait aucun effet (la retirer reste permis).
       const child =
-        wanted.constraintType !== null && changes.some((c) => c.field !== 'deadline')
+        wanted.constraintType !== null && changes.some((c) => c.field === 'constraintType' || c.field === 'constraintDate')
           ? this.s.db.get<{ ref: string }>('SELECT ref FROM items WHERE project_id = ? AND parent_id = ? AND deleted_at IS NULL LIMIT 1', project.id, current.id)
           : undefined;
       if (child) {
         const message = `Les dates de ${current.ref} suivent ses sous-éléments (dont ${child.ref}) : posez la contrainte sur l’un d’eux.`;
         throw new PosError('VALIDATION', message, [{ path: 'constraint', message }]);
       }
-      this.s.db.run('UPDATE items SET constraint_type = ?, constraint_date = ?, deadline = ? WHERE id = ?', wanted.constraintType, wanted.constraintDate, wanted.deadline, current.id);
+      this.s.db.run(
+        'UPDATE items SET constraint_type = ?, constraint_date = ?, deadline = ?, start_half = ?, end_half = ? WHERE id = ?',
+        wanted.constraintType,
+        wanted.constraintDate,
+        wanted.deadline,
+        wanted.startHalf ? 1 : null,
+        wanted.endHalf ? 1 : null,
+        current.id,
+      );
       this.s.record({
         projectId: project.id,
         entityKind: 'item',

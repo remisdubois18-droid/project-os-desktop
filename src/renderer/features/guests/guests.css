@@ -18,6 +18,12 @@
 .guests-head select, .guests-head input { width: auto; }
 .guests-table td, .guests-table th { vertical-align: top; }
 .guests-table th[scope='row'] { text-align: left; font-weight: var(--weight-strong); }
+.guests-count { width: 5rem; }
+.guests-door + .guests-door { margin-top: var(--space-4); }
+.guests-door h3 { margin: 0 0 var(--space-2); }
+.guests-door ul { margin: var(--space-2) 0 0; padding-left: var(--space-4); }
+.guests-door-added { list-style: none; }
+.guests-door ul.guests-door-added { padding-left: 0; }
 .guests-gestures { display: flex; flex-wrap: wrap; gap: var(--space-1); }
 .guests-moments { max-height: 24vh; margin: 0 0 var(--space-3); padding: var(--space-2) var(--space-3); border: 1px solid var(--border); border-radius: var(--radius); overflow-y: auto; }
 .guests-moments { display: flex; flex-wrap: wrap; gap: var(--space-1) var(--space-4); }

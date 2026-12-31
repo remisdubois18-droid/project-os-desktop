@@ -1,4 +1,5 @@
 /** Historique d'un élément, dans sa fiche et dans la table du projet : séries de modifications réunies, détail à un clic (D-478). */
+import type { ReactNode } from 'react';
 import type { HistoryEvent } from '../../../core/contracts/entities';
 import { formatDateTime } from '../../components/ui';
 import { plural } from '../../components/text';
@@ -21,7 +22,7 @@ export function seriesDate(series: HistorySeries): string {
 }
 
 /** « 10 modifications, une par une » ; rien pour un événement seul. */
-export function SeriesDetail({ series, describe }: { series: HistorySeries; describe: (ev: HistoryEvent) => string }) {
+export function SeriesDetail({ series, describe, actions }: { series: HistorySeries; describe: (ev: HistoryEvent) => string; actions?: ((ev: HistoryEvent) => ReactNode) | undefined }) {
   if (series.events.length === 1) return null;
   return (
     <details className="history-series small">
@@ -30,6 +31,7 @@ export function SeriesDetail({ series, describe }: { series: HistorySeries; desc
         {series.events.map((ev) => (
           <li key={ev.id}>
             <span className="muted">{formatDateTime(ev.at)}</span> <span className="history-text">{describe(ev)}</span>
+            {actions?.(ev)}
           </li>
         ))}
       </ol>
@@ -38,7 +40,7 @@ export function SeriesDetail({ series, describe }: { series: HistorySeries; desc
 }
 
 /** ACC-N08 (lot G4) : liste qui défile, atteignable au clavier pour être lue en entier. */
-export function ItemHistoryList({ events, describe: say }: { events: readonly HistoryEvent[]; describe: (ev: HistoryEvent) => string }) {
+export function ItemHistoryList({ events, describe: say, actions }: { events: readonly HistoryEvent[]; describe: (ev: HistoryEvent) => string; /** Gestes d'une ligne (D-1362). */ actions?: ((ev: HistoryEvent) => ReactNode) | undefined }) {
   const describe = withFlowNames(events, say);
   return (
     <ol className="history-list" tabIndex={0} aria-label="Historique">
@@ -48,7 +50,8 @@ export function ItemHistoryList({ events, describe: say }: { events: readonly Hi
             {seriesDate(series)} · {series.shown.actorName}
           </span>
           <span className="small history-text">{seriesText(series, describe)}</span>
-          <SeriesDetail series={series} describe={describe} />
+          {actions?.(series.shown)}
+          <SeriesDetail series={series} describe={describe} actions={actions} />
         </li>
       ))}
     </ol>

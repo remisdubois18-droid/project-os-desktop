@@ -8,15 +8,16 @@
  */
 import { formatDateFr } from '../../../core/domain/dates';
 import { PosError } from '../../../core/contracts/errors';
-import type { WorkcalPart, WorkcalRhythm, WorkcalRhythmPeriod, WorkcalSelf, WorkcalSpan, WorkcalState } from '../../../core/contracts/api/workcal';
+import type { WorkcalPart, WorkcalProjectDays, WorkcalRhythm, WorkcalRhythmPeriod, WorkcalSelf, WorkcalSpan, WorkcalState } from '../../../core/contracts/api/workcal';
 import { frenchHolidays } from '../../../core/domain/public-holidays';
+import { canonicalProjectDays, followsTeam, NO_PROJECT_DAYS, projectDayLines } from '../../../core/domain/workcal-project';
 import { canonicalSpans, normalizeName, normalizeRhythm, sameName } from '../../../core/domain/workcal-resolve';
 import { createWorkCalendar } from '../../../core/domain/workdays';
 import { PART_TEXT, rhythmSummary } from '../../../core/journal/rhythm-text';
 import { NO_PEOPLE_SOURCE, PEOPLE_DIRECTORY_SERVICE, personResolver, selfEntryOf, type PeopleDirectory, type PeopleDirectorySource } from '../../../core/people';
 import type { Db } from '../../db/sqlite';
 import type { WorkspaceSession } from '../../workspace/session';
-import { parseRhythm, readPeople, readPersonRows, readTeamRows, readWorkcal, TEAM_ID, type PeopleView, type TeamDayRow, type TeamRhythmRow } from './read';
+import { parseRhythm, projectDaysOf, readPeople, readPersonRows, readTeamRows, readWorkcal, TEAM_ID, type PeopleView, type TeamDayRow, type TeamRhythmRow } from './read';
 import { sha256 } from '../../util/hash';
 
 export interface SetTeamInput {
@@ -249,6 +250,35 @@ export class WorkcalService {
       const summary = `Jours de travail de ${shown} modifiés${parts.length > 0 ? ` (${parts.join(', ')})` : ''}`;
       // Aucun champ `changes` ni valeur de date : l'événement n'a pas de projet, tout lecteur le reçoit (D-60 (14), D-114).
       this.s.record({ projectId: null, entityKind: 'workcal_person', entityId: personId, action: 'workcal.person_set', changes: [], data: { summary, person: shown } });
+      return this.get();
+    });
+  }
+
+  /** Jours propres à un projet (D-1367), valeurs absolues ; tout vide : il suit de nouveau l'équipe. La ligne reste, pour que deux postes ne se croisent pas. */
+  setProject({ projectId, ...input }: { projectId: string } & WorkcalProjectDays): WorkcalState {
+    let next: WorkcalProjectDays;
+    try {
+      next = canonicalProjectDays(input);
+    } catch (e) {
+      if (e instanceof RangeError) throw new PosError('VALIDATION', `${e.message}.`.replace(/\.\.$/, '.'));
+      throw e;
+    }
+    return this.s.tx(() => {
+      this.s.projects.assertWritable(this.s.projects.get(projectId));
+      const was = projectDaysOf(this.s.db, projectId);
+      if (was !== null && JSON.stringify(was ?? NO_PROJECT_DAYS) === JSON.stringify(next)) return this.get();
+      const text = [next.rhythm === null ? null : JSON.stringify(next.rhythm), JSON.stringify(next.closed), JSON.stringify(next.worked), next.openOnClosures ? 1 : 0, next.openOnHolidays ? 1 : 0, next.everyone ? 1 : 0];
+      this.s.db.run(
+        `INSERT INTO workcal_project_days (project_id, rhythm, closed, worked, open_on_closures, open_on_holidays, everyone, updated_at, updated_by) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)
+         ON CONFLICT (project_id) DO UPDATE SET rhythm = excluded.rhythm, closed = excluded.closed, worked = excluded.worked, open_on_closures = excluded.open_on_closures,
+           open_on_holidays = excluded.open_on_holidays, everyone = excluded.everyone, updated_at = excluded.updated_at, updated_by = excluded.updated_by`,
+        projectId, ...text, this.s.now(), this.s.actor.name,
+      );
+      const lines = projectDayLines(next);
+      const shown = lines.slice(0, SUMMARY_MAX_ITEMS);
+      const summary = followsTeam(next) ? 'Jours de travail du projet : ceux de l’équipe' : `Jours de travail du projet : ${shown.join(' ; ')}${lines.length > shown.length ? ` ; et ${lines.length - shown.length} de plus` : ''}`;
+      const before = was === null ? 'jours illisibles' : projectDayLines(was ?? NO_PROJECT_DAYS);
+      this.s.record({ projectId, entityKind: 'workcal_project', entityId: projectId, action: 'workcal.project_set', changes: [{ field: 'projectDays', before, after: lines }], data: { summary } });
       return this.get();
     });
   }

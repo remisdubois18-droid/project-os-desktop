@@ -1,7 +1,7 @@
 /**
  * Contexte de l'assistant « Réunion — résumé » (C1, UC-32 ; D-59). Le serveur retient lui-même le texte envoyé : la
  * transcription la plus récente (corrigée à la main si elle l'a été) de l'enregistrement retenu pour le compte rendu de la
- * réunion, **en une seule demande** (aucun découpage : résumer des résumés est hors mission ; au-delà de
+ * réunion (ou de chacun des enregistrements réunis, dans leur ordre, D-1409), **en une seule demande** (aucun découpage : résumer des résumés est hors mission ; au-delà de
  * `SUMMARY_MAX_CHARS`, refus clair). Espace individuel seulement. Chaque lecture passe par le dispatcher (contrôles et
  * filtres du compte appelant) et est notée sans contenu pour être relue après la réponse. Garde d'envoi : l'accord
  * d'enregistrement de la réunion (`recordings.sendAllowed`), contrôlé avant l'envoi puis après la réponse.
@@ -48,15 +48,16 @@ export const meetingContext: ContextBuilder = {
       return result;
     };
     const source = await read<MinutesSourceInfo>('meetings.minutesSource', { meetingId: input.meetingId });
-    const chosen = source.recordings.find((r) => r.recordingId === source.selectedRecordingId);
-    if (!chosen) throw new PosError('VALIDATION', SUMMARY_NO_TRANSCRIPT);
+    const chosen = (source.joinedRecordingIds ?? [source.selectedRecordingId]).flatMap((id) => source.recordings.find((r) => r.recordingId === id) ?? []);
+    if (!chosen.length) throw new PosError('VALIDATION', SUMMARY_NO_TRANSCRIPT);
     const state = await read<MeetingRecordingState>('recordings.meeting', { meetingId: input.meetingId });
     // La réunion doit être celle du projet de la demande (la portée d'accès a été jugée sur ce projet).
     if (state.meeting.projectId !== input.projectId) throw new PosError('VALIDATION', 'Cette réunion n’appartient pas à ce projet : rien n’a été envoyé.');
     if (!state.recordingConsent) throw new PosError('VALIDATION', SUMMARY_NO_CONSENT);
     const consentId = state.recordingConsent.id;
-    const transcript = await read<TranscriptDetail>('recordings.transcript', { id: chosen.transcriptId });
-    const body = transcript.text.trim();
+    const texts: string[] = [];
+    for (const r of chosen) texts.push((await read<TranscriptDetail>('recordings.transcript', { id: r.transcriptId })).text.trim());
+    const body = texts.filter(Boolean).join('\n\n');
     if (!body) throw new PosError('VALIDATION', SUMMARY_NO_TRANSCRIPT);
     if (body.length > SUMMARY_MAX_CHARS) throw new PosError('VALIDATION', SUMMARY_TOO_LONG(body.length));
 
@@ -68,8 +69,11 @@ export const meetingContext: ContextBuilder = {
     if (text.split(`<${delimiter}>`).length !== 2 || text.split(`</${delimiter}>`).length !== 2) throw new Error('Délimiteur du contexte non unique.');
 
     const guard = async (c: ContextCall): Promise<string | null> => {
-      const g = (await c('recordings.sendAllowed', { transcriptId: chosen.transcriptId, consentId })) as { allowed: boolean; reason: string | null };
-      return g.allowed ? null : (g.reason ?? 'Envoi non permis.');
+      for (const r of chosen) {
+        const g = (await c('recordings.sendAllowed', { transcriptId: r.transcriptId, consentId })) as { allowed: boolean; reason: string | null };
+        if (!g.allowed) return g.reason ?? 'Envoi non permis.';
+      }
+      return null;
     };
     return {
       assistant: 'meeting-summary',
@@ -78,11 +82,11 @@ export const meetingContext: ContextBuilder = {
       entries: [],
       text,
       notices: [
-        'La transcription entière est envoyée en une seule demande, sans la découper.',
+        chosen.length > 1 ? `Les transcriptions de ${chosen.length} enregistrements sont envoyées en entier, en une seule demande.` : 'La transcription entière est envoyée en une seule demande, sans la découper.',
         'Ce résumé n’est pas conservé tant que vous ne le reprenez pas dans le compte rendu.',
       ],
       partialNotice: null,
-      sent: [{ label: 'Transcription de la réunion', count: 1 }],
+      sent: [{ label: 'Transcription de la réunion', count: chosen.length }],
       notSent: [],
       reads,
       sendGuard: guard,

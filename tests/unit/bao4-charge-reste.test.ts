@@ -121,7 +121,7 @@ describe('BAO-4 étape 2 — le reste à faire dans la charge', () => {
     expect({ ...none, explanations: [] }).toEqual({ ...before, explanations: [] });
     expect(none.explanations.some((e) => e.includes('pas de « reste à faire » calculé'))).toBe(false);
     expect(none.explanations).toContain(
-      'Un élément non terminé qui a des temps passés ou un reste à faire réestimé compte pour son reste à faire. Ce reste (rubrique « Temps ») est réparti à partir du 06/10/2026 inclus jusqu’à la fin de l’élément. Les autres éléments non terminés comptent pour leur charge saisie, en entier. Éléments terminés et annulés exclus : la rubrique montre le travail qui reste à faire.',
+      'Un élément non terminé qui a des temps passés, un reste à faire réestimé ou un « % achevé » compte pour son reste à faire. Ce reste (rubrique « Temps ») est réparti à partir du 06/10/2026 inclus jusqu’à la fin de l’élément. Le « % achevé » retire la part déjà faite : 10 jours faits à 80 % comptent pour 2, sauf reste réestimé dans la rubrique « Temps ». Les autres éléments non terminés comptent pour leur charge saisie, en entier. Éléments terminés et annulés exclus : la rubrique montre le travail qui reste à faire.',
     );
     // Jour du serveur illisible : le reste n'est pas appliqué (aucune date inventée).
     expect(computeWorkload(def, state, [a], {}, undefined, people, null, { asOf: 'demain', byItem: new Map([[a.id, 1]]) })).toEqual(before);
@@ -180,7 +180,7 @@ describe('BAO-4 relance 6 (R5-D1 b) — la charge partagée du portefeuille reç
     expect(tab.resources[0]!.unscheduled).toBe(10);
     expect(shared.groups[0]!.unscheduled.map((c) => [c.itemId, c.load])).toEqual([[late.id, 10]]);
     expect(shared.explanations.join(' ')).toContain('avant le 06/10/2026 est compté « non planifié », comme dans la rubrique « Charge » du projet');
-    expect(shared.explanations.join(' ')).toContain('un objet qui a des temps passés ou un reste à faire réestimé (rubrique « Temps ») compte pour son reste à faire');
+    expect(shared.explanations.join(' ')).toContain('un objet qui a des temps passés, un reste à faire réestimé ou un « % achevé » compte pour son reste à faire');
   });
 
   it('fin le jour même : planifiée ; sans le jour (absent, `null`, illisible) : résultat et phrases d’avant', () => {

@@ -9,6 +9,7 @@ import type { WorkcalState } from '../../../../core/contracts/api/workcal';
 import type { MethodVersionRecord, MethodVersionSummary, PhaseOverview, ProjectRoleView } from '../../../../core/contracts/entities';
 import { compareSemver } from '../../../../core/domain/semver';
 import { sourceRefusal, SOURCE_DELETED, SOURCE_FREE_BOARD, SOURCE_HANDED_BACK, SOURCE_LENT_HERE, SOURCE_PARTIAL_COPY } from '../../../../core/domain/project-copy';
+import { calendarsForProject } from '../../../../core/domain/workcal-lent';
 import { calendarFor, calendarsOf } from '../../../../core/domain/workcal-resolve';
 import type { WorkCalendar } from '../../../../core/domain/workdays';
 import { awaitedKeys, pickVersion, versionsToTry, type FromTemplateResult, type ProjectTemplateContent, type SourceMeeting, type TemplateLosses } from '../../../../core/project-templates';
@@ -16,9 +17,10 @@ import type { Atomic } from '../../../api/atomic';
 import { readExtras, writeFlows, writeMeetings } from './template-extras-run';
 import { copyInOneGo, readLentHere, readProjectSource, runProjectCopy, withExpected, type CopyCall, type ProjectCopyOptions, type ProjectCopyResult, type SourceRead } from '../project-copy/project-copy-run';
 
-/** Jours de travail de l'équipe : ceux qui comptent les jours d'un modèle. */
-export async function readTeamCalendar(call: CopyCall): Promise<WorkCalendar> {
-  return calendarFor(null, calendarsOf((await call('workcal.get')) as WorkcalState)).calendar;
+/** Jours de travail qui comptent ceux d'un modèle : ceux de l'équipe, ou du projet lu ou qui reçoit (D-1367). */
+export async function readTeamCalendar(call: CopyCall, projectId?: string): Promise<WorkCalendar> {
+  const state = (await call('workcal.get')) as WorkcalState;
+  return calendarFor(null, projectId === undefined ? calendarsOf(state) : calendarsForProject(state, projectId)).calendar;
 }
 
 const REFUSALS: Readonly<Record<string, string>> = {
@@ -67,7 +69,7 @@ export async function readTemplateSource(call: CopyCall, projectId: string): Pro
   if (refusal) return { refusal: REFUSALS[refusal] ?? refusal, read: null };
   const hasRoles = (method.definition.projectRoles?.length ?? 0) > 0;
   const overview = hasRoles ? ((await call('phases.overview', { projectId })) as PhaseOverview) : null;
-  return { refusal: null, read: { profiles: await readOpenProfiles(call), source: input, method: { key: project.methodKey, version: project.methodVersion, name: method.name }, methodRoles: overview?.roles ?? [], awaited: (typeKey, state) => awaitedKeys(method.definition, typeKey, state), calendar: await readTeamCalendar(call), ...(await readExtras(call, projectId, method.definition)) } };
+  return { refusal: null, read: { profiles: await readOpenProfiles(call), source: input, method: { key: project.methodKey, version: project.methodVersion, name: method.name }, methodRoles: overview?.roles ?? [], awaited: (typeKey, state) => awaitedKeys(method.definition, typeKey, state), calendar: await readTeamCalendar(call, projectId), ...(await readExtras(call, projectId, method.definition)) } };
 }
 
 export interface TemplateMethod {

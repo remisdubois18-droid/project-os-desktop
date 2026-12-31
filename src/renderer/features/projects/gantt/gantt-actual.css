@@ -18,6 +18,18 @@
   pointer-events: none;
 }
 
+/* Demi-journée libre au bout d'une barre (D-1368) : la barre garde ses jours entiers, la moitié sans travail est vidée. */
+.pos-gantt .pos-gantt-half {
+  position: absolute;
+  top: 0;
+  bottom: 0;
+  background: var(--surface);
+  opacity: 0.8;
+  pointer-events: none;
+}
+.pos-gantt .pos-gantt-half.is-start { left: 0; }
+.pos-gantt .pos-gantt-half.is-end { right: 0; }
+
 /* Barre d'un parent : la forme en crochet est portée par le texte de la barre, pour que la marge et la barre grise (ajouts de la barre) ne soient plus
    rognées par le découpage. Même dessin qu'avant (fond sombre, bords en crochet, curseur ordinaire). */
 .pos-gantt .wx-bar.wx-task:has(.pos-gantt-bar.is-parent) {

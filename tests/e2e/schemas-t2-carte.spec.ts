@@ -117,7 +117,7 @@ test('carte d’idées : créer, éditer au clavier seul, enregistrer, rouvrir, 
   await expect(plan).toBeFocused();
   // Deuxième branche sous la racine : flèche haut pour choisir la racine, puis Alt + N.
   await page.keyboard.press('ArrowUp');
-  await expect(announce).toHaveText('Carte du projet : nœud 1 sur 2.');
+  await expect(announce).toHaveText('Carte du projet : forme 1 sur 2.');
   await page.keyboard.press('Alt+KeyN');
   await page.keyboard.type('Technique');
   await page.keyboard.press('Enter');

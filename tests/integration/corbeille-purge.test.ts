@@ -109,7 +109,9 @@ describe('suppression définitive (DATA-05)', () => {
     projectId = (await app.call('projects.create', { name: 'Pilotage', methodKey: 'exemple.simple_pilotage' })).id;
     const A = await app.call('items.create', { projectId, typeKey: 'action', title: 'Action Zorglub', fields: { responsable: 'Personne Témoin' } });
     const B = await app.call('items.create', { projectId, typeKey: 'action', title: 'Voisine' });
-    await app.call('comment.add', { itemId: A.id, text: 'Commentaire Zorglub' });
+    const [premier] = (await app.call('comment.add', { itemId: A.id, text: 'Commentaire Zorglub' })).comments;
+    await app.call('comment.add', { itemId: A.id, text: 'Réponse Zorglub', replyTo: premier!.id });
+    await app.call('comment.settle', { id: premier!.id, settled: true });
     await app.call('checklist.add', { itemId: A.id, text: 'Case Zorglub' });
     const labels = await app.call('label.create', { projectId, name: 'Étiquette', color: 'bleu' });
     await app.call('label.attach', { itemId: A.id, labelId: labels.labels[0]!.id });
@@ -144,7 +146,7 @@ describe('suppression définitive (DATA-05)', () => {
 
     // Avant : l'élément et la réunion sont cités par de nombreuses tables (sans quoi l'essai ne prouverait rien).
     const tablesBefore = new Set(residue([A.id, meeting.id, doc.id, 'Zorglub']).map((r) => r.split('.')[0]));
-    for (const t of ['items', 'events', 'card_comments', 'checklist_items', 'label_assignments', 'card_files', 'links', 'timesheets_entries', 'resources_assignments', 'project_baselines', 'meeting_details', 'meeting_participants', 'meeting_agenda', 'meeting_attachments', 'recordings', 'recording_consents', 'document_details', 'document_versions']) {
+    for (const t of ['items', 'events', 'card_comments', 'card_comment_threads', 'checklist_items', 'label_assignments', 'card_files', 'links', 'timesheets_entries', 'resources_assignments', 'project_baselines', 'meeting_details', 'meeting_participants', 'meeting_agenda', 'meeting_attachments', 'recordings', 'recording_consents', 'document_details', 'document_versions']) {
       expect(tablesBefore, t).toContain(t);
     }
 

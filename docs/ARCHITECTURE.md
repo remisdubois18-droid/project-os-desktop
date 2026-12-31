@@ -147,7 +147,7 @@ configuré dans le Studio ne demande aucune migration de schéma.
 ## 4. Persistance locale et format d'espace
 
 - Un espace = un **dossier** (sauvegardable, déplaçable) : manifeste `project-os-workspace.json`
-  (`format`, `formatVersion`, `id` ; absent ou abîmé, il se refait à la demande d'après la base, D-1284), base `workspace.sqlite`, dossier `files/` pour les fichiers gérés,
+  (`format`, `formatVersion`, `id` ; absent ou abîmé, il se refait à la demande d'après la base, D-1284), base `workspace.sqlite` (abîmée, elle se relit page par page dans un espace neuf, D-1403), dossier `files/` pour les fichiers gérés,
   verrou `.project-os.lock` pendant l'ouverture.
 - SQLite chiffré (SQLite3 Multiple Ciphers via `better-sqlite3-multiple-ciphers`, module natif précompilé, D-315) derrière
   le port `Db` (`src/backend/db/sqlite.ts`), seul moteur de base ; `node:sqlite` est refusé dans `src/` (D-342) ; clé par espace : `src/backend/workspace/keys.ts`, `docs/formats/WORKSPACE_KEY.md`.

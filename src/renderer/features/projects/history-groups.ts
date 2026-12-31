@@ -5,6 +5,7 @@
  */
 import type { HistoryEvent } from '../../../core/contracts/entities';
 import { isPurgedEventData } from '../../../core/trash';
+import { isMeetingText } from './past-texts';
 
 /** Écart le plus long entre deux modifications d'une même série. */
 export const SERIES_GAP_MS = 10 * 60_000;
@@ -24,6 +25,10 @@ function plain(ev: HistoryEvent): boolean {
   if (isPurgedEventData(ev.data) || ev.changes.length === 0) return false;
   return ev.entityKind === 'item' && ev.action === 'updated' && !ev.correlationId && !summary && ev.changes.every((c) => c.field !== 'parentId');
 }
+
+/** Un seul texte de réunion, enregistré seul pendant la frappe (D-1071) : le résumé est le même d'une fois à l'autre. */
+const typedText = (ev: HistoryEvent): string | null => (ev.entityKind === 'meeting' && ev.changes.length === 1 && !ev.correlationId && !isPurgedEventData(ev.data) && isMeetingText(ev.changes[0]!.field) ? ev.changes[0]!.field : null);
+const goTogether = (a: HistoryEvent, b: HistoryEvent): boolean => (plain(a) && plain(b)) || (typedText(a) !== null && typedText(a) === typedText(b));
 
 const same = (a: unknown, b: unknown) => JSON.stringify(a ?? null) === JSON.stringify(b ?? null);
 
@@ -49,7 +54,7 @@ export function historySeries(events: readonly HistoryEvent[]): HistorySeries[] 
     const group = groups.at(-1);
     const previous = group?.at(-1);
     const follows =
-      previous !== undefined && plain(previous) && plain(ev) && previous.entityId === ev.entityId && previous.actorId === ev.actorId && previous.actorName === ev.actorName && Date.parse(previous.at) - Date.parse(ev.at) <= SERIES_GAP_MS;
+      previous !== undefined && goTogether(previous, ev) && previous.entityId === ev.entityId && previous.actorId === ev.actorId && previous.actorName === ev.actorName && Date.parse(previous.at) - Date.parse(ev.at) <= SERIES_GAP_MS;
     if (follows) group!.push(ev);
     else groups.push([ev]);
   }

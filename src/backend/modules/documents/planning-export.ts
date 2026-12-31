@@ -101,5 +101,6 @@ export async function exportProjectPlanXml(ctx: ModuleContext, p: ApiParams<'doc
     resources: plan.resources.length,
     withReference: plan.withReference,
     replaced: w.replaced,
+    ...(calendar === null ? { withoutWorkdays: true as const } : {}),
   };
 }

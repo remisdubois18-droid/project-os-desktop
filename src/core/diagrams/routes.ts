@@ -8,7 +8,7 @@
  * Fichier sans autre valeur importée du dossier que `bypass.ts`, `geometry.ts`, `model.ts` et `svg-parts.ts`. Fonctions pures.
  */
 import { bypass, crossed, type OtherPath, type Solid } from './bypass';
-import { nodeBox, shapeOf, type Box } from './geometry';
+import { laneBands, nodeBox, shapeOf, type Box } from './geometry';
 import { diagramVersionOf, type DiagramModel } from './model';
 import { borderPoint } from './svg-parts';
 
@@ -164,12 +164,66 @@ function detourOn(s: Box, t: Box, side: Side, all: readonly Obstacle[]): { by: n
 export function linkDetours(model: DiagramModel): readonly (Detour | undefined)[] {
   const known = traced.get(model);
   if (known) return known;
-  const out = searchPaths(model, sideDetours(model));
+  const sides = sideDetours(model);
+  const between = betweenRows(model);
+  const out = searchPaths(model, between ? sides.map((s, k) => between[k] ?? s) : sides);
   traced.set(model, out);
   return out;
 }
 /** Un schéma n'est jamais modifié sur place : choisir une forme ou exporter ne refait pas le calcul. */
 const traced = new WeakMap<DiagramModel, readonly (Detour | undefined)[]>();
+
+/** Rangées d'une procédure à couloirs (D-1423), du haut vers le bas : une nouvelle commence quand un acteur déjà vu revient. */
+function laneRows(model: DiagramModel): { top: number; bottom: number }[] {
+  const bands = laneBands(model);
+  const rows: { top: number; bottom: number }[] = [];
+  if (!bands.some((b) => b.again)) return rows;
+  let seen = new Set<string>();
+  for (const b of bands.sort((one, two) => one.y - two.y)) {
+    const row = rows.at(-1);
+    if (row && !seen.has(b.id)) {
+      row.bottom = Math.max(row.bottom, b.y + b.h);
+      seen.add(b.id);
+    } else {
+      rows.push({ top: b.y, bottom: b.y + b.h });
+      seen = new Set([b.id]);
+    }
+  }
+  return rows;
+}
+
+/** Décalages de plusieurs flèches entre les deux mêmes rangées. */
+const LANES_APART = [0, 9, -9, 18, -18] as const;
+
+/**
+ * Flèche à angle droit d'une rangée à une autre (D-1423) : elle sort par le bas, suit l'espace entre les deux rangées et entre par le haut ;
+ * l'inverse pour un retour. `null` : la procédure n'a qu'une rangée.
+ */
+function betweenRows(model: DiagramModel): (PathDetour | undefined)[] | null {
+  const rows = laneRows(model);
+  if (rows.length < 2) return null;
+  const boxes = new Map(model.nodes.map((n) => [n.id, nodeBox(model, n)]));
+  const rowOf = (b: Box) => rows.findIndex((r) => middle(b).y >= r.top && middle(b).y <= r.bottom);
+  const used = new Map<number, number>();
+  return model.edges.map((e) => {
+    const [a, b] = [boxes.get(e.from), boxes.get(e.to)];
+    if (e.route !== 'elbow' || !a || !b) return undefined;
+    const [one, two] = [rowOf(a), rowOf(b)];
+    if (one < 0 || two < 0 || one === two) return undefined;
+    const falls = two > one;
+    const above = falls ? one : one - 1;
+    const [lo, hi] = [rows[above]!.bottom, rows[above + 1]!.top];
+    if (hi - lo < MIN_GAP) return undefined;
+    const rank = used.get(above) ?? 0;
+    used.set(above, rank + 1);
+    const y = Math.min(hi - AIR, Math.max(lo + AIR, (lo + hi) / 2 + LANES_APART[rank % LANES_APART.length]!));
+    const [ax, bx] = [middle(a).x, middle(b).x];
+    const from = { x: ax, y: falls ? a.y + a.h : a.y };
+    const to = { x: bx, y: falls ? b.y : b.y + b.h };
+    const points = Math.abs(ax - bx) < 1 ? [from, { x: ax, y: to.y }] : [from, { x: ax, y }, { x: bx, y }, to];
+    return { points: points.map((p) => ({ x: p.x - a.x, y: p.y - a.y })), to: { x: b.x - a.x, y: b.y - a.y } };
+  });
+}
 
 /** Tracé ordinaire : un détour en dessous, au-dessus ou à côté des deux formes. */
 function sideDetours(model: DiagramModel): (SideDetour | undefined)[] {
@@ -227,7 +281,7 @@ const behind = (points: readonly RoutePoint[], solids: ReadonlyMap<string, Solid
   crossed(points, [...solids].filter(([id]) => id !== e.from && id !== e.to).map(([, s]) => s));
 
 /** Un chemin libre pour chaque flèche à angle droit dont le tracé ordinaire traverse une étape. */
-function searchPaths(model: DiagramModel, sides: readonly (SideDetour | undefined)[]): (Detour | undefined)[] {
+function searchPaths(model: DiagramModel, sides: readonly (Detour | undefined)[]): (Detour | undefined)[] {
   const out: (Detour | undefined)[] = [...sides];
   if (!model.edges.some((e) => e.route === 'elbow') || model.edges.length * model.nodes.length > MAX_LOOKED) return out;
   const solids = solidsOf(model);

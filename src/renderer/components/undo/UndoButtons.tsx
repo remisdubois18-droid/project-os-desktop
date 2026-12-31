@@ -2,6 +2,7 @@
  * Boutons « Annuler » et « Rétablir » d'un éditeur, avec Ctrl+Z et Ctrl+Y (D-1109). Dans un champ de saisie, le raccourci reste celui du
  * champ : il défait la frappe, sauf dans les champs que l'éditeur désigne (`fields`, D-1160). Une fenêtre ouverte par-dessus l'éditeur garde aussi le clavier pour elle.
  */
+import { COVERING } from '../covering-window';
 import { useEffect, useRef, useState } from 'react';
 import { Sign } from '../icons';
 import { Button, topModal } from '../ui';
@@ -46,7 +47,7 @@ export function UndoButtons({ history, onStep, disabled = false, compact = false
       if (block && !(e.target instanceof Node && here.closest(block)?.contains(e.target))) return;
       const field = e.target instanceof Element ? e.target.closest(TYPING) : null;
       if (field && !(latest.current.fields && field.matches(latest.current.fields))) return;
-      const top = topModal() ?? [...document.querySelectorAll('[role="dialog"]')].at(-1);
+      const top = topModal() ?? [...document.querySelectorAll(COVERING)].at(-1);
       if (top && !top.contains(here)) return;
       e.preventDefault();
       latest.current.step(isRedo ? 'redo' : 'undo');

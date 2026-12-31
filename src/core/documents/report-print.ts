@@ -1,8 +1,8 @@
 /** Rapport sur tous les projets → document imprimable (D-577) : les nombres, puis un tableau par cadre. Fonction pure. */
-import { REPORT_DIM_LABELS, REPORT_MEASURE_DEFS, type ReportDefinition, type ReportMeasure, type ReportRun, type ReportWidget, type ReportWidgetResult } from '../contracts/api/portfolio-reports';
+import { dimLabel, type ReportDefinition, type ReportRun, type ReportWidget, type ReportWidgetResult } from '../contracts/api/portfolio-reports';
 import { formatDateFr } from '../domain/dates';
 import { widgetNotes } from '../portfolio/reporting';
-import { unitText } from '../portfolio/chart-look';
+import { seriesText } from '../portfolio/chart-look';
 import type { PrintDocument, PrintTable } from './print-html';
 
 /** Valeur absente écrite dans un document (jamais 0 ni une case vide qui se lirait comme une valeur). */
@@ -10,24 +10,21 @@ export const NO_VALUE = '—';
 
 type Counted = Pick<ReportWidget, 'kind' | 'measures' | 'group' | 'split'>;
 
-const cellOf = (currency: string) => (v: number | null | undefined, m: ReportMeasure): string => unitText(v, REPORT_MEASURE_DEFS[m].unit, currency);
 
 /** Nombres seuls, réunis en un tableau. */
 export function numbersTable(heading: string, list: readonly { w: Counted; r: ReportWidgetResult }[], currency: string): PrintTable {
-  const cell = cellOf(currency);
-  return { heading, columns: ['Mesure', 'Valeur', 'Remarque'], rows: list.map(({ w, r }) => [r.title, cell(r.totals[0], w.measures[0]!), widgetNotes(r).join(' ') || NO_VALUE]) };
+  return { heading, columns: ['Mesure', 'Valeur', 'Remarque'], rows: list.map(({ r }) => [r.title, seriesText(r.totals[0], r.series[0]!, currency), widgetNotes(r).join(' ') || NO_VALUE]) };
 }
 
 /** Un graphique ou un tableau, en valeurs, puis ce qui n'y est pas. */
 export function widgetTables(w: Counted, r: ReportWidgetResult, currency: string): PrintTable[] {
-  const cell = cellOf(currency);
   return [
     {
       heading: r.title,
-      columns: [REPORT_DIM_LABELS[w.group!], ...r.series.map((s) => s.label)],
+      columns: [dimLabel(w.group!, r.fields), ...r.series.map((s) => s.label)],
       rows: [
-        ...r.groups.map((g) => [g.label, ...r.series.map((s, i) => cell(g.values[i], s.measure))]),
-        ...(w.kind === 'table' && w.split === null && r.groups.length > 1 ? [['Ensemble', ...r.series.map((s, i) => cell(r.totals[i], s.measure))]] : []),
+        ...r.groups.map((g) => [g.label, ...r.series.map((s, i) => seriesText(g.values[i], s, currency))]),
+        ...(w.kind === 'table' && w.split === null && r.groups.length > 1 ? [['Ensemble', ...r.series.map((s, i) => seriesText(r.totals[i], s, currency))]] : []),
       ],
     },
     ...(widgetNotes(r).length ? [{ heading: `Remarques : ${r.title}`, columns: ['Remarque'], rows: widgetNotes(r).map((n) => [n]) }] : []),

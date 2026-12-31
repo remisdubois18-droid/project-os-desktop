@@ -14,6 +14,7 @@ import type { CriticalPathLink, CriticalPathResult } from './critical-path';
 import { formatDateFr } from './dates';
 import { stateCategory } from './method-model';
 import { constraintBreach, constraintWords, deadlineMissed, isCeiling, schedulingOf } from './task-constraint';
+import { plural } from './text';
 import type { WorkCalendar } from './workdays';
 
 export const PLAN_CHECK_LONG = 44;
@@ -55,7 +56,7 @@ export interface PlanCheckInput {
   today: string;
 }
 
-const days = (n: number): string => `${n} jour${Math.abs(n) > 1 ? 's' : ''} de travail`;
+const days = (n: number): string => plural(n, 'jour de travail', 'jours de travail');
 
 /** Ce qui est à regarder, dans l'ordre de `PLAN_CHECKS` ; vide : rien à signaler. */
 export function checkPlan(a: PlanCheckInput): PlanFinding[] {

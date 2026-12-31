@@ -71,15 +71,19 @@ export async function folderHoldsDocument(folder: string, relativePath: string):
 
 /** Dossiers de projet acceptés sur ce poste pour un espace (D-485), dans les réglages du poste. */
 export function stationProjectFolders(settings: AppSettingsStore, workspaceId: string): AcceptedFolders {
+  /** Acceptés depuis l'ouverture : un projet en cours de rangement n'est pas encore dans la base, un autre ne doit pas l'oublier. */
+  const recent = new Set<string>();
   return {
     has: (f) => {
       const known = settings.get().projectFolders[workspaceId]?.[f.folder_id];
       return known !== undefined && known.folder === f.folder && known.real === f.real_folder;
     },
-    accept: (f, inUse) =>
-      void settings.update((draft) => {
-        const kept = Object.entries(draft.projectFolders[workspaceId] ?? {}).filter(([id]) => inUse.has(id));
+    accept: (f, inUse) => {
+      settings.update((draft) => {
+        const kept = Object.entries(draft.projectFolders[workspaceId] ?? {}).filter(([id]) => inUse.has(id) || recent.has(id));
         draft.projectFolders[workspaceId] = { ...Object.fromEntries(kept), [f.folder_id]: { folder: f.folder, real: f.real_folder } };
-      }),
+      });
+      recent.add(f.folder_id);
+    },
   };
 }

@@ -76,6 +76,6 @@ describe('SessionPanel : console et saisie rapide', () => {
   it('ordre du jour figé (réunion tenue) mais notes modifiables : pas de saisie d’objet, les notes restent éditables', () => {
     const h = html(true, false);
     expect(h).not.toContain('Saisir un élément');
-    expect(h).toContain('Proposer une action ou une décision depuis « Budget »');
+    expect(h).toContain('Proposer une action, une décision ou un risque depuis « Budget »');
   });
 });

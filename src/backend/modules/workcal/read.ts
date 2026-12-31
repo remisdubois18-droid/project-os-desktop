@@ -6,11 +6,14 @@
  */
 import { PosError } from '../../../core/contracts/errors';
 import type { Db } from '../../db/sqlite';
-import type { WorkcalCarried, WorkcalPart, WorkcalPerson, WorkcalProjectCalendar, WorkcalRhythm, WorkcalRhythmPeriod, WorkcalSelf, WorkcalSpan, WorkcalState, WorkcalTeam, WorkcalWithdrawn } from '../../../core/contracts/api/workcal';
+import type { WorkcalCarried, WorkcalPart, WorkcalPerson, WorkcalProjectCalendar, WorkcalProjectDays, WorkcalProjectEntry, WorkcalRhythm, WorkcalRhythmPeriod, WorkcalSelf, WorkcalSpan, WorkcalState, WorkcalTeam, WorkcalWithdrawn } from '../../../core/contracts/api/workcal';
 import { parseLentCopy, type LentCopyRow } from '../../../core/domain/workcal-lent';
+import { followsTeam, PROJECT_DAYS_UNREADABLE, readProjectDays, withProjectDays } from '../../../core/domain/workcal-project';
 import { HOLIDAYS_ARE_HYPOTHESIS } from '../../../core/domain/public-holidays';
+import { workdayFrom } from '../../../core/domain/workdays';
 import { calendarFor, calendarsOf, followPeople, type CalendarOptions, type ResolvedCalendar, type WorkcalCalendars } from '../../../core/domain/workcal-resolve';
 import { personResolver } from '../../../core/people';
+import { readJson } from '../../util/json';
 import { readPeopleDirectory } from '../people/read';
 
 export interface TeamRow {
@@ -89,6 +92,9 @@ const span = (r: { from_day: string; to_day: string; part: WorkcalPart }): Workc
 const order = (a: WorkcalSpan, b: WorkcalSpan): number => (a.from < b.from ? -1 : a.from > b.from ? 1 : a.to < b.to ? -1 : a.to > b.to ? 1 : a.part < b.part ? -1 : a.part > b.part ? 1 : 0);
 
 /** Lignes de l'équipe (actives et retirées). */
+/** Une absence au moins est gardée (fiche « Durées de conservation »). */
+export const hasAbsence = (db: Db): boolean => db.get("SELECT 1 AS x FROM workcal_person_days WHERE removed_at IS NULL AND kind = 'off' LIMIT 1") !== undefined;
+
 export function readTeamRows(db: Db): { team: TeamRow | undefined; days: TeamDayRow[]; rhythms: TeamRhythmRow[] } {
   return {
     rhythms: db.all<TeamRhythmRow>('SELECT id, from_day, rhythm, removed_at, removed_by FROM workcal_team_rhythms ORDER BY from_day'),
@@ -188,7 +194,8 @@ export function readWorkcal(db: Db, view: PeopleView | null = null): WorkcalStat
   ];
   const self: WorkcalSelf = view?.self ?? { name: '' };
   const carried = readCarried(db);
-  return { team: teamOf(team, days, rhythms), people, self, project: null, ...(carried.length > 0 ? { carried } : {}), withdrawn, holidaysConfirmed: !HOLIDAYS_ARE_HYPOTHESIS };
+  const projects = readProjectEntries(db);
+  return { team: teamOf(team, days, rhythms), people, self, project: null, ...(carried.length > 0 ? { carried } : {}), ...(projects.length > 0 ? { projects } : {}), withdrawn, holidaysConfirmed: !HOLIDAYS_ARE_HYPOTHESIS };
 }
 
 /* ------------------------------------------------------------------ Projets tenus par un prêt (CAL-i) ---------- */
@@ -238,6 +245,40 @@ function readCarried(db: Db): WorkcalCarried[] {
   return out;
 }
 
+/* ------------------------------------------------------------------ Jours propres à un projet (D-1367) ---------- */
+
+interface ProjectDaysRow {
+  project_id: string;
+  rhythm: string | null;
+  closed: string;
+  worked: string;
+  open_on_closures: number;
+  open_on_holidays: number;
+  everyone: number;
+}
+const daysOfRow = (r: ProjectDaysRow): WorkcalProjectDays | null =>
+  readProjectDays({ rhythm: r.rhythm === null ? null : readJson(r.rhythm), closed: readJson(r.closed), worked: readJson(r.worked), openOnClosures: r.open_on_closures === 1, openOnHolidays: r.open_on_holidays === 1, everyone: r.everyone === 1 });
+
+/** Jours propres à un projet ; `undefined` : aucun, il suit l'équipe ; `null` : illisibles. */
+export function projectDaysOf(db: Db, projectId: string): WorkcalProjectDays | null | undefined {
+  if (!hasTable(db, 'workcal_project_days')) return undefined;
+  const row = db.get<ProjectDaysRow>('SELECT * FROM workcal_project_days WHERE project_id = ?', projectId);
+  if (!row) return undefined;
+  const days = daysOfRow(row);
+  return days && followsTeam(days) ? undefined : days;
+}
+
+function readProjectEntries(db: Db): WorkcalProjectEntry[] {
+  if (!hasTable(db, 'workcal_project_days')) return [];
+  return db
+    .all<ProjectDaysRow>('SELECT * FROM workcal_project_days ORDER BY project_id')
+    .map((r) => ({ projectId: r.project_id, days: daysOfRow(r) }))
+    .filter((e) => e.days === null || !followsTeam(e.days));
+}
+
+/** Ce projet se compte-t-il avec d'autres jours que les jours communs (prêt, jours propres) ? */
+export const hasOwnDays = (db: Db, projectId: string): boolean => carriedStateOf(db, projectId) !== null || projectDaysOf(db, projectId) !== undefined;
+
 export const CARRIED_UNREADABLE = 'Les jours de travail portés par ce prêt ne se lisent pas : ce poste ne compte avec aucun autre jour à leur place.';
 
 export interface ReadOptions {
@@ -245,6 +286,7 @@ export interface ReadOptions {
    * Le projet pour lequel on compte (CAL-i). Tenu par un prêt : `{ team, people: [], project: copie }` — **seuls les jours portés comptent** pour ce projet,
    * les personnes notées sur ce poste (celle de l'emprunteur comprise) n'y servent pas (« Marie compte alors comme Paul »). Copie illisible :
    * `PosError` `VALIDATION` (`carried_unreadable`), jamais un repli sur les jours de l'emprunteur. Sans projet, ou projet non tenu par un prêt : inchangé.
+   * Jours propres au projet (D-1367) : posés par-dessus, avec le même refus s'ils sont illisibles.
    */
   readonly projectId?: string | undefined;
 }
@@ -255,9 +297,12 @@ export function readCalendars(db: Db, options: ReadOptions = {}): WorkcalCalenda
   const common = calendarsOf(state);
   if (options.projectId === undefined) return common;
   const carried = readCarried1(db, options.projectId);
-  if (carried.state === 'none') return common;
   if (carried.state === 'unreadable') throw new PosError('VALIDATION', CARRIED_UNREADABLE, { reason: 'carried_unreadable' });
-  return { team: common.team, people: [], project: carried.calendar };
+  const base = carried.state === 'none' ? common : { team: common.team, people: [], project: carried.calendar };
+  const own = projectDaysOf(db, options.projectId);
+  if (own === undefined) return base;
+  if (own === null) throw new PosError('VALIDATION', PROJECT_DAYS_UNREADABLE, { reason: 'project_days_unreadable' });
+  return withProjectDays(base, own);
 }
 
 /**
@@ -267,4 +312,13 @@ export function readCalendars(db: Db, options: ReadOptions = {}): WorkcalCalenda
 export function readCalendarOf(db: Db, name: string | null | undefined, options: CalendarOptions & ReadOptions = {}): ResolvedCalendar {
   const { projectId, ...calendarOptions } = options;
   return calendarFor(name, readCalendars(db, { projectId }), calendarOptions);
+}
+
+/** Échéance posée « dans n jours » par un automatisme (D-868) ou un passage de statut (D-1424) : ce jour, ou le premier jour de travail qui suit. */
+export function dueOnWorkday(db: Db, projectId: string, person: unknown, day: string): string {
+  try {
+    return workdayFrom(readCalendarOf(db, typeof person === 'string' ? person : null, { projectId }).calendar, day);
+  } catch {
+    return day; // jours de travail illisibles, ou plus aucun jour de travail
+  }
 }

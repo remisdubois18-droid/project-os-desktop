@@ -15,7 +15,7 @@ const work = {
   daysOff: ['2027-01-01'],
   projects: [{ project: { id: 'p', name: 'Alpha', code: 'AL' }, def: null, overdue: [due('r1', '2026-12-20')], blocked: [], week: [due('d1', TODAY, 'Sans\u0000signe \ud800 caché'), due('d2', '2026-12-31')], meetings: [meeting('m1', TODAY), meeting('m2', '2026-12-30')] }],
 } as unknown as MyWork;
-const task = (id: string, over: object = {}) => ({ id, title: id, dueOn: null, high: false, minutes: 30, repeat: null, doneAt: null, ...over });
+const task = (id: string, over: object = {}) => ({ id, title: id, dueOn: null, high: false, minutes: 30, start: null, repeat: null, doneAt: null, ...over });
 const day = {
   entries: [{ kind: 'own', id: 't1', day: TODAY, minutes: 30 }, { kind: 'own', id: 't2', day: TODAY, minutes: null }],
   tasks: [task('t1'), task('t2', { doneAt: '2026-12-29T08:00:00.000Z' })],
@@ -43,6 +43,12 @@ describe('page de la journée', () => {
     expect(page.days.find((d) => d.date === '2026-12-30')!.meetings).toMatchObject([{ link: 'https://exemple.test/salon' }]);
     expect(page.days.find((d) => d.date === '2026-12-31')!.tasks).toMatchObject([{ ref: expect.stringMatching(/D2$/) }]);
     expect(page.days.find((d) => d.date === '2027-01-01')!.off).toBe(true);
+  });
+
+  it('l’heure choisie se lit en premier, avec sa fin si la durée est connue (D-1391)', () => {
+    const timed = { ...day, entries: [{ kind: 'own', id: 't1', day: TODAY, start: '14:00', minutes: 30 }], tasks: [task('t1', { start: '14:00' }), task('t3', { dueOn: TODAY, start: '09:00', minutes: null })] } as unknown as MyDay;
+    const page = dayPageOf(work, timed, false, more);
+    expect(page.days[0]!.tasks.slice(0, 2).map((t) => [t.title, t.notes])).toEqual([['t1', '14 h 00 – 14 h 30'], ['t3', '09 h 00 · à rendre aujourd’hui']]);
   });
 
   it('une réunion d’un autre fuseau est à l’heure d’ici, l’heure d’origine à côté (D-1256)', () => {

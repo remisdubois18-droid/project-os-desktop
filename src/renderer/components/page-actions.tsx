@@ -4,6 +4,7 @@
  */
 import { createContext, useContext, type ReactNode } from 'react';
 import { createPortal } from 'react-dom';
+import { besideBridge } from '../api/beside';
 
 const Slot = createContext<HTMLElement | null>(null);
 /** Donné par la page du projet : l'emplacement, dans son en-tête. */
@@ -16,6 +17,8 @@ export const PageExportSlot = ExportSlot.Provider;
 /** « Exporter… » d'une page (D-1286) : toujours au bout de la ligne du titre, à la même taille. Hors d'une page, il reste à sa place. */
 export function PageExport({ children }: { children: ReactNode }) {
   const slot = useContext(ExportSlot);
+  // La fenêtre « à côté » n'écrit aucun fichier (D-1393).
+  if (besideBridge()) return null;
   return slot ? createPortal(children, slot) : <>{children}</>;
 }
 

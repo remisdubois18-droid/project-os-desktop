@@ -38,8 +38,9 @@ export interface GuestsOverview {
     declined: number;
     /** Personnes attendues : celles qui viennent, avec leurs accompagnants. */
     expected: number;
+    /** Personnes arrivées, accompagnants compris (D-1406). */
     arrived: number;
-    /** À l'accueil : celles qui viennent, et celles qui sont arrivées sans l'avoir dit (D-1260). */
+    /** À l'accueil, accompagnants compris : celles qui viennent, et celles qui sont arrivées sans l'avoir dit (D-1260). */
     atDoor: number;
   };
 }
@@ -75,17 +76,20 @@ export function guestsOverview(def: MethodDefinition, config: GuestsPart, items:
     })
     .sort((a, b) => a.name.localeCompare(b.name, 'fr') || a.ref.localeCompare(b.ref, 'fr', { numeric: true }));
   const n = (s: GuestStatus) => guests.filter((g) => g.status === s).length;
+  // Arrivée sans avoir répondu : il n'y a plus rien à lui demander.
+  const open = (s: GuestStatus) => guests.filter((g) => g.status === s && !g.present).length;
+  const persons = (which: (g: GuestRow) => boolean) => guests.filter(which).reduce((sum, g) => sum + 1 + g.companions, 0);
   return {
     guests,
     counts: {
       guests: guests.length,
-      toInvite: n('to_invite'),
-      waiting: n('invited'),
+      toInvite: open('to_invite'),
+      waiting: open('invited'),
       coming: n('coming'),
       declined: n('declined'),
-      expected: guests.filter((g) => g.status === 'coming').reduce((sum, g) => sum + 1 + g.companions, 0),
-      arrived: guests.filter((g) => g.present).length,
-      atDoor: guests.filter(isAtDoor).length,
+      expected: persons((g) => g.status === 'coming'),
+      arrived: persons((g) => g.present),
+      atDoor: persons(isAtDoor),
     },
   };
 }
@@ -100,7 +104,7 @@ export function guestFigures(o: GuestsOverview): { key: string; label: string; v
     { key: 'coming', label: 'Réponses « vient »', value: `${c.coming} sur ${c.guests}` },
     { key: 'waiting', label: 'Réponses attendues', value: c.waiting, ...(c.waiting > 0 ? { tone: 'warning' as const } : {}) },
     { key: 'to-invite', label: 'À inviter', value: c.toInvite, ...(c.toInvite > 0 ? { tone: 'warning' as const } : {}) },
-    ...(c.arrived > 0 ? [{ key: 'arrived', label: 'Invités arrivés', value: c.arrived }] : []),
+    ...(c.arrived > 0 ? [{ key: 'arrived', label: 'Personnes arrivées', value: c.arrived }] : []),
   ];
 }
 

@@ -26,7 +26,7 @@ import { resolveFinanceConfig } from '../../../core/finance/config';
 import { workloadDateKeys, workloadDaysLabel, workloadDaysResolver } from '../../../core/finance/workload';
 import { directoryOf, personResolver, type PeopleDirectory } from '../../../core/people';
 import { restOf } from '../../../core/resources';
-import { itemDates, lateItems, lateItemsText, proposeEnd, type DateProposal } from '../../../core/timesheets';
+import { itemDates, lateItems, lateItemsText, leftToDo, proposeEnd, type DateProposal } from '../../../core/timesheets';
 import { call, toApiError, type ApiError } from '../../api/client';
 
 export interface ReplanData {
@@ -47,7 +47,7 @@ const IDS_MAX = 5000;
  */
 export function replanCandidates(summary: Pick<TimesheetSummary, 'configured' | 'rows'>): string[] {
   if (!summary.configured) return [];
-  return summary.rows.filter((r) => r.status === 'open' && r.remaining !== null && r.remaining > 0).map((r) => r.itemId);
+  return summary.rows.filter((r) => r.status === 'open' && (leftToDo(r) ?? 0) > 0).map((r) => r.itemId);
 }
 
 /** Lectures de la section : rien n'est lu sans candidat. */
@@ -156,7 +156,7 @@ export function buildReplan(input: {
     const days = daysOf(owner);
     const cap = workload === null ? 'unread' : sameUnit && owner !== null ? workload.resources.find((x) => x.resource === owner)?.capacity ?? null : null;
     const proposals = proposeEnd({
-      remaining: r.remaining!,
+      remaining: leftToDo(r)!,
       planned: r.plannedCounted === false ? null : r.planned,
       start: r.start,
       end: r.end,
@@ -168,7 +168,7 @@ export function buildReplan(input: {
       shared: sharedOf(input.assignments?.get(r.itemId), owner, (n) => resolver.canonical(n)),
       capacity: cap === 'unread' ? 'unread' : cap !== null && workload!.period !== null ? { value: cap, period: workload!.period } : null,
     });
-    return { itemId: r.itemId, ref: r.ref, title: r.title, rev: r.item.rev, endKey: keys.get(r.item.typeKey)?.end, remaining: r.remaining!, end: r.end, start: r.start, ...proposals };
+    return { itemId: r.itemId, ref: r.ref, title: r.title, rev: r.item.rev, endKey: keys.get(r.item.typeKey)?.end, remaining: leftToDo(r)!, end: r.end, start: r.start, ...proposals };
   });
   return { text: lateItemsText(entries.length), entries };
 }

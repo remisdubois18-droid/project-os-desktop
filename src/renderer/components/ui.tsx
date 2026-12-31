@@ -187,10 +187,11 @@ export function FormField({
  * Dialogues empilés (UI-03, référence W3C APG dialog-modal) : chaque boîte montée est empilée ; seule celle du dessus
  * répond à Échap et retient le focus. `placed` : le dialogue a pris le focus ; avant, celui qu'il remplace ne lui rend pas le sien.
  */
-const modalStack: { id: number; el: HTMLDivElement; placed: boolean }[] = [];
+/** `aside` : fenêtre posée à côté de la page (D-1385), qui reste utilisable. */
+const modalStack: { id: number; el: HTMLDivElement; placed: boolean; aside: boolean }[] = [];
 let modalSeq = 0;
-/** Fenêtre du dessus, qui n'est pas toujours la dernière du document. */
-export const topModal = (): HTMLElement | null => modalStack[modalStack.length - 1]?.el ?? null;
+/** Fenêtre du dessus, qui n'est pas toujours la dernière du document ; une fenêtre à côté de la page n'en couvre aucune. */
+export const topModal = (): HTMLElement | null => modalStack.findLast((m) => !m.aside)?.el ?? null;
 /** Fenêtres qui ont pris le focus et ne l'ont pas encore rendu : une fenêtre quitte la pile, puis l'écran, avant de le rendre. */
 let focusToReturn = 0;
 /**
@@ -258,10 +259,13 @@ export function topModalIs(id: number): boolean {
   return modalStack.length > 0 && modalStack[modalStack.length - 1]!.id === id;
 }
 
-/** Vrai tant qu'une fenêtre est ouverte ou n'a pas fini de se fermer : elle rend le focus un peu après avoir quitté la pile et l'écran. */
+/** Vrai tant qu'une fenêtre couvre la page ou n'a pas fini de se fermer : elle rend le focus un peu après avoir quitté la pile et l'écran. */
 export function modalOpen(): boolean {
-  return modalStack.length > 0 || focusToReturn > 0;
+  return modalStack.some((m) => !m.aside) || focusToReturn > 0;
 }
+
+/** Le clavier est dans cette fenêtre, ou nulle part. */
+const holdsKeyboard = (el: HTMLElement): boolean => document.activeElement === null || document.activeElement === document.body || el.contains(document.activeElement);
 
 /** Contrôles visibles et disponibles du dialogue : ni désactivés (fieldset compris), ni masqués, ni inertes. */
 function focusablesOf(root: HTMLElement): HTMLElement[] {
@@ -299,6 +303,9 @@ export function Modal({
   ownQuestion = false,
   unsaved = false,
   startOnWindow = false,
+  aside = false,
+  tools,
+  onStep,
 }: {
   title: ReactNode;
   onClose: () => void;
@@ -313,6 +320,12 @@ export function Modal({
   /** Fiche qui s'enregistre toute seule (D-886) : à l'ouverture, le clavier est sur le titre de la fenêtre et non dans un champ, une touche
    * ne change rien. Sur la fenêtre entière, le lecteur d'écran lisait toute la fiche d'un trait (D-1314). */
   startOnWindow?: boolean;
+  /** À côté de la page, qui reste visible et utilisable (D-1385) : ni voile, ni clavier retenu. Échap ferme si le clavier est dedans. */
+  aside?: boolean;
+  /** Commandes sur la ligne du titre, avant la croix. */
+  tools?: ReactNode;
+  /** Alt + Page suivante ou Page précédente. */
+  onStep?: ((delta: 1 | -1) => void) | undefined;
 }) {
   const titleId = useId();
   const bodyId = `${titleId}-text`;
@@ -320,8 +333,8 @@ export function Modal({
   const titleRef = useRef<HTMLHeadingElement>(null);
   const startsOnWindow = useRef(startOnWindow);
   // Lu au moment du geste : quitter le champ a pu redessiner l'écran.
-  const latest = useRef({ onClose, ownQuestion, unsaved });
-  latest.current = { onClose, ownQuestion, unsaved };
+  const latest = useRef({ onClose, ownQuestion, unsaved, aside, onStep });
+  latest.current = { onClose, ownQuestion, unsaved, aside, onStep };
   const asking = useRef(false);
   /** La fermeture perdrait-elle une saisie que personne d'autre ne garde ? */
   const lost = useCallback((closingApp?: boolean): boolean => {
@@ -358,19 +371,28 @@ export function Modal({
   // Avant l'affichage, comme l'écoute du clavier plus bas : une touche tapée à l'instant où la fenêtre paraît est pour elle. Effet à part :
   // `onClose` change à chaque rendu et ne doit pas changer l'ordre des fenêtres.
   useLayoutEffect(() => {
-    modalStack.push({ id: me, el: ref.current!, placed: false });
+    modalStack.push({ id: me, el: ref.current!, placed: false, aside: latest.current.aside });
     return () => {
       const i = modalStack.findIndex((m) => m.id === me);
       if (i >= 0) modalStack.splice(i, 1);
     };
   }, [me]);
+  useLayoutEffect(() => {
+    const entry = modalStack.find((m) => m.id === me);
+    if (entry) entry.aside = aside;
+  }, [me, aside]);
+  // Avant l'effet qui rend le focus : son retrait passe en premier.
+  useEffect(() => {
+    if (aside) return;
+    focusToReturn++;
+    return () => void focusToReturn--;
+  }, [aside]);
 
   useEffect(() => {
     // Focus sur la page : le déclencheur réel est le dernier élément actif (bouton désactivé pendant l'attente, par exemple).
     const el = ref.current!;
     const origin = focusOrigin();
     previous.current = el.contains(origin) ? before : origin;
-    focusToReturn++;
     const entry = modalStack.find((m) => m.id === me);
     if (entry) entry.placed = true;
     // Focus initial dans le dialogue : `data-autofocus` visible si l'appelant désigne un contrôle, sinon le premier champ à
@@ -388,8 +410,9 @@ export function Modal({
       focusables[0];
     first?.focus();
     return () => {
-      focusToReturn--;
       const prev = previous.current as HTMLElement | null;
+      // À côté de la page, la personne a pu reprendre la main ailleurs : le clavier y reste.
+      if (latest.current.aside && document.activeElement !== document.body && !el.contains(document.activeElement)) return;
       // Retour au déclencheur ; repli logique (dialogue encore ouvert, sinon la page) s'il a disparu ou n'est pas atteignable
       // (désactivé, masqué, dans un dialogue qui n'est plus au-dessus).
       const fallback = modalStack.findLast((m) => m.placed)?.el ?? null;
@@ -411,12 +434,18 @@ export function Modal({
         // de confirmation, racine React à part) ; celui du dessous, dont l'écouteur a été réinscrit après, se croirait alors
         // au-dessus et se fermerait aussi (revue g48, confirmations-4).
         if (e.defaultPrevented) return;
+        if (aside && !holdsKeyboard(ref.current)) return;
         e.preventDefault();
         e.stopPropagation();
         dismiss();
         return;
       }
-      if (e.key === 'Tab') {
+      if ((e.key === 'PageDown' || e.key === 'PageUp') && e.altKey && !e.ctrlKey && !e.metaKey && !e.shiftKey && latest.current.onStep) {
+        e.preventDefault();
+        latest.current.onStep(e.key === 'PageDown' ? 1 : -1);
+        return;
+      }
+      if (e.key === 'Tab' && !aside) {
         const focusables = focusablesOf(ref.current);
         if (focusables.length === 0) {
           e.preventDefault();
@@ -439,7 +468,7 @@ export function Modal({
     };
     document.addEventListener('keydown', onKey);
     return () => document.removeEventListener('keydown', onKey);
-  }, [me, dismiss]);
+  }, [me, dismiss, aside]);
 
   useLayoutEffect(() => watchWindow(() => lost(true)), [lost]);
   /** « Fermer » du pied de la fenêtre : même question que la croix, puis le geste du bouton. */
@@ -452,12 +481,13 @@ export function Modal({
   };
 
   return (
-    <div className="modal-backdrop" style={level > 0 ? { zIndex: 50 + level } : undefined} onMouseDown={(e) => e.target === e.currentTarget && e.detail < 2 && topModalIs(me) && !surUneNotification(e.clientX, e.clientY) && dismiss()}>
-      <div className={`modal ${wide ? 'modal-wide' : ''}`} role="dialog" aria-modal="true" aria-labelledby={titleId} ref={ref} tabIndex={-1}>
+    <div className={aside ? 'modal-backdrop is-aside' : 'modal-backdrop'} style={level > 0 ? { zIndex: 50 + level } : undefined} onMouseDown={(e) => !aside && e.target === e.currentTarget && e.detail < 2 && topModalIs(me) && !surUneNotification(e.clientX, e.clientY) && dismiss()}>
+      <div className={`modal ${wide ? 'modal-wide' : ''}`} role="dialog" aria-modal={aside ? undefined : 'true'} aria-labelledby={titleId} ref={ref} tabIndex={-1}>
         <header className="modal-header">
           <h2 id={titleId} className="modal-title" ref={titleRef} tabIndex={startOnWindow ? -1 : undefined}>
             {title}
           </h2>
+          {tools}
           <button type="button" className="modal-close" aria-label="Fermer" onClick={dismiss}>
             <Sign kind="no" />
           </button>

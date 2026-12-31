@@ -24,7 +24,7 @@ import { launch, sandbox } from './app';
 import { ongletProjet } from './helpers/onglets-projet';
 import { nouveauProjet } from './helpers/espaces';
 import { versionLue } from './helpers/magasin';
-import { exporterSchema } from './helpers/schemas';
+import { exporterSchema, pdfSurUnePageA4 } from './helpers/schemas';
 
 /** Marge du dessin SVG du noyau (`svg-parts.ts`, fichier interne). */
 const MARGIN = 24;
@@ -405,6 +405,7 @@ test('images d’un tableau blanc : PNG et JPEG collés avec leurs métadonnées
   const pdfPath = join(s.root, 'images.pdf');
   await saveDialogTo(app, pdfPath);
   await exporterSchema(page, 'pdf');
+  await pdfSurUnePageA4(page);
   await expect.poll(() => existsSync(pdfPath), { timeout: 120_000 }).toBe(true);
   expect(readFileSync(pdfPath).subarray(0, 5).toString('latin1')).toBe('%PDF-');
   const pdf = await pdfImages(pdfPath);
@@ -506,6 +507,7 @@ test('images d’un tableau blanc : PNG et JPEG collés avec leurs métadonnées
   await saveDialogTo(app, bigPdf);
   t = Date.now();
   await exporterSchema(page, 'pdf');
+  await pdfSurUnePageA4(page);
   await expect.poll(() => existsSync(bigPdf), { timeout: 180_000 }).toBe(true);
   measures.push(`bornes : PDF ${Date.now() - t} ms, ${readFileSync(bigPdf).length} octets`);
   expect((await pdfImages(bigPdf)).images).toBeGreaterThanOrEqual(20);

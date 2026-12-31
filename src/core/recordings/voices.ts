@@ -2,6 +2,7 @@
  * Qui a parlé (D-1073) : rapproche les passages du texte et les tours de parole trouvés dans le son. Fonctions pures.
  * Le moteur ne connaît que des voix numérotées ; les noms sont donnés par une personne.
  */
+import { foldText } from '../domain/text';
 import type { TranscriptionSegment } from '../providers/catalog';
 
 /** Le texte dit-il quand chaque passage a été prononcé ? Sans cela, aucune voix ne peut lui être donnée. */
@@ -49,4 +50,10 @@ export function speakersOf(segments: readonly TranscriptionSegment[]): { speaker
     out.set(s.speaker, x);
   }
   return [...out.values()];
+}
+
+/** Participants dont le nom est celui d'une personne qui parle, et qui ne sont pas encore notés présents (D-1407). Rien n'est noté d'office. */
+export function heardNotPresent<P extends { name: string; attendance: string }>(speakers: readonly { speaker: string }[], participants: readonly P[]): P[] {
+  const heard = new Set(speakers.map((s) => foldText(s.speaker)));
+  return participants.filter((p) => p.attendance !== 'present' && heard.has(foldText(p.name)));
 }

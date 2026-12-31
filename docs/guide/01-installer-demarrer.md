@@ -139,10 +139,13 @@ L’application est rangée en **cinq parties**. Chacune a ses rubriques, toujou
 | **Studio** | Votre façon de gérer les projets | **Modèles**, **Méthodes**, **Charte** |
 | **Paramètres** | Les réglages et les services branchés | Trois groupes : **Application**, **Services branchés**, **Avancé** |
 
-Au départ, deux groupes de **Portefeuille** sont fermés. Cliquez sur leur nom pour les ouvrir :
+Au départ, trois groupes de **Portefeuille** sont fermés. Cliquez sur leur nom pour les ouvrir :
 
 - **Suivi commun** : **Registre des décisions**, **Risques et problèmes**, **Fournisseurs et marchés**.
+- **Planifier et décider** : huit vues, décrites au [chapitre 7](07-portefeuille.md).
 - **Personnes et moyens** : **Liste des personnes**, **Matériel et salles**, **Équipe**.
+
+Dans **Paramètres**, **Services branchés** et **Avancé** s’ouvrent de même.
 
 ### La barre de gauche
 
@@ -208,7 +211,7 @@ Le menu du projet est décrit au [chapitre 4](04-projets-vues.md).
 |---|---|
 | **Pour commencer** | Les cinq parties et le menu du projet, en quelques lignes |
 | **Comment faire…** | Les gestes courants, pas à pas |
-| **Les fonctions principales** | Où se trouve chaque fonction, avec un bouton **Y aller** |
+| **Toutes les fonctions** | Tout ce que fait Project OS, rangé par besoin, avec un lien pour y aller |
 | **Comprendre les champs** | Le sens des mots et des champs |
 | **Raccourcis** | Tous les raccourcis clavier |
 | **Guide complet** | Ce guide |
@@ -244,6 +247,7 @@ Faites un clic droit dans un champ ou un texte. Au clavier : **Maj + F10**.
 - **Couper**, **Copier**, **Coller** et **Tout sélectionner** sont proposés.
 - Sur un mot souligné en rouge, cinq corrections au plus viennent d’abord. Cliquez sur la bonne : elle remplace le mot.
 - Sur un texte qui ne se modifie pas, sélectionnez-le d’abord pour voir **Copier**.
+- Sur une tâche, hors d’un texte, le clic droit ouvre le menu de la tâche ([chapitre 4](04-projets-vues.md)).
 
 ### Quitter un écran sans perdre sa saisie
 
@@ -280,6 +284,8 @@ Certains écrans ont plusieurs présentations. Choisissez la vôtre dans **Param
 | Éditeur de modèles | **Blocs, page, réglages**, **Outils en haut** ou **Page seule** |
 | Commentaires sur un PDF ou une image | **À côté de la page** ou **En bulle, sur la page** |
 | Page d’un formulaire à remplir | **Feuille**, **Cartes** ou **Deux colonnes** |
+| Fiche d’un élément | **Au centre** ou **À côté de la page** |
+| Lignes des listes | **Normales** ou **Serrées**, pour voir plus de lignes sans faire défiler |
 
 Pour le menu de gauche :
 
@@ -300,9 +306,18 @@ Sauf dans **Complet**, des rubriques qui se ressemblent n’en font plus qu’un
 
 Dans un projet, cela vaut quand sa méthode a une liste nommée **Changements** ou **Livrables** qui montre tout. Une liste d’un autre nom, comme **Carnet de produit**, garde sa rubrique.
 
-Les images de ce guide montrent le menu **Complet**. Avec **Groupes à ouvrir**, une rubrique que vous ne voyez pas est dans un groupe fermé. **Rechercher ou demander** l’ouvre aussi.
+Un point bleu à côté d’une rubrique signale une fonction nouvelle. Il part quand vous ouvrez cette rubrique. La case sous **Fonctions nouvelles**, dans **Apparence**, le coupe.
+
+La plupart des images de ce guide montrent le menu **Complet**. Le [Départ rapide](00-depart-rapide.md) montre **Groupes à ouvrir**. Avec **Groupes à ouvrir**, une rubrique que vous ne voyez pas est dans un groupe fermé. **Rechercher ou demander** l’ouvre aussi.
 
 **À savoir :** votre choix reste sur ce poste. Un éditeur déjà ouvert et un formulaire déjà enregistré gardent leur présentation.
+
+### Revenir à la page précédente
+
+Dès la deuxième page ouverte, deux flèches paraissent à côté du bouton **Menu**. Cliquez **Page précédente** pour revenir d’où vous venez,
+**Page suivante** pour repartir. Un projet revient sur la rubrique que vous regardiez. Si elle n’existe plus, le retour passe à la page d’avant.
+
+Au clavier : **Alt + ←** et **Alt + →**. Les boutons de côté de la souris servent aussi. Sur une carte ou une date, ces touches la déplacent.
 
 ### Raccourcis clavier
 
@@ -314,6 +329,7 @@ Les images de ce guide montrent le menu **Complet**. Avec **Groupes à ouvrir**,
 | Ctrl + S | Enregistrer la saisie en cours, mais jamais une décision, un visa (l’avis d’un relecteur) ou un vote |
 | Ctrl + 1 à 5 | Ouvrir **Ma journée**, **Portefeuille**, **Projet**, **Studio** ou **Paramètres** |
 | Ctrl + Maj + 1 à 8 | Dans un projet, ouvrir un des huit volets, dans l’ordre du menu |
+| Alt + ← ou → | Revenir à la page précédente, ou aller à la suivante |
 | Ctrl + / | Voir et chercher tous les raccourcis, sans quitter l’écran |
 | Ctrl + Z | Annuler le dernier geste |
 | Maj + F10 | Dans un texte : couper, copier, coller, ou corriger un mot |
@@ -337,6 +353,7 @@ Les images de ce guide montrent le menu **Complet**. Avec **Groupes à ouvrir**,
   Si rien ne répond à tous vos mots, la fenêtre propose les gestes les plus proches et le dit.
   Si une rubrique manque dans le projet ouvert, elle propose de l’ajouter.
   Ouvrez d’abord un projet pour y trouver ses gestes, comme « ajouter une tâche » ou « budget ».
+  Les gestes de la page ouverte passent devant, avec la mention **Sur cette page** : écrivez « exporter », « imprimer » ou « filtrer ».
 - **Aide** : les fiches pas à pas, sous la forme « Aide : … ».
 - **Rechercher dans le guide** : vos mots, cherchés dans le guide de l’Aide.
 - **Demander à l’assistant** : ce choix paraît quand un service d’IA est branché. Vous relisez votre question avant de l’envoyer.
@@ -354,7 +371,11 @@ Les images de ce guide montrent le menu **Complet**. Avec **Groupes à ouvrir**,
 | **Dit en réunion** | Le texte parlé des enregistrements, avec le nom de la personne qui parle s’il est connu |
 | **Fournisseurs** | Le nom et ses autres écritures, la personne à joindre, le téléphone, le courriel, l’adresse et les notes |
 | **Salles et matériel** | Le nom, le lieu et les notes |
+| **Réservations** | Le motif écrit en réservant |
 | **Déroulés** | Le nom, les notes, les étapes, leurs consignes et leur responsable |
+| **Formulaires** | Le nom, le texte d’accueil et les questions |
+| **Vos rappels** | Le texte de vos propres rappels |
+| **Modèles de projet** | Le nom, la méthode, la description et les éléments posés |
 | **Commentaires** | Le texte du commentaire |
 | **Cases à cocher** | Le texte de chaque case, cochée ou non |
 | **Documents** | Le texte de chaque version, pas seulement de la dernière |
@@ -368,6 +389,8 @@ Un élément est tout ce qui a une fiche : une action, une décision, un risque,
 - Un document trouvé montre sa version et ses visas, par exemple « Version 1 · 1 visa sur 1 ».
 - Un clic sur un commentaire, une case ou une pièce jointe ouvre l’élément ou la réunion où il se trouve.
 - Un clic sur une ligne **Dit en réunion** ouvre la réunion sur le passage trouvé.
+- Un clic sur une réservation ouvre le calendrier des salles à sa date. Si elle se répète, une seule ligne montre la prochaine date.
+- En équipe, le motif d’une réservation faite pour un projet que vous n’avez pas ne se cherche pas.
 - Le téléphone et le courriel d’un fournisseur se lisent sur sa ligne. Un clic ouvre sa fiche.
 - Un clic sur une salle ou un matériel montre ses réservations de la semaine.
 - Le texte d’un PDF scanné ou d’une photo de document se cherche aussi. Project OS le reconnaît sur votre ordinateur, peu à peu, pendant que
@@ -419,6 +442,7 @@ Le projet s’ouvre sur son **Tableau de bord**. Un cadre **Commencez par** prop
 élément, planifier une réunion, compléter la fiche du projet. Chaque geste fait est coché. **Masquer** ferme le cadre.
 
 Pour regarder avant de commencer, cliquez **Ouvrir un projet d’exemple** dans **Mon travail**, tant que vous n’avez aucun projet.
+Ensuite, il reste dans **Projets**, sous **Autres façons de créer**.
 **Effacer l’exemple…**, en haut de ce projet, le retire pour de bon.
 
 Le type choisi donne la méthode : étapes, rubriques et documents déjà en place. Son nom est écrit sous les choix, et **Voir le détail**

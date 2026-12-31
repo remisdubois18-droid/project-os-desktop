@@ -27,7 +27,7 @@ test('fusionner deux tâches, annuler, puis une série de réunions passe au jou
 
   await ouvrirProjet(page, 'Nouveau site');
   await ongletProjet(page, 'Actions', { exact: true });
-  await page.getByRole('checkbox', { name: 'Choisir toutes les lignes' }).check({ force: true });
+  await page.getByRole('checkbox', { name: 'Choisir toutes les lignes' }).check();
   await page.getByTestId('list-bulk-more').click();
   await page.getByRole('menuitem', { name: 'Fusionner les deux…' }).click();
   const fenetre = page.getByRole('dialog', { name: 'Fusionner deux éléments' });

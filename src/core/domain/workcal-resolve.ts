@@ -21,7 +21,8 @@ import { createWorkCalendar, type ClosedRange, type RhythmDay, type WorkCalendar
 /** Jours de départ (Q3) : lundi à vendredi. */
 export const DEFAULT_WEEKDAYS: readonly number[] = [1, 2, 3, 4, 5];
 
-export type TeamCalendarData = Pick<WorkcalTeam, 'rhythm' | 'rhythms' | 'closed' | 'worked' | 'alsaceMoselle' | 'holidaysOff'>;
+/** `openOnHolidays` : aucun férié ne ferme ces jours (projet qui travaille les jours fériés, D-1367). */
+export type TeamCalendarData = Pick<WorkcalTeam, 'rhythm' | 'rhythms' | 'closed' | 'worked' | 'alsaceMoselle' | 'holidaysOff'> & { readonly openOnHolidays?: boolean };
 export type PersonCalendarData = Pick<WorkcalPerson, 'name' | 'rhythm' | 'off' | 'worked'> & { readonly rhythms?: readonly WorkcalRhythmPeriod[]; readonly account?: string | null; readonly otherNames?: readonly string[] };
 
 /** Ce que `calendarFor` lit : les jours de l'équipe (`null` : rien de réglé), des personnes, le calendrier porté par un projet. */
@@ -74,7 +75,7 @@ const rhythmInput = (r: WorkcalRhythm): { weeks: RhythmDay[][]; anchor?: string 
 const ranges = (spans: readonly WorkcalSpan[]): ClosedRange[] => spans.map((s) => ({ from: s.from, to: s.to, part: s.part }));
 
 /** Les jours du `base` (journées entières) privés des journées entières d'absence de la personne : intervalle par intervalle. */
-function subtractOff(base: readonly WorkcalSpan[], off: readonly WorkcalSpan[]): ClosedRange[] {
+export function subtractOff(base: readonly WorkcalSpan[], off: readonly WorkcalSpan[]): ClosedRange[] {
   let current = base.map((s) => ({ from: dayNumber(s.from), to: dayNumber(s.to), part: s.part }));
   for (const o of off) {
     if (o.part !== 'day') continue;
@@ -95,6 +96,7 @@ const isoOf = (n: number): string => {
 };
 
 function holidaysOf(team: TeamCalendarData | null): (year: number) => string[] {
+  if (team?.openOnHolidays === true) return () => [];
   const alsaceMoselle = team?.alsaceMoselle === true;
   return (year) =>
     holidayDates(year, {

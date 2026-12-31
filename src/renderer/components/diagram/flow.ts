@@ -40,7 +40,7 @@ export interface LaneNodeData extends Record<string, unknown> {
 
 export type DiagramFlowNode = Node<DiagramNodeData, 'diagram'> | Node<LaneNodeData, 'lane'>;
 
-export const laneNodeId = (laneId: string) => `lane:${laneId}`;
+export const laneNodeId = (laneId: string, again = 0) => `lane:${laneId}${again > 0 ? `:${again}` : ''}`;
 
 /** `selected` : la forme choisie, ou plusieurs (D-960). */
 export function toFlowNodes(model: DiagramModel, selected: string | readonly string[] | null, taskLabelOf: (itemId: string) => string, readOnly: boolean, taskFactsOf: (itemId: string) => readonly TaskFact[] = () => [], issues: ReadonlyMap<string, string> = NONE, nextOf: (id: string) => DiagramNodeData['next'] = () => NOT_ADDED): DiagramFlowNode[] {
@@ -51,7 +51,7 @@ export function toFlowNodes(model: DiagramModel, selected: string | readonly str
     const bounds = diagramBounds(model, bands);
     for (const band of bands) {
       out.push({
-        id: laneNodeId(band.id),
+        id: laneNodeId(band.id, band.again),
         type: 'lane',
         position: { x: bounds.x, y: band.y },
         data: { label: displayLabel(band.label), w: bounds.w, h: band.h, header: LANE_HEADER },

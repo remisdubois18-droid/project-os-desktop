@@ -5,6 +5,7 @@
  */
 import { useState, type FormEvent, type ReactNode } from 'react';
 import { type AgendaPoint, type Attachment, type MeetingDetail } from '../../../core/contracts/api/meetings';
+import { photoPlaceRemoved } from '../../../core/documents/photo-place';
 import { call, hasBridge } from '../../api/client';
 import { askConfirm } from '../../components/confirm-dialog';
 import { plural } from '../../components/text';
@@ -162,7 +163,7 @@ function Attachments({ detail, onRefresh }: { detail: MeetingDetail; onRefresh?:
   };
   const add = async (e: FormEvent) => {
     e.preventDefault();
-    if (await run(() => call('meetings.addAttachment', { meetingId: detail.meeting.id, sourcePath: path }), (a) => `Pièce jointe copiée dans l’Espace de travail : ${a.fileName}`)) setPath('');
+    if (await run(() => call('meetings.addAttachment', { meetingId: detail.meeting.id, sourcePath: path }), (a) => `Pièce jointe copiée dans l’Espace de travail : ${a.fileName}.${photoPlaceRemoved(a.placeRemoved ? 1 : 0)}`)) setPath('');
   };
   const restore = async (a: Attachment) => {
     if (await run(() => call('meetings.restoreAttachmentFile', { id: a.id }), `Fichier rétabli : ${a.fileName}`)) onRefresh?.();

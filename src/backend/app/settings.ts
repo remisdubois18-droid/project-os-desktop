@@ -5,11 +5,14 @@
  * principal est abîmé ; l'accueil le dit (`repaired`).
  */
 import { copyFileSync, existsSync, lstatSync, mkdirSync, readFileSync } from 'node:fs';
+import { PosError } from '../../core/contracts/errors';
+import { isDiskFull } from '../util/errors';
 import { writePrivateFileDurable } from '../util/files';
 import { join } from 'node:path';
 import { z } from 'zod';
 import { followOptionsSchema } from '../../core/contracts/api/reports';
 import { NAME_HISTORY_MAX } from '../../core/domain/session-name';
+import { OLD_DATA_KINDS, OLD_DATA_MONTHS } from '../../core/retention/old-data';
 import { isUpdateVersion } from '../../core/updates/manifest';
 
 /** Messages fermés gardés par espace. */
@@ -76,6 +79,10 @@ const SettingsSchema = z.object({
   boardLeadDays: z.union([z.literal(0), z.literal(1), z.literal(3), z.literal(7)]).optional().catch(undefined),
   /** Touches `f` et `x` du filtre (TL3) : réglage de ce poste, jamais synchronisé ; absent ou illisible = activé (une valeur illisible ne fait perdre ni le profil ni les espaces récents). */
   keyShortcuts: z.boolean().optional().catch(undefined),
+  /** Garder le lieu de la prise de vue dans les photos jointes (D-1430) : réglage de ce poste ; absent ou illisible = le lieu est retiré. */
+  keepPhotoPlace: z.boolean().optional().catch(undefined),
+  /** Durée des données personnelles dans un projet qui dure, en mois, par famille (D-1431) : réglage de ce poste ; absent ou illisible = aucune. */
+  oldDataMonths: z.partialRecord(z.enum(OLD_DATA_KINDS), z.literal(OLD_DATA_MONTHS)).optional().catch(undefined),
   /** Raccourci d'ajout d'une tâche (D-747) : réglage de ce poste, jamais synchronisé ; absent ou illisible = actif, touches de départ. */
   quickAdd: z.object({ enabled: z.boolean().optional().catch(undefined), keys: z.string().optional().catch(undefined) }).optional().catch(undefined),
   /**
@@ -271,6 +278,8 @@ export class AppSettingsStore {
     } catch (e) {
       this.data = previous;
       this.unreadable = wasUnreadable;
+      // Souvent un autre disque que celui de l'Espace de travail, que la phrase commune accuserait (D-1404).
+      if (isDiskFull(e)) throw new PosError('STORAGE', `L’opération n’a pas été enregistrée. Le disque où Project OS garde les réglages de cet ordinateur est plein (« ${this.dir} ») : libérez de la place, puis réessayez.`, { diskFull: true, systemCode: (e as { code?: unknown }).code });
       throw e;
     }
     // FSE-09 : copie de secours des réglages qui viennent d'être écrits (même contenu, privée). Jamais bloquant : l'écriture

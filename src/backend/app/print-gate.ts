@@ -24,7 +24,8 @@ export type PrintOrientation = 'portrait' | 'landscape';
 
 export interface PrintOptions {
   orientation: PrintOrientation;
-  pageSize: 'A4';
+  /** A3 : un grand schéma (D-1423). */
+  pageSize: 'A4' | 'A3';
 }
 
 /** Imprimeur du processus principal (fourni par `src/main/print-host.ts`). Reçoit des entrées déjà contrôlées. */
@@ -55,8 +56,8 @@ export function checkPrintRequest(html: unknown, options: unknown): { html: stri
   if (orientation !== 'portrait' && orientation !== 'landscape') {
     throw new PosError('VALIDATION', 'Orientation d’impression invalide (« portrait » ou « landscape »).');
   }
-  if (pageSize !== 'A4') throw new PosError('VALIDATION', 'Format de page d’impression invalide (« A4 » seulement).');
-  return { html, options: { orientation, pageSize: 'A4' } };
+  if (pageSize !== 'A4' && pageSize !== 'A3') throw new PosError('VALIDATION', 'Format de page d’impression invalide (« A4 » ou « A3 »).');
+  return { html, options: { orientation, pageSize } };
 }
 
 /** `finish` : dernier geste sur le PDF rendu, d'après la page imprimée (marque du texte écrit par une IA, D-1249). */

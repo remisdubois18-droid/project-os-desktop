@@ -1,6 +1,7 @@
 /** Bandeau du projet d'exemple (D-1102) : dit que c'en est un, et l'efface pour de bon après une confirmation. */
 import { useState } from 'react';
 import type { Project } from '../../../core/contracts/entities';
+import { isBeside } from '../../../core/domain/project-writable';
 import { START_SCOPE } from '../../../core/ui/layout';
 import { toApiError, type ApiError } from '../../api/client';
 import { useToast } from '../../components/toast';
@@ -14,7 +15,7 @@ import { TimerNotice } from './time/StopTimer';
 export function ExampleBanner({ project }: { project: Project }) {
   const prefs = usePrefs();
   const [asking, setAsking] = useState(false);
-  if (prefs?.start.example !== project.id) return null;
+  if (prefs?.start.example !== project.id || isBeside(project)) return null;
   return (
     <div className="banner banner-info example-banner" role="note" data-testid="example-banner">
       <span>

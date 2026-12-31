@@ -4,6 +4,7 @@ import { join } from 'node:path';
 import { afterEach, beforeEach, describe, expect, it } from 'vitest';
 import type { BackendApp } from '../../src/backend/app/backend-app';
 import type { Item } from '../../src/core/contracts/entities';
+import { halvesOf } from '../../src/core/domain/day-halves';
 import type { MergePick } from '../../src/core/merge/item-merge';
 import type { Atomic } from '../../src/renderer/api/atomic';
 import { performMerge, readMergeSource, undoMerge, type MergeDone } from '../../src/renderer/features/projects/merge/merge-run';
@@ -66,6 +67,19 @@ async function richPair() {
 }
 
 describe('fusionner', () => {
+  it('un fil recopié garde ses réponses et reste réglé ; « Annuler » le retire en entier (D-1390)', async () => {
+    const [keep, drop] = [await make('Gardé'), await make('Doublon')];
+    const premier = (await app.call('comment.add', { itemId: drop.id, text: 'Quel modèle ?' })).comments[0]!;
+    await app.call('comment.add', { itemId: drop.id, text: 'Le petit', replyTo: premier.id });
+    await app.call('comment.settle', { id: premier.id, settled: true });
+    const done = await merge(keep, drop);
+    const fil = (await app.call('comment.list', { itemId: keep.id })).comments;
+    expect(fil.map((c) => [c.text.split('\n')[1], c.replyTo ?? null, c.settled !== undefined])).toEqual([['Quel modèle ?', null, true], ['Le petit', fil[0]!.id, false]]);
+    await undoMerge(call, atomic, done);
+    expect((await app.call('comment.list', { itemId: keep.id })).comments.every((c) => c.deletedAt !== null && !c.settled)).toBe(true);
+    expect((await app.call('comment.list', { itemId: drop.id })).count).toBe(2);
+  });
+
   it('réunit tout sur l’élément gardé ; « Annuler » remet chacun comme avant', async () => {
     const { keep, drop, child, before } = await richPair();
     const all = [keep, drop, child, before];
@@ -87,6 +101,21 @@ describe('fusionner', () => {
     expect(await Promise.all(all.map(seen))).toEqual(was);
     expect(existsSync(copy)).toBe(false);
     expect((await app.call('cardfile.list', { itemId: drop.id })).files[0]!.state).toBe('available');
+  });
+
+  it('chaque demi-journée suit la date retenue, et « Annuler » remet les siennes (D-1368)', async () => {
+    const dates = (debut: string, echeance: string) => ({ debut, echeance });
+    const [keep, drop] = [await make('Former', dates('2027-02-01', '2027-02-03')), await make('Former !', dates('2027-02-01', '2027-02-05'))];
+    await app.call('items.setScheduling', { id: keep.id, halves: { start: true, end: false } });
+    await app.call('items.setScheduling', { id: drop.id, halves: { start: false, end: true } });
+    const marks = async () => halvesOf(await get(keep));
+    const kept = await merge(keep, drop);
+    expect([await marks(), kept.plan.left.other]).toEqual([{ start: true, end: false }, ['demi-journée de début ou de fin']]);
+    await undoMerge(call, atomic, kept);
+    const taken = await merge(await get(keep), await get(drop), { echeance: 'drop' });
+    expect([await marks(), (await get(keep)).fields.echeance]).toEqual([{ start: true, end: true }, '2027-02-05']);
+    await undoMerge(call, atomic, taken);
+    expect([await marks(), (await get(keep)).fields.echeance]).toEqual([{ start: true, end: false }, '2027-02-03']);
   });
 
   it('rien n’est écrit si le geste est coupé avant la fin', async () => {

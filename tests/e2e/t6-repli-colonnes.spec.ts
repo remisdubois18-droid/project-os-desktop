@@ -32,8 +32,8 @@ test('replier, déplier, tout replier, tout déplier : nombres inchangés, large
   expect(Math.round(before)).toBeGreaterThan(100);
   const countOf = (id: string) => header(page, id).locator('.count').textContent();
   const counts = async () => ({ todo: await countOf(todo), doing: await countOf(doing), done: await countOf(done) });
+  await expect(header(page, doing).locator('.count')).toContainText('limite atteinte');
   const countsBefore = await counts();
-  expect(countsBefore.doing).toContain('limite atteinte');
 
   // Replier « En cours » par son menu : la bande, le focus, les nombres.
   await colMenu(page, doing).click();

@@ -2,7 +2,133 @@
 
 Ce qui change pour vous d’une version à l’autre de Project OS, la plus récente en premier. Votre version est rappelée en haut de cet onglet.
 
-## 0.10.11 — en préparation
+## 0.10.12 — en préparation
+
+### Installation
+
+- Installer une nouvelle version pendant que Project OS est ouvert ne fait plus perdre la saisie en cours : elle est proposée à la réouverture. Cela vaut à partir de la version suivante.
+- Un raccourci du Bureau que vous avez effacé ne revient plus à chaque installation.
+- Après une mise à jour faite depuis Project OS, un message dit la version en place et mène aux nouveautés.
+- « Quitter » puis « Abandonner les modifications » arrête bien Project OS, même quand il reste près de l’horloge.
+
+### Sauvegarde et reprise
+
+- Coupure de courant ou panne : ce que vous écriviez est gardé, dans tous les écrans. Project OS vous le propose à la réouverture.
+- Un formulaire, un sondage, une analyse ou un modèle interrompu se reprend là où vous en étiez.
+- Votre Espace de travail ne s’ouvre plus et vous n’avez pas de sauvegarde ? L’accueil propose de récupérer ce qui se lit encore, et dit ce qui manque.
+- Dans Excel, les montants, les nombres et les dates exportés s’additionnent et se trient.
+- Un CSV qui commence par « sep=; » s’importe sans réglage.
+
+### Écrans et gestes communs
+
+- Un point bleu signale les fonctions nouvelles dans les menus, jusqu’à ce que vous ouvriez leur rubrique.
+- Aide : « Toutes les fonctions » montre tout ce que fait Project OS, rangé par besoin, avec un lien pour y aller.
+- La recherche propose aussi les gestes de la page ouverte : écrivez « exporter », « imprimer » ou « filtrer ».
+- La recherche trouve aussi vos réservations par leur motif, les formulaires, vos rappels et les modèles de projet.
+- Une étoile garde en favori une rubrique d’un projet précis, comme son budget.
+- Des lignes plus serrées dans les listes, au choix : « Lignes des listes », dans Apparence.
+- Tapez une date comme elle vous vient : 15/1/27, 15/01/2027 ou 2027-01-15. L’année ne peut plus partir en l’an 27.
+- Le guide dit où trouver une rubrique absente de votre projet, et comment l’ajouter sans changer de méthode.
+- La liste des raccourcis est complète : F11 pour le plein écran, l’arobase pour citer une fiche ou une personne, et les touches du planning d’un modèle.
+- Deux flèches, à côté du bouton « Menu », ouvrent la page précédente et la suivante (Alt + ← ou →).
+- Regardez un second projet à côté du premier, en lecture, depuis le menu du projet.
+- Clic droit sur une tâche : le même menu dans la liste, l’arbre, le planning et le calendrier.
+- Le projet d’exemple reste proposé dans « Projets », parmi les autres façons de créer.
+
+### Tâches et suivi
+
+- Listes : une case à plusieurs choix ou plusieurs personnes se modifie sur place, et sur plusieurs lignes à la fois.
+- « Fait depuis le dernier point » dit aussi ce qui a commencé, ce qui est rouvert et combien d’éléments ne sont plus dans le projet.
+- Temps : plus d’une journée le même jour, ou un jour à venir, s’affiche « À vérifier » avant d’enregistrer.
+- Supprimer une tâche dit si une salle ou un matériel reste réservé pour elle.
+- Une décision déjà prise avec une date à venir est signalée dans sa fiche et dans le registre.
+- Événement : la date de l’événement se lit en haut du tableau de bord, avec le temps qui reste.
+- Services et changements : un incident dit quand il est signalé, avant quand le résoudre et quand il est résolu. Le délai tenu se calcule seul.
+- Formations : une personne inscrite à deux sessions au même moment est signalée.
+- Page de suivi d’un déploiement : elle montre les vagues et les sites, à venir, en cours ou terminés.
+- Recette : avant de terminer une campagne, Project OS dit combien de tests sont en échec ou à faire. Un test abandonné n’est plus proposé.
+- Fiche : deux flèches ouvrent la précédente et la suivante, dans l’ordre de votre écran. Un bouton garde la fiche à côté de la liste, qui reste utilisable.
+- Listes : glissez un titre de colonne pour la déplacer, tirez son bord pour l’élargir. Maj et un clic ajoutent un tri.
+- Listes : « Affichage… » regroupe sur trois niveaux, et un champ à choix multiple peut regrouper.
+- Arbre : glissez un titre pour ranger une ligne ou la mettre sous une autre.
+- Répondez à un commentaire : la réponse se range dessous, et son auteur la retrouve dans « Pour vous ».
+- « Réglé » replie un commentaire et ses réponses en une ligne. « Rouvrir » les remontre.
+- Une adresse écrite dans un commentaire s’ouvre d’un clic, après confirmation.
+- Le champ « Ajouter une tâche » comprend l’heure : écrivez demain à 14 h. Il comprend aussi vendredi prochain, début mars, tous les trimestres et le 1er lundi du mois.
+- Votre plan du jour se montre aussi en heures : posez vos tâches entre vos réunions.
+- Rapports et tableaux de bord : rangez par vos propres champs, par exemple les tickets par service.
+- Un encart peut compter le temps passé, ou le total d’un champ, comme le budget par lot.
+
+### Planning
+
+- Une tâche peut durer une demi-journée ou quelques heures : tapez « 0,5 » ou « 4 h » dans la colonne « Durée » du planning.
+- Un projet peut avoir ses propres jours de travail : sa semaine, ses fermetures, ses jours travaillés.
+- La charge tient compte de l’avancement : une tâche presque finie ne pèse plus son poids entier.
+- Déplacer une tâche qui en entraîne plus de 200 est possible : Project OS demande, puis fait tout d’un coup. « Annuler » remet tout.
+- Import et export Microsoft Project : les demi-journées sont gardées.
+- Calendrier : prenez une barre par n’importe quel jour, tirez ses bords, ou glissez sur des jours vides pour ajouter un élément.
+- Toutes les tâches : ajoutez un élément depuis le calendrier, en choisissant le projet.
+- Gantt : tapez les liens dans la colonne « Prédécesseurs », par exemple 14FD+3.
+- « Jalons qui glissent » fonctionne sans référence.
+
+### Budget et achats
+
+- Une commande sans montant ? « Prendre ce total comme montant » reprend le total de ses articles, d’un clic.
+- À la clôture d’un projet, gardez aussi en vue les factures à payer et l’argent encore à recevoir.
+- Le tableau « Par année » du budget dit d’où vient un payé plus grand que le coût final de l’année.
+- Noter une somme reçue plus grande que prévu affiche l’écart.
+- Dans Excel, les marchés de tous les projets affichent chaque montant avec sa devise.
+
+### Studio et documents
+
+- Studio : dix calculs de plus dans une formule, dont la valeur absolue, l’arrondi supérieur, l’année, « si erreur » et les jours ouvrés entre deux dates.
+- Studio : une condition peut comparer un calcul, par exemple une quantité multipliée par un prix.
+- Document Word : les colonnes d’un tableau rempli par une liste s’adaptent à leur contenu. Les mots et les dates ne se coupent presque plus.
+- Une longue procédure se range sur plusieurs rangées avec « Disposer sur plusieurs rangées ».
+- Quand le texte d’une procédure serait trop petit sur une page A4, l’export en PDF propose une page A3 ou plusieurs pages.
+- Retour à la version d’avant d’une méthode : les choix qui ne reviennent pas sont nommés avant de confirmer, avec la raison.
+- Une échéance posée par un changement de statut ne tombe plus un jour non travaillé.
+
+### Réunions et visites
+
+- Un compte rendu publié s’enregistre en PDF, sans autre logiciel.
+- L’accueil d’un événement se tient sur un téléphone, même sans réseau : cocher les arrivées, compter les accompagnants, ajouter une personne.
+- L’accueil compte les personnes, accompagnants compris.
+- Depuis une réunion, vous proposez aussi un risque ou une réserve.
+- Après une transcription, un clic note présentes les personnes entendues.
+- Le numéro écrit dans le titre d’une réunion avance d’une date à l’autre.
+- Une réunion enregistrée en plusieurs fois donne un seul compte rendu.
+- Un fichier de sous-titres abîmé s’importe quand même : l’écran dit ce qui manque.
+- Un plan PDF s’agrandit pour placer une réserve au bon endroit.
+- Le compte rendu d’une visite est plus court, et ses photos ont une légende.
+- Une réserve déjà notée est signalée au retour du téléphone.
+
+### Équipe
+
+- Project OS vérifie que tous les ordinateurs de l’équipe montrent la même chose. Si deux d’entre eux diffèrent, il le dit et peut tout relire.
+- « État du dossier partagé » dit la version de Project OS de chaque ordinateur, et qui doit mettre à jour.
+- Un texte effacé ou écrasé par erreur se reprend depuis l’Historique du projet ou de la fiche.
+- Un projet se partage avec l’équipe depuis sa propre page, sous son nom.
+- Un projet prêté revient même si Project OS a été mis à jour entre-temps.
+
+### Vie privée
+
+- Une photo jointe ne garde plus le lieu où elle a été prise. Pour le garder, cochez la case dans « Durées de conservation ».
+- Dans un projet qui dure, choisissez combien de temps garder les invités, les réponses, les courriels envoyés et les questions à l’assistant. Rien ne s’efface sans vous.
+- « Tout ce qui la concerne » cherche aussi le courriel et le téléphone de la personne.
+- La fiche du registre des traitements s’écrit en Word, déjà remplie d’après vos réglages : il reste à compléter les passages surlignés.
+
+### Connexions et IA
+
+- La réponse d’une IA installée sur votre ordinateur s’affiche pendant qu’elle s’écrit.
+- « Combien d’actions en retard ? » : Project OS compte lui-même, et l’IA reprend ces nombres.
+- « Quel modèle choisir ? » vous conseille une IA selon la mémoire de l’ordinateur, et « Mesurer cette IA » dit combien de temps elle mettra à répondre.
+- « Proposer une action » reprend aussi le texte du courriel.
+- Un message Outlook joint à un autre se lit directement, avec ses pièces.
+- « Me prévenir d’un nouveau message » : « Rappels » vous dit quand la messagerie du projet a reçu quelque chose.
+- Agenda Nextcloud : la fenêtre explique où créer le mot de passe demandé.
+
+## 0.10.11
 
 ### Installation et données
 

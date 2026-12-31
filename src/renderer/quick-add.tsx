@@ -11,6 +11,7 @@ import './quick-add-window.css';
 import { toIsoDate } from '../core/domain/dates';
 import { parseQuickAdd } from '../core/domain/quick-add';
 import { QUICK_TEXT_MAX, type FromQuickWindow, type QuickContextView, type ToQuickWindow } from '../core/ui/quick-window';
+import { useMinute } from './components/use-minute';
 import { needsProject } from './features/my-work/phrase';
 import { QuickAddRead } from './features/my-work/QuickAddRead';
 
@@ -108,7 +109,8 @@ function QuickAddWindow() {
   }, [sent]);
 
   const today = known?.today ?? toIsoDate(new Date());
-  const read = parseQuickAdd(text, { today, projects: known?.projects ?? [], people: known?.people ?? [], refused });
+  const now = useMinute(text !== '');
+  const read = parseQuickAdd(text, { today, now, projects: known?.projects ?? [], people: known?.people ?? [], refused });
   const submit = (e: FormEvent) => {
     e.preventDefault();
     if (!known || !read.title || sent !== null) return;
@@ -128,7 +130,7 @@ function QuickAddWindow() {
       </div>
       <form className="quick-add" onSubmit={submit}>
         <div className="quick-add-line">
-          <input ref={input} type="text" autoFocus maxLength={QUICK_TEXT_MAX} autoComplete="off" readOnly={sent !== null} aria-label="Ajouter une tâche" aria-describedby="quick-window-read" placeholder="Appeler Paul demain 30 min #projet" value={text} onChange={(e) => write(e.target.value)} />
+          <input ref={input} type="text" autoFocus maxLength={QUICK_TEXT_MAX} autoComplete="off" readOnly={sent !== null} aria-label="Ajouter une tâche" aria-describedby="quick-window-read" placeholder="Appeler Paul demain à 14 h #projet" value={text} onChange={(e) => write(e.target.value)} />
           <button type="submit" className="btn btn-primary" disabled={!read.title || sent !== null}>Ajouter</button>
         </div>
         <QuickAddRead id="quick-window-read" text={text} read={read} today={today} onRefuse={(words) => { setRefused([...refused, words]); input.current?.focus(); }} />

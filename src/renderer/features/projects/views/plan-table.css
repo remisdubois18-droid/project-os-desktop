@@ -34,7 +34,7 @@ button.plan-table-title:hover { color: var(--primary); text-decoration: underlin
 .plan-table-mark.is-blocked { background: var(--danger); color: var(--on-accent); }
 .plan-table-mark.is-late { background: var(--late-bg); color: var(--late-text); }
 .plan-table-mark.is-alert { box-shadow: inset 0 0 0 1.5px var(--danger); color: var(--danger); }
-.plan-table-value { display: block; width: calc(100% + 8px); height: 28px; margin: 0 -4px; padding: 0 4px; border: 1px solid transparent; border-radius: 6px; background: none; color: inherit; font: inherit; text-align: inherit; cursor: text; }
+.plan-table-value { display: block; width: calc(100% + 8px); height: 28px; margin: 0 -4px; padding: 0 4px; border: 1px solid transparent; border-radius: 6px; background: none; color: inherit; font: inherit; text-align: inherit; text-overflow: ellipsis; overflow: hidden; cursor: text; }
 .plan-table-value:not([aria-disabled='true']):hover { border-color: var(--border-strong); background: var(--surface); }
 .plan-table input.plan-table-input { width: calc(100% + 10px); min-height: 0; height: 28px; margin: 0 -5px; padding: 0 3px; font-size: var(--size-small); }
 .plan-table input[type='date']::-webkit-calendar-picker-indicator { margin-left: 0; }

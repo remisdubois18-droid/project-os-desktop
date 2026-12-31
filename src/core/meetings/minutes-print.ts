@@ -7,7 +7,7 @@
 import type { MinutesSection, MinutesVersion } from '../contracts/api/meetings';
 import { EMPTY_SECTION } from './minutes';
 import { formatDateFr } from '../domain/dates';
-import type { PrintDocument } from '../documents/print-html';
+import type { PrintBodyBlock, PrintDocument } from '../documents/print-html';
 
 /** Réunion nommée en tête du document. Une version publiée ne garde ni son projet, ni son jour, ni ses heures : ce sont ceux de l'export. */
 export interface MinutesHead {
@@ -44,5 +44,23 @@ export function minutesPrintDocument(head: MinutesHead, version: Pick<MinutesVer
     tables: sections.map((s) => ({ heading: s.title, columns: ['Contenu'], rows: paragraphs(s.body) })),
     footer: `Compte rendu figé, ${published}.`,
     orientation: 'portrait',
+  };
+}
+
+/** Ligne de liste du corps : « - Relancer le fournisseur ». */
+const LISTED = /^\s*[-•*]\s+(?=\S)/;
+
+/**
+ * Même compte rendu, à imprimer en PDF (D-1405) : un titre par section et du texte courant, sans tableau d'une seule colonne. `numbered` :
+ * numéro de page au pied de chaque page ; faux quand la charte écrit déjà le sien.
+ */
+export function minutesPdfDocument(head: MinutesHead, version: Parameters<typeof minutesPrintDocument>[1], sections: MinutesSection[], numbered = true): PrintDocument {
+  const line = (text: string): PrintBodyBlock =>
+    LISTED.test(text) ? { kind: 'item', spans: [{ kind: 'text', text: text.replace(LISTED, '') }], mark: '•', depth: 0 } : { kind: 'paragraph', spans: [{ kind: 'text', text }] };
+  return {
+    ...minutesPrintDocument(head, version, sections),
+    tables: [],
+    body: sections.flatMap((s): PrintBodyBlock[] => [{ kind: 'heading', text: s.title }, ...paragraphs(s.body).map(([text]) => line(text!))]),
+    ...(numbered ? { running: { footer: [[{ kind: 'text', text: 'Page ' }, { kind: 'page' }, { kind: 'text', text: ' sur ' }, { kind: 'pages' }]] } } : {}),
   };
 }

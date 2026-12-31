@@ -170,6 +170,9 @@ export const GUARDED_PATH_PARAMS: Readonly<Record<string, Readonly<Record<string
   'visits.exportSheet': { targetPath: W },
   'visits.readNotes': { filePath: R },
   'visits.importNotes': { filePath: R },
+  'guests.exportDoor': { targetPath: W },
+  'guests.readArrivals': { filePath: R },
+  'guests.importArrivals': { filePath: R },
   'myday.exportPage': { targetPath: W },
   'survey.importResponse': { filePath: R },
   'survey.exportForm': { targetPath: W },
@@ -180,6 +183,7 @@ export const GUARDED_PATH_PARAMS: Readonly<Record<string, Readonly<Record<string
   'report.followWrite': { targetPath: W },
   'report.exportPdf': { targetPath: W },
   'report.exportWord': { targetPath: W },
+  'retention.exportRegister': { targetPath: W },
   'analysis.exportPdf': { targetPath: W },
   'finance.exportBudget': { targetPath: W },
   'portfolio.exportDependenciesVsdx': { targetPath: W },
@@ -244,6 +248,8 @@ export const UNGUARDED_PATH_PARAMS: Readonly<Record<string, string>> = {
   'backup.declareFileLost': 'pièce de l’espace ouvert, cherchée dans la liste « Fichiers à vérifier »',
   'backup.replaceDamagedFile.path': 'pièce de l’espace ouvert, cherchée dans la liste « Fichiers à vérifier »',
   'backup.restore.directory': 'limite : dossier vide ou nouveau du nouvel espace, comme `workspace.create`',
+  'backup.salvage.path': 'limite : dossier d’un espace dont l’ouverture vient d’être refusée, comme `workspace.open.directory` ; lu seulement',
+  'backup.salvage.directory': 'limite : dossier vide ou nouveau du nouvel espace, comme `workspace.create`',
 };
 
 /**

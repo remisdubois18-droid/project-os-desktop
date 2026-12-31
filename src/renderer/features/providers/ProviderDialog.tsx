@@ -173,7 +173,7 @@ export function ProviderDialog({
           </FormField>
         )}
         {/* FDP-07 : lieu du traitement selon l'adresse saisie (sur ce poste, Union européenne, hors UE…). */}
-        {!embedded && <ProcessingPlace provider={descriptor.id} sendsOutside={!checkEndpoint(baseUrl.trim(), true).loopback} baseUrl={baseUrl.trim() || null} />}
+        {!embedded && <ProcessingPlace provider={descriptor.id} sendsOutside={!checkEndpoint(baseUrl.trim(), true, model).loopback} baseUrl={baseUrl.trim() || null} />}
         {!embedded && (insecure || allowInsecure) && (
           <label className="providers-check">
             <input type="checkbox" checked={allowInsecure} onChange={(e) => setAllowInsecure(e.target.checked)} /> Liaison non chiffrée (http) vers un autre poste acceptée : les données et la clé y circulent en clair.

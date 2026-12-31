@@ -59,6 +59,8 @@ const service = {
   gardees: [] as ProviderAnswer[],
   propositions: [] as Proposal[],
   effacementRefuse: false,
+  /** Texte déjà arrivé d'une réponse en cours. */
+  arrive: null as string | null,
   repond: (_p: Demande): AskResult | Promise<AskResult> => reponse('r1', 'Une action reste ouverte.'),
 };
 const pont = new PontEssai((method, params) => {
@@ -71,6 +73,7 @@ const pont = new PontEssai((method, params) => {
     service.gardees = service.gardees.filter((a) => a.id !== p.id);
     return { id: p.id };
   }
+  if (method === 'providers.askPartial') return { text: service.arrive };
   if (method === 'providers.cancelAsk') return { cancelled: true };
   if (method === 'assistantSettings.dataClasses') return { classes: [], setAt: null, setBy: null, accords: [] };
   if (method === 'assistantSettings.projectRules') return { projectId: 'p1', onlineForbidden: service.interdit, alwaysPreview: false, words: [], locked: null };
@@ -120,6 +123,7 @@ beforeEach(() => {
   service.gardees = [];
   service.propositions = [];
   service.effacementRefuse = false;
+  service.arrive = null;
   service.repond = () => reponse('r1', 'Une action reste ouverte.');
   pont.appels.length = 0;
   takeAssistantQuestion();
@@ -194,6 +198,28 @@ describe.each([
     expect(retour.avec('data-kept-answer')).toHaveLength(1);
     // Ce qui était tapé pendant l'attente est resté dans le champ.
     expect(retour.champ(CHAMP).props.value).toBe('Et ensuite ?');
+  });
+
+  it('réponse écrite au fur et à mesure (D-1395) : le début se lit, dit « pas encore vérifiée », sans annonce ; la réponse vérifiée le remplace', async () => {
+    const lente = plusTard<AskResult>();
+    service.repond = () => lente.promesse;
+    service.arrive = 'Une action re';
+    const e = await ouvrir(montrer());
+    await poser(e, 'Où en est-on ?');
+    await e.calme();
+    const [debut] = e.avec('data-arriving-answer');
+    expect(e.texte(debut!)).toBe('Une action re');
+    expect(debut!.props['aria-live']).toBe('off');
+    expect(e.texte(e.avec('data-turn')[0]!)).toContain('pas encore vérifiée');
+    expect(e.boutons('Arrêter')).toHaveLength(1);
+    expect(pont.de('providers.askPartial')[0]).toEqual({ configId: LOCALE.id, fingerprint: 'empreinte Où en est-on ?' });
+
+    lente.rendre(reponse('r1', 'Une action reste ouverte.'));
+    await e.calme();
+    expect(e.avec('data-arriving-answer')).toHaveLength(0);
+    const lectures = pont.de('providers.askPartial').length;
+    await new Promise((r) => setTimeout(r, 900));
+    expect(pont.de('providers.askPartial')).toHaveLength(lectures);
   });
 
   it('réponse arrivée pendant l’absence : elle est affichée au retour, sans prendre le focus ; la suite part avec l’échange, sans nouvel aperçu', async () => {

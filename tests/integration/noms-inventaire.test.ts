@@ -192,6 +192,7 @@ method_draft_archive name description method_uid applies_to reason
 method_versions name description deprecation_reason release_note applies_to method_uid
 migration_resolutions element_label decision
 milestone_decisions comment reserves checks
+myday_plan start_time
 myday_tasks title repeat_rule
 packs_versions name description author software content source
 people_cited capacities
@@ -248,6 +249,7 @@ workcal_people rhythm account
 workcal_person_days person part
 workcal_person_rhythms person rhythm
 workcal_project_copies data
+workcal_project_days rhythm closed worked
 workcal_team rhythm
 workcal_team_days part
 workcal_team_rhythms rhythm

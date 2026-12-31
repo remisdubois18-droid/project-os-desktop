@@ -170,12 +170,12 @@ test('W3-1 parcours 1 : de l’espace neuf à l’archivage', async () => {
   await expect(point1.getByText('Modifications non enregistrées')).toBeHidden();
   await controlerEcran(page, 'Réunion tenue (notes)');
   await shot(page, 'w3-1-10-reunion-tenue');
-  await point1.getByRole('button', { name: /Proposer une action, une décision ou une exigence/ }).click();
+  await point1.getByRole('button', { name: /^Proposer une action/ }).click();
   await dialog().getByLabel('Nature de l’élément proposé').selectOption('decision');
   await dialog().getByLabel('Intitulé').fill('Basculer le 15 décembre');
   await dialog().getByRole('button', { name: 'Enregistrer la proposition' }).click();
   await expect(dialog()).toBeHidden();
-  await point1.getByRole('button', { name: /Proposer une action, une décision ou une exigence/ }).click();
+  await point1.getByRole('button', { name: /^Proposer une action/ }).click();
   await dialog().getByLabel('Nature de l’élément proposé').selectOption('action');
   await dialog().getByLabel('Intitulé').fill('Vérifier les 12 boîtes restantes');
   await pickPerson(dialog().getByLabel('Responsable', { exact: true }), 'Alex');

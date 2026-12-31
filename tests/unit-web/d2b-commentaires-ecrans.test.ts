@@ -52,10 +52,11 @@ describe('bloc « Commentaires »', () => {
     expect(html).toMatch(/modifié le /);
     expect(html).toMatch(/Commentaire supprimé par Camille le /);
   });
-  it('le texte reste du texte : balises échappées, aucune adresse cliquable, retour à la ligne gardé', () => {
+  it('le texte reste du texte : balises échappées, retour à la ligne gardé ; une adresse est un bouton qui dit où il mène, jamais un lien du navigateur (D-1390)', () => {
     const html = render(model());
     expect(html).toContain('&lt;b&gt;x&lt;/b&gt;');
-    expect(html).not.toMatch(/<a[\s>]/);
+    expect(html).not.toMatch(/<a[\s>]|href=/);
+    expect(html).toMatch(/<button type="button" class="rich-link"[^>]*title="Ouvrir le lien : https:\/\/exemple\.fr\/"[^>]*>https:\/\/exemple\.fr<\/button>/);
     expect(html).toContain('Premier\nsur deux lignes');
   });
   it('état vide : la phrase de la fiche', () => {

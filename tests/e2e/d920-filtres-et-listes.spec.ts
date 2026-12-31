@@ -9,6 +9,7 @@ import { rubrique } from './helpers/espaces';
 import { ongletProjet } from './helpers/onglets-projet';
 import { api, setupFree } from './helpers/t6-colonnes';
 import { addDays } from '../../src/core/domain/dates';
+import { cocher } from './helpers/cocher';
 
 type Lite = { id: string; ref: string; title: string; state: string | null; fields: Record<string, unknown> };
 const CAPTURES = process.env.D920_CAPTURES;
@@ -67,7 +68,9 @@ test('conditions, vue gardée avec son filtre, et la liste de tous les projets',
   const salon = await make(idees, 'carte', 'Visiter un salon', { echeance: addDays(today, 6) });
   await rubrique(page, 'Toutes les tâches');
   const main = page.locator('main');
-  await main.getByRole('radio', { name: 'Liste' }).check({ force: true });
+  // Par son étiquette : le clic attend que la page, qui vient de s'ouvrir, soit en place.
+  await main.locator('label', { has: page.getByRole('radio', { name: 'Liste' }) }).click();
+  await expect(main.getByRole('radio', { name: 'Liste' })).toBeChecked();
   const ligne = (i: Lite) => main.locator(`tr[data-item-id="${i.id}"]`);
   const titres = main.locator('tr[data-item-id] .list-title');
   await expect(titres).toHaveCount(4);
@@ -107,11 +110,12 @@ test('conditions, vue gardée avec son filtre, et la liste de tous les projets',
   await fenetre.getByLabel('Enregistrer cette vue sous le nom').fill('Salons');
   await fenetre.getByRole('button', { name: 'Enregistrer la vue' }).click();
   await fenetre.getByRole('button', { name: 'Fermer', exact: true }).last().click();
-  await main.getByRole('radio', { name: 'Kanban' }).check({ force: true });
+  await cocher(main.getByRole('radio', { name: 'Kanban' }));
   await expect(main.locator('.kanban-card')).toHaveCount(1);
   await main.getByRole('button', { name: 'Tout montrer' }).click();
   await expect(main.locator('.kanban-card')).toHaveCount(4);
-  await main.getByRole('radio', { name: 'Liste' }).check({ force: true });
+  await main.locator('label', { has: page.getByRole('radio', { name: 'Liste' }) }).click();
+  await expect(main.getByRole('radio', { name: 'Liste' })).toBeChecked();
   await main.getByTestId('list-views').getByRole('button', { name: 'Salons' }).click();
   await expect(titres).toHaveCount(1);
   await expect(main.locator('.list-group-name')).toContainText('IDEE');

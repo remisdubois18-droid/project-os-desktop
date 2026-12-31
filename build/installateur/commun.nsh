@@ -16,6 +16,7 @@ Var posAside    ; où ranger à part les fichiers de ce programme
 Var posProblem  ; "" : réussi ; sinon le fichier qui a résisté
 Var posBroken   ; "" : version en place entière ; sinon le fichier qui n'a pas pu y revenir
 Var posKill     ; "1" : les processus trouvés sont arrêtés
+Var posWait     ; tours d'une demi-seconde laissés à l'application pour se fermer elle-même
 Var posSecure   ; "1" : chaque dossier est contrôlé puis tenu avant d'y toucher
 Var posHeldName ; dossier tenu ; posHeld : son identifiant ; posHeldOk : "1" s'il est bien à sa place
 Var posHeld
@@ -187,9 +188,29 @@ Function ${POS_UN}posRemoveListed
   ClearErrors
 FunctionEnd
 
-; $R0 = nombre de processus dont le programme est DANS $posFolder (barre finale comprise : « Project OS sauvegardes » n'en est pas),
-; sans compter celui-ci. Appels directs à Windows, sans PowerShell : une apostrophe dans le chemin ne gêne plus, et un poste où
-; PowerShell est bloqué est traité pareil.
+; $R6 : un processus ; $R1 : longueur de « $posFolder\ » ; $R2 : ce processus-ci. $R9 = "1" si son programme est DANS $posFolder (barre finale
+; comprise : « Project OS sauvegardes » n'en est pas). Appels directs à Windows, sans PowerShell : une apostrophe dans le chemin ne gêne plus,
+; et un poste où PowerShell est bloqué est traité pareil.
+Function ${POS_UN}posIsOurs
+  StrCpy $R9 "0"
+  ${If} $R6 <> $R2
+    System::Call 'kernel32::OpenProcess(i 0x1000, i 0, i R6) p .R7' ; PROCESS_QUERY_LIMITED_INFORMATION
+    ${If} $R7 P<> 0
+      System::Call 'kernel32::QueryFullProcessImageNameW(p R7, i 0, w .R8, *i ${NSIS_MAX_STRLEN}) i .R9'
+      System::Call 'kernel32::CloseHandle(p R7)'
+      ${If} $R9 = 0
+        StrCpy $R8 ""
+      ${EndIf}
+      StrCpy $R8 $R8 $R1
+      StrCpy $R9 "0"
+      ${If} $R8 == "$posFolder\"
+        StrCpy $R9 "1"
+      ${EndIf}
+    ${EndIf}
+  ${EndIf}
+FunctionEnd
+
+; $R0 = nombre de processus dont le programme est dans $posFolder, sans compter celui-ci.
 Function ${POS_UN}posCountProcesses
   StrCpy $R0 0
   StrLen $R1 "$posFolder\"
@@ -202,24 +223,14 @@ Function ${POS_UN}posCountProcesses
     System::Call 'kernel32::Process32FirstW(p R3, p R4) i .R5'
     ${DoWhile} $R5 <> 0
       System::Call '*$R4(i, i, i .R6)'
-      ${If} $R6 <> $R2
-        System::Call 'kernel32::OpenProcess(i 0x1000, i 0, i R6) p .R7' ; PROCESS_QUERY_LIMITED_INFORMATION
-        ${If} $R7 P<> 0
-          System::Call 'kernel32::QueryFullProcessImageNameW(p R7, i 0, w .R8, *i ${NSIS_MAX_STRLEN}) i .R9'
-          System::Call 'kernel32::CloseHandle(p R7)'
-          ${If} $R9 = 0
-            StrCpy $R8 ""
-          ${EndIf}
-          StrCpy $R9 $R8 $R1
-          ${If} $R9 == "$posFolder\"
-            IntOp $R0 $R0 + 1
-            ${If} $posKill == "1"
-              System::Call 'kernel32::OpenProcess(i 1, i 0, i R6) p .R7' ; PROCESS_TERMINATE
-              ${If} $R7 P<> 0
-                System::Call 'kernel32::TerminateProcess(p R7, i 0)'
-                System::Call 'kernel32::CloseHandle(p R7)'
-              ${EndIf}
-            ${EndIf}
+      Call ${POS_UN}posIsOurs
+      ${If} $R9 == "1"
+        IntOp $R0 $R0 + 1
+        ${If} $posKill == "1"
+          System::Call 'kernel32::OpenProcess(i 1, i 0, i R6) p .R7' ; PROCESS_TERMINATE
+          ${If} $R7 P<> 0
+            System::Call 'kernel32::TerminateProcess(p R7, i 1)'
+            System::Call 'kernel32::CloseHandle(p R7)'
           ${EndIf}
         ${EndIf}
       ${EndIf}
@@ -230,31 +241,92 @@ Function ${POS_UN}posCountProcesses
   ${EndIf}
 FunctionEnd
 
+; Demande à l'application de $posFolder de se fermer elle-même (D-1425), par les deux messages que Windows prévoit pour un installateur :
+; WM_QUERYENDSESSION puis WM_ENDSESSION, raison ENDSESSION_CLOSEAPP. Elle met à l'abri la saisie en cours, ferme l'Espace de travail et
+; s'arrête (src/main/installer-close.ts). $posWait : combien de tours l'attendre ; 0 si aucune fenêtre n'a pu être prévenue (application
+; ouverte dans une autre session Windows, ou installation lancée par le système).
+Function ${POS_UN}posAskApp
+  StrCpy $posWait 0
+  StrLen $R1 "$posFolder\"
+  System::Call 'kernel32::GetCurrentProcessId() i .R2'
+  StrCpy $R3 0
+  ${Do}
+    System::Call 'user32::FindWindowExW(p 0, p R3, w "Chrome_WidgetWin_1", p 0) p .R3' ; les fenêtres d'Electron, cachées comprises
+    ${If} $R3 P= 0
+      ${ExitDo}
+    ${EndIf}
+    System::Call 'user32::GetWindowThreadProcessId(p R3, *i .R6) i .n'
+    Call ${POS_UN}posIsOurs
+    ${If} $R9 == "1"
+      System::Call 'user32::SendMessageTimeoutW(p R3, i 0x11, p 0, p 1, i 2, i 5000, *p .R7) p .R8' ; SMTO_ABORTIFHUNG
+      ${If} $R8 P<> 0
+      ${AndIf} $R7 P<> 0
+        System::Call 'user32::SendMessageTimeoutW(p R3, i 0x16, p 1, p 1, i 2, i 5000, *p .R7) p .R8'
+        StrCpy $posWait 6 ; avant la 0.10.12 : elle ferme l'Espace de travail aussitôt, mais reste ouverte
+      ${EndIf}
+    ${EndIf}
+  ${Loop}
+  ${If} $posWait > 0
+    StrCpy $R1 0
+    GetDLLVersion "$posFolder\${APP_EXECUTABLE_FILENAME}" $R1 $R2 ; $R1 = 10 pour 0.10 ; $R2 commence par le troisième nombre
+    IntOp $R2 $R2 >> 16
+    ${If} $R1 = 10
+    ${AndIf} $R2 < 12
+      StrCpy $R1 0
+    ${EndIf}
+    ${If} $R1 >= 10
+      StrCpy $posWait 80 ; elle se ferme toute seule, en 36 secondes au plus (installer-close.ts)
+    ${EndIf}
+    ClearErrors
+  ${EndIf}
+FunctionEnd
+
+; Attend au plus $posWait tours que plus rien ne tourne dans $posFolder ; $R0 = processus encore là.
+Function ${POS_UN}posWaitApp
+  ${Do}
+    Call ${POS_UN}posCountProcesses
+    ${If} $R0 = 0
+    ${OrIf} $posWait <= 0
+      ${ExitDo}
+    ${EndIf}
+    IntOp $posWait $posWait - 1
+    Sleep 500
+  ${Loop}
+FunctionEnd
+
 ; Ferme l'application de $posFolder si elle tourne. $posProblem = "" quand plus rien ne tourne. Dans l'assistant, la personne est
-; prévenue d'abord ; « Annuler » arrête tout, avant tout changement.
+; prévenue d'abord ; « Annuler » arrête tout, avant tout changement. L'application est arrêtée net seulement si elle ne se ferme pas.
 Function ${POS_UN}posStopApp
   StrCpy $posProblem ""
   StrCpy $posKill "0"
-  Call ${POS_UN}posCountProcesses
+  StrCpy $posWait 0
   ${If} ${isUpdated} ; mise à jour lancée par l'application : elle finit de se fermer d'elle-même
-    StrCpy $R1 0
-    ${DoWhile} $R0 > 0
-      IntOp $R1 $R1 + 1
-      ${If} $R1 > 20
-        ${ExitDo}
-      ${EndIf}
-      Push $R1
-      Sleep 500
-      Call ${POS_UN}posCountProcesses
-      Pop $R1
-    ${Loop}
-  ${ElseIf} $R0 > 0
-    MessageBox MB_OKCANCEL|MB_ICONEXCLAMATION|MB_TOPMOST "${PRODUCT_NAME} est ouvert (peut-être seulement près de l'horloge).$\r$\n$\r$\nEnregistrez votre travail, puis cliquez sur OK : ${PRODUCT_NAME} sera fermé." /SD IDOK IDOK +3
-    SetErrorLevel 1
-    Quit
+    StrCpy $posWait 20
   ${EndIf}
+  Call ${POS_UN}posWaitApp
+  ${If} $R0 = 0
+    Return
+  ${EndIf}
+  ${IfNot} ${isUpdated}
+    MessageBox MB_OKCANCEL|MB_ICONEXCLAMATION|MB_TOPMOST "${PRODUCT_NAME} est ouvert (peut-être seulement près de l'horloge).$\r$\n$\r$\nEnregistrez votre travail, puis cliquez sur OK : ${PRODUCT_NAME} sera fermé." /SD IDOK IDOK posStopAsk
+    Goto posStopCancel
+  ${EndIf}
+  posStopAsk:
+  SetDetailsPrint textonly
+  DetailPrint "Fermeture de ${PRODUCT_NAME}…"
+  SetDetailsPrint lastused
+  Call ${POS_UN}posAskApp
+  StrCpy $R4 $posWait
+  Push $R4
+  Call ${POS_UN}posWaitApp
+  Pop $R4
   ${If} $R0 > 0
-    posStopAgain:
+  ${AndIf} $R4 > 6 ; elle sait se fermer elle-même, et ne l'a pas fait : la personne choisit
+    MessageBox MB_YESNOCANCEL|MB_ICONEXCLAMATION "${PRODUCT_NAME} n'est pas encore fermé : il vous pose peut-être une question, ou finit d'enregistrer.$\r$\n$\r$\nOui : l'attendre encore.$\r$\nNon : l'arrêter tout de suite. Ce qui n'est pas enregistré sera perdu.$\r$\nAnnuler : ne rien installer ni retirer." /SD IDNO IDYES posStopAsk IDNO posStopNow
+    Goto posStopCancel
+  ${EndIf}
+  posStopNow:
+  ${If} $R0 > 0
     StrCpy $R1 0
     ${Do}
       Push $R1
@@ -271,8 +343,12 @@ Function ${POS_UN}posStopApp
       ${EndIf}
     ${Loop}
     ${If} $R0 > 0
-      MessageBox MB_RETRYCANCEL|MB_ICONEXCLAMATION "${PRODUCT_NAME} n'a pas pu être fermé. Fermez-le vous-même, puis cliquez sur Réessayer." /SD IDCANCEL IDRETRY posStopAgain
+      MessageBox MB_RETRYCANCEL|MB_ICONEXCLAMATION "${PRODUCT_NAME} n'a pas pu être fermé. Fermez-le vous-même, puis cliquez sur Réessayer." /SD IDCANCEL IDRETRY posStopNow
       StrCpy $posProblem "$posFolder\${APP_EXECUTABLE_FILENAME}"
     ${EndIf}
   ${EndIf}
+  Return
+  posStopCancel:
+  SetErrorLevel 1
+  Quit
 FunctionEnd

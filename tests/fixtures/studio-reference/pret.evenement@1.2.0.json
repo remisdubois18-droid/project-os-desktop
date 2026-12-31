@@ -1,0 +1,672 @@
+{
+  "cle": "pret.evenement",
+  "version": "1.2.0",
+  "nom": "Événement",
+  "origine": "library",
+  "pur": {
+    "empreinte": "65bf238e45d9ca270dbe6e81f03d1fb1ac9233427be8a0c30ee43ec0c478e8bb",
+    "validation": {
+      "ok": true,
+      "problemes": []
+    },
+    "simulation": [
+      {
+        "rule": "type_without_view",
+        "severity": "info",
+        "path": "objectTypes[1]",
+        "message": "Les éléments de type « Invité » n’apparaissent dans aucune vue : ils ne seront visibles qu’au travers d’autres modules."
+      },
+      {
+        "rule": "type_without_view",
+        "severity": "info",
+        "path": "objectTypes[6]",
+        "message": "Les éléments de type « Risque » n’apparaissent dans aucune vue : ils ne seront visibles qu’au travers d’autres modules."
+      },
+      {
+        "rule": "type_without_view",
+        "severity": "info",
+        "path": "objectTypes[7]",
+        "message": "Les éléments de type « Partie prenante » n’apparaissent dans aucune vue : ils ne seront visibles qu’au travers d’autres modules."
+      },
+      {
+        "rule": "type_without_view",
+        "severity": "info",
+        "path": "objectTypes[9]",
+        "message": "Les éléments de type « Ligne budgétaire » n’apparaissent dans aucune vue : ils ne seront visibles qu’au travers d’autres modules."
+      },
+      {
+        "rule": "type_without_view",
+        "severity": "info",
+        "path": "objectTypes[10]",
+        "message": "Les éléments de type « Virement » n’apparaissent dans aucune vue : ils ne seront visibles qu’au travers d’autres modules."
+      },
+      {
+        "rule": "type_without_view",
+        "severity": "info",
+        "path": "objectTypes[11]",
+        "message": "Les éléments de type « Réserve » n’apparaissent dans aucune vue : ils ne seront visibles qu’au travers d’autres modules."
+      },
+      {
+        "rule": "type_without_view",
+        "severity": "info",
+        "path": "objectTypes[12]",
+        "message": "Les éléments de type « Fournisseur » n’apparaissent dans aucune vue : ils ne seront visibles qu’au travers d’autres modules."
+      },
+      {
+        "rule": "type_without_view",
+        "severity": "info",
+        "path": "objectTypes[14]",
+        "message": "Les éléments de type « Avenant » n’apparaissent dans aucune vue : ils ne seront visibles qu’au travers d’autres modules."
+      },
+      {
+        "rule": "type_without_view",
+        "severity": "info",
+        "path": "objectTypes[15]",
+        "message": "Les éléments de type « Devis » n’apparaissent dans aucune vue : ils ne seront visibles qu’au travers d’autres modules."
+      },
+      {
+        "rule": "type_without_view",
+        "severity": "info",
+        "path": "objectTypes[16]",
+        "message": "Les éléments de type « Commande » n’apparaissent dans aucune vue : ils ne seront visibles qu’au travers d’autres modules."
+      },
+      {
+        "rule": "type_without_view",
+        "severity": "info",
+        "path": "objectTypes[17]",
+        "message": "Les éléments de type « Facture » n’apparaissent dans aucune vue : ils ne seront visibles qu’au travers d’autres modules."
+      },
+      {
+        "rule": "type_without_view",
+        "severity": "info",
+        "path": "objectTypes[18]",
+        "message": "Les éléments de type « Ligne de commande » n’apparaissent dans aucune vue : ils ne seront visibles qu’au travers d’autres modules."
+      },
+      {
+        "rule": "type_without_view",
+        "severity": "info",
+        "path": "objectTypes[19]",
+        "message": "Les éléments de type « Réception » n’apparaissent dans aucune vue : ils ne seront visibles qu’au travers d’autres modules."
+      },
+      {
+        "rule": "type_without_view",
+        "severity": "info",
+        "path": "objectTypes[20]",
+        "message": "Les éléments de type « Ligne de réception » n’apparaissent dans aucune vue : ils ne seront visibles qu’au travers d’autres modules."
+      },
+      {
+        "rule": "type_without_view",
+        "severity": "info",
+        "path": "objectTypes[21]",
+        "message": "Les éléments de type « Matériel » n’apparaissent dans aucune vue : ils ne seront visibles qu’au travers d’autres modules."
+      },
+      {
+        "rule": "type_without_view",
+        "severity": "info",
+        "path": "objectTypes[22]",
+        "message": "Les éléments de type « Financement » n’apparaissent dans aucune vue : ils ne seront visibles qu’au travers d’autres modules."
+      },
+      {
+        "rule": "type_without_view",
+        "severity": "info",
+        "path": "objectTypes[23]",
+        "message": "Les éléments de type « Somme à recevoir » n’apparaissent dans aucune vue : ils ne seront visibles qu’au travers d’autres modules."
+      },
+      {
+        "rule": "type_without_view",
+        "severity": "info",
+        "path": "objectTypes[25]",
+        "message": "Les éléments de type « Suite » n’apparaissent dans aucune vue : ils ne seront visibles qu’au travers d’autres modules."
+      }
+    ],
+    "comptes": {
+      "typesObjet": 26,
+      "workflows": 23,
+      "etapes": 4,
+      "vues": 10,
+      "champsProjet": 7,
+      "reglesDeType": 4,
+      "rolesProjet": 3,
+      "prerequisEtapes": 7,
+      "prerequisCloture": 6
+    },
+    "etapes": [
+      {
+        "position": 0,
+        "key": "conception",
+        "label": "Idée et budget",
+        "livrablesAttendus": [
+          "document",
+          "temps_fort",
+          "financement"
+        ],
+        "dureeIndicativeJours": 30,
+        "roleResponsable": "chef_projet",
+        "jalon": {
+          "label": "Événement lancé",
+          "derogable": true,
+          "deciderRole": "commanditaire",
+          "prerequis": [
+            {
+              "kind": "project",
+              "message": "La date de l’événement est fixée.",
+              "conditionCanonique": "{\"field\":\"date_fin\",\"op\":\"filled\"}"
+            },
+            {
+              "kind": "min_items",
+              "typeKeys": [
+                "ligne_budgetaire"
+              ],
+              "scope": "project",
+              "min": 1,
+              "message": "Le budget compte au moins une ligne avec un montant prévu.",
+              "conditionCanonique": "{\"field\":\"montant_prevu\",\"op\":\"filled\"}"
+            }
+          ]
+        },
+        "evaluationProjetVide": [
+          {
+            "message": "La date de l’événement est fixée.",
+            "ok": false,
+            "detail": "Le champ « Date de l’événement » doit être renseigné.",
+            "failing": []
+          },
+          {
+            "message": "Le budget compte au moins une ligne avec un montant prévu.",
+            "ok": false,
+            "detail": "0 élément pour 1 attendu.",
+            "failing": []
+          }
+        ],
+        "dateSuggereeProjetCreeLe": {
+          "creation": "2026-01-05",
+          "suggestedEnd": "2026-02-04",
+          "suggestionBasis": "30 jours après la création du projet (05/01/2026)"
+        }
+      },
+      {
+        "position": 1,
+        "key": "preparation",
+        "label": "Préparation",
+        "livrablesAttendus": [
+          "temps_fort",
+          "commande",
+          "communication_prevue"
+        ],
+        "dureeIndicativeJours": 60,
+        "roleResponsable": "chef_projet",
+        "jalon": {
+          "label": "Tout est prêt",
+          "derogable": true,
+          "deciderRole": "commanditaire",
+          "prerequis": [
+            {
+              "kind": "min_items",
+              "typeKeys": [
+                "temps_fort"
+              ],
+              "scope": "project",
+              "min": 1,
+              "message": "Au moins un temps fort est confirmé.",
+              "conditionCanonique": "{\"field\":\"state\",\"op\":\"in\",\"values\":[\"confirme\",\"tenu\"]}"
+            },
+            {
+              "kind": "all_items",
+              "typeKeys": [
+                "temps_fort"
+              ],
+              "scope": "project",
+              "message": "Chaque temps fort est confirmé ou annulé.",
+              "conditionCanonique": "{\"field\":\"state\",\"op\":\"neq\",\"value\":\"propose\"}"
+            }
+          ]
+        },
+        "evaluationProjetVide": [
+          {
+            "message": "Au moins un temps fort est confirmé.",
+            "ok": false,
+            "detail": "0 élément pour 1 attendu.",
+            "failing": []
+          },
+          {
+            "message": "Chaque temps fort est confirmé ou annulé.",
+            "ok": true,
+            "detail": "Aucun élément concerné.",
+            "failing": []
+          }
+        ],
+        "dateSuggereeProjetCreeLe": {
+          "creation": "2026-01-05",
+          "suggestedEnd": "2026-04-05",
+          "suggestionBasis": "60 jours après la date suggérée du jalon précédent (04/02/2026)"
+        }
+      },
+      {
+        "position": 2,
+        "key": "jour_j",
+        "label": "Jour de l’événement",
+        "livrablesAttendus": [
+          "temps_fort"
+        ],
+        "dureeIndicativeJours": null,
+        "roleResponsable": "regisseur",
+        "jalon": {
+          "label": "Événement tenu",
+          "derogable": true,
+          "deciderRole": "chef_projet",
+          "prerequis": [
+            {
+              "kind": "min_items",
+              "typeKeys": [
+                "temps_fort"
+              ],
+              "scope": "project",
+              "min": 1,
+              "message": "Au moins un temps fort est tenu.",
+              "conditionCanonique": "{\"field\":\"category\",\"op\":\"eq\",\"value\":\"done\"}"
+            },
+            {
+              "kind": "all_items",
+              "typeKeys": [
+                "temps_fort"
+              ],
+              "scope": "project",
+              "message": "Chaque temps fort est tenu ou annulé.",
+              "conditionCanonique": "{\"field\":\"category\",\"op\":\"in\",\"values\":[\"done\",\"cancelled\"]}"
+            }
+          ]
+        },
+        "evaluationProjetVide": [
+          {
+            "message": "Au moins un temps fort est tenu.",
+            "ok": false,
+            "detail": "0 élément pour 1 attendu.",
+            "failing": []
+          },
+          {
+            "message": "Chaque temps fort est tenu ou annulé.",
+            "ok": true,
+            "detail": "Aucun élément concerné.",
+            "failing": []
+          }
+        ],
+        "dateSuggereeProjetCreeLe": {
+          "creation": "2026-01-05",
+          "suggestedEnd": null,
+          "suggestionBasis": null
+        }
+      },
+      {
+        "position": 3,
+        "key": "bilan",
+        "label": "Bilan",
+        "livrablesAttendus": [
+          "document",
+          "facture",
+          "somme_a_recevoir",
+          "enseignement"
+        ],
+        "dureeIndicativeJours": 30,
+        "roleResponsable": "chef_projet",
+        "jalon": {
+          "label": "Bilan accepté",
+          "derogable": true,
+          "deciderRole": "commanditaire",
+          "prerequis": [
+            {
+              "kind": "all_items",
+              "typeKeys": [
+                "facture"
+              ],
+              "scope": "project",
+              "message": "Chaque facture est payée ou annulée.",
+              "conditionCanonique": "{\"field\":\"category\",\"op\":\"in\",\"values\":[\"done\",\"cancelled\"]}"
+            }
+          ]
+        },
+        "evaluationProjetVide": [
+          {
+            "message": "Chaque facture est payée ou annulée.",
+            "ok": true,
+            "detail": "Aucun élément concerné.",
+            "failing": []
+          }
+        ],
+        "dateSuggereeProjetCreeLe": {
+          "creation": "2026-01-05",
+          "suggestedEnd": null,
+          "suggestionBasis": null
+        }
+      }
+    ],
+    "cloture": {
+      "jalon": {
+        "label": null,
+        "derogable": true,
+        "deciderRole": "commanditaire",
+        "prerequis": [
+          {
+            "kind": "all_items",
+            "typeKeys": [
+              "action"
+            ],
+            "scope": "project",
+            "message": "Aucune action ne reste ouverte.",
+            "conditionCanonique": "{\"field\":\"category\",\"op\":\"in\",\"values\":[\"done\",\"cancelled\"]}"
+          },
+          {
+            "kind": "all_items",
+            "typeKeys": [
+              "decision"
+            ],
+            "scope": "project",
+            "message": "Aucune décision ne reste à instruire.",
+            "conditionCanonique": "{\"field\":\"category\",\"op\":\"in\",\"values\":[\"done\",\"cancelled\"]}"
+          },
+          {
+            "kind": "all_items",
+            "typeKeys": [
+              "temps_fort"
+            ],
+            "scope": "project",
+            "message": "Aucun temps fort ne reste à venir.",
+            "conditionCanonique": "{\"field\":\"category\",\"op\":\"in\",\"values\":[\"done\",\"cancelled\"]}"
+          },
+          {
+            "kind": "all_items",
+            "typeKeys": [
+              "somme_a_recevoir"
+            ],
+            "scope": "project",
+            "message": "Chaque somme à recevoir est reçue ou annulée.",
+            "conditionCanonique": "{\"field\":\"category\",\"op\":\"in\",\"values\":[\"done\",\"cancelled\"]}"
+          },
+          {
+            "kind": "all_items",
+            "typeKeys": [
+              "commande"
+            ],
+            "scope": "project",
+            "message": "Aucune commande ne reste ouverte.",
+            "conditionCanonique": "{\"conditions\":[{\"field\":\"category\",\"op\":\"in\",\"values\":[\"done\"]},{\"field\":\"category\",\"op\":\"in\",\"values\":[\"cancelled\"]}],\"op\":\"any\"}"
+          },
+          {
+            "kind": "all_items",
+            "typeKeys": [
+              "facture"
+            ],
+            "scope": "project",
+            "message": "Chaque facture est « Payée », avec sa date de paiement, ou annulée.",
+            "conditionCanonique": "{\"conditions\":[{\"field\":\"category\",\"op\":\"in\",\"values\":[\"cancelled\"]},{\"conditions\":[{\"field\":\"category\",\"op\":\"in\",\"values\":[\"done\"]},{\"field\":\"date_paiement\",\"op\":\"filled\"}],\"op\":\"all\"}],\"op\":\"any\"}"
+          }
+        ]
+      },
+      "evaluationProjetVide": [
+        {
+          "message": "Aucune action ne reste ouverte.",
+          "ok": true,
+          "detail": "Aucun élément concerné.",
+          "failing": []
+        },
+        {
+          "message": "Aucune décision ne reste à instruire.",
+          "ok": true,
+          "detail": "Aucun élément concerné.",
+          "failing": []
+        },
+        {
+          "message": "Aucun temps fort ne reste à venir.",
+          "ok": true,
+          "detail": "Aucun élément concerné.",
+          "failing": []
+        },
+        {
+          "message": "Chaque somme à recevoir est reçue ou annulée.",
+          "ok": true,
+          "detail": "Aucun élément concerné.",
+          "failing": []
+        },
+        {
+          "message": "Aucune commande ne reste ouverte.",
+          "ok": true,
+          "detail": "Aucun élément concerné.",
+          "failing": []
+        },
+        {
+          "message": "Chaque facture est « Payée », avec sa date de paiement, ou annulée.",
+          "ok": true,
+          "detail": "Aucun élément concerné.",
+          "failing": []
+        }
+      ]
+    },
+    "livrables": [],
+    "documents": [
+      "document"
+    ],
+    "reunions": {
+      "types": [
+        "reunion"
+      ],
+      "configuration": {
+        "config": {
+          "meetingTypes": [
+            {
+              "key": "point_preparation",
+              "label": "Point de préparation",
+              "description": "Exemple : passer en revue ce qui reste à préparer. À adapter librement.",
+              "sections": [
+                {
+                  "key": "participants",
+                  "kind": "participants",
+                  "title": "Participants"
+                },
+                {
+                  "key": "faits",
+                  "kind": "facts",
+                  "title": "Avancement"
+                },
+                {
+                  "key": "valide",
+                  "kind": "validated",
+                  "title": "Décisions et actions validées"
+                },
+                {
+                  "key": "en_attente",
+                  "kind": "pending",
+                  "title": "Propositions en attente"
+                }
+              ],
+              "agenda": [
+                "Programme",
+                "Réservations et commandes",
+                "Invitations",
+                "Sécurité"
+              ]
+            },
+            {
+              "key": "bilan_evenement",
+              "label": "Réunion de bilan",
+              "description": "Exemple : tirer les enseignements de l’événement. À adapter librement.",
+              "sections": [
+                {
+                  "key": "participants",
+                  "kind": "participants",
+                  "title": "Participants"
+                },
+                {
+                  "key": "faits",
+                  "kind": "facts",
+                  "title": "Retours reçus"
+                },
+                {
+                  "key": "valide",
+                  "kind": "validated",
+                  "title": "Enseignements et actions validés"
+                },
+                {
+                  "key": "en_attente",
+                  "kind": "pending",
+                  "title": "Propositions en attente"
+                }
+              ],
+              "agenda": [
+                "Ce qui a marché",
+                "Ce qui a manqué",
+                "Budget"
+              ]
+            }
+          ]
+        },
+        "source": "method",
+        "issues": []
+      }
+    },
+    "elementsDeDepart": {
+      "nombre": 6,
+      "elements": [
+        {
+          "key": "lancement",
+          "typeKey": "reunion",
+          "title": "Réunion de lancement"
+        },
+        {
+          "key": "accueil",
+          "typeKey": "temps_fort",
+          "title": "Accueil du public",
+          "phase": "jour_j"
+        },
+        {
+          "key": "reserver",
+          "typeKey": "action",
+          "title": "Réserver le lieu et le matériel",
+          "phase": "conception"
+        },
+        {
+          "key": "autorisations",
+          "typeKey": "action",
+          "title": "Vérifier les autorisations à demander",
+          "phase": "conception"
+        },
+        {
+          "key": "inviter",
+          "typeKey": "communication_prevue",
+          "title": "Envoyer les invitations",
+          "phase": "preparation"
+        },
+        {
+          "key": "repli",
+          "typeKey": "risque",
+          "title": "Lieu indisponible ou mauvais temps",
+          "fields": {
+            "description": "Prévoyez un lieu de repli et la date où vous déciderez."
+          }
+        }
+      ],
+      "problemesPublication": []
+    },
+    "champsCriticite": [
+      "risque.criticite"
+    ]
+  },
+  "projet": {
+    "etapes": [
+      {
+        "key": "conception",
+        "label": "Idée et budget",
+        "statut": "active"
+      },
+      {
+        "key": "preparation",
+        "label": "Préparation",
+        "statut": "pending"
+      },
+      {
+        "key": "jour_j",
+        "label": "Jour de l’événement",
+        "statut": "pending"
+      },
+      {
+        "key": "bilan",
+        "label": "Bilan",
+        "statut": "pending"
+      }
+    ],
+    "courante": "conception",
+    "jalonCourant": "Événement lancé",
+    "verificationsCourantes": [
+      {
+        "message": "La date de l’événement est fixée.",
+        "ok": false,
+        "detail": "Le champ « Date de l’événement » doit être renseigné.",
+        "enDefaut": 0
+      },
+      {
+        "message": "Le budget compte au moins une ligne avec un montant prévu.",
+        "ok": false,
+        "detail": "0 élément pour 1 attendu.",
+        "enDefaut": 0
+      }
+    ],
+    "peutValider": false,
+    "derogable": true,
+    "roles": [
+      {
+        "key": "chef_projet",
+        "label": "Chef de projet"
+      },
+      {
+        "key": "commanditaire",
+        "label": "Commanditaire"
+      },
+      {
+        "key": "regisseur",
+        "label": "Régisseur"
+      }
+    ],
+    "cloture": {
+      "statut": "active",
+      "etapesToutesPassees": false,
+      "verifications": [
+        {
+          "message": "Aucune action ne reste ouverte.",
+          "ok": true,
+          "detail": "Aucun élément concerné.",
+          "enDefaut": 0
+        },
+        {
+          "message": "Aucune décision ne reste à instruire.",
+          "ok": true,
+          "detail": "Aucun élément concerné.",
+          "enDefaut": 0
+        },
+        {
+          "message": "Aucun temps fort ne reste à venir.",
+          "ok": true,
+          "detail": "Aucun élément concerné.",
+          "enDefaut": 0
+        },
+        {
+          "message": "Chaque somme à recevoir est reçue ou annulée.",
+          "ok": true,
+          "detail": "Aucun élément concerné.",
+          "enDefaut": 0
+        },
+        {
+          "message": "Aucune commande ne reste ouverte.",
+          "ok": true,
+          "detail": "Aucun élément concerné.",
+          "enDefaut": 0
+        },
+        {
+          "message": "Chaque facture est « Payée », avec sa date de paiement, ou annulée.",
+          "ok": true,
+          "detail": "Aucun élément concerné.",
+          "enDefaut": 0
+        }
+      ],
+      "peutCloturer": false,
+      "derogable": true
+    }
+  }
+}

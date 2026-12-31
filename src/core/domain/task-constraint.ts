@@ -12,6 +12,7 @@
  * Date limite : un repère qui ne bloque rien. Dépassée par la fin prévue, elle est signalée ; elle borne la fin au plus tard, donc la marge.
  */
 import { formatDateFr, isIsoDate } from './dates';
+import { halvesOf, type DayHalves } from './day-halves';
 import { shiftWorkdays } from './link-timing';
 import { isWorkday, MAX_DATE, MIN_DATE, type WorkCalendar } from './workdays';
 
@@ -26,6 +27,8 @@ export interface TaskConstraint {
 export interface TaskScheduling {
   constraint: TaskConstraint | null;
   deadline: string | null;
+  /** Demi-journées (D-1368) ; absent : journées entières. */
+  halves?: DayHalves;
 }
 
 export const CONSTRAINT_LABELS: Readonly<Record<ConstraintType, string>> = {
@@ -63,13 +66,22 @@ export function checkScheduling(s: TaskScheduling): SchedulingCheck {
   return { ok: true };
 }
 
-/** Contrainte et date limite d'un élément (champs absents : aucune). */
-export function schedulingOf(item: { constraintType?: ConstraintType | undefined; constraintDate?: string | undefined; deadline?: string | undefined }): TaskScheduling {
-  return { constraint: item.constraintType ? { type: item.constraintType, date: item.constraintDate ?? null } : null, deadline: item.deadline ?? null };
+/** Contrainte, date limite et demi-journées d'un élément (champs absents : aucune). */
+export function schedulingOf(item: {
+  constraintType?: ConstraintType | undefined;
+  constraintDate?: string | undefined;
+  deadline?: string | undefined;
+  startHalf?: true | undefined;
+  endHalf?: true | undefined;
+}): TaskScheduling {
+  const halves = halvesOf(item);
+  return { constraint: item.constraintType ? { type: item.constraintType, date: item.constraintDate ?? null } : null, deadline: item.deadline ?? null, ...(halves ? { halves } : {}) };
 }
 
-/** Une contrainte ou une date limite est posée. */
-export const hasScheduling = (s: TaskScheduling): boolean => s.constraint !== null || s.deadline !== null;
+/** Telle qu'un élément la garde : sans demi-journée, rien n'est dit. */
+export const storedScheduling = ({ halves, ...s }: TaskScheduling): TaskScheduling => (halves && (halves.start || halves.end) ? { ...s, halves } : s);
+/** Une contrainte, une date limite ou une demi-journée est posée. */
+export const hasScheduling = (s: TaskScheduling): boolean => s.constraint !== null || s.deadline !== null || s.halves !== undefined;
 
 /**
  * Contrainte et date limite d'un élément recopié : chaque date passe par `dateOf`, comme les autres dates de l'élément (`null` : effacée, et la
@@ -78,7 +90,7 @@ export const hasScheduling = (s: TaskScheduling): boolean => s.constraint !== nu
 export function redateScheduling(s: TaskScheduling, dateOf: (iso: string) => string | null): TaskScheduling {
   const c = s.constraint;
   const date = c !== null && c.date !== null ? dateOf(c.date) : null;
-  return { constraint: c === null || (needsDate(c.type) && date === null) ? null : { type: c.type, date }, deadline: s.deadline === null ? null : dateOf(s.deadline) };
+  return { constraint: c === null || (needsDate(c.type) && date === null) ? null : { type: c.type, date }, deadline: s.deadline === null ? null : dateOf(s.deadline), ...(s.halves ? { halves: s.halves } : {}) };
 }
 
 /**

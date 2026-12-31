@@ -81,8 +81,8 @@ export function GanttRecalcPanel({ viewKey, recalc, title, note, paused, whenFre
                   {recalc.proposal.lines.map((l) => (
                     <tr key={l.id}>
                       <th scope="row">{l.ref}</th>
-                      <td>{M.rescheduleSpan(l.before)}</td>
-                      <td>{M.rescheduleSpan(l.after)}</td>
+                      <td>{M.rescheduleSpan(l.before, l.halves?.before)}</td>
+                      <td>{M.rescheduleSpan(l.after, l.halves?.after)}</td>
                       <td>
                         {M.rescheduleShift(l.days)}
                         {l.actual && !l.late && <span className="muted"> ({M.ACTUAL_MOVE})</span>}

@@ -8,6 +8,7 @@
  */
 import type { WorkcalState } from '../../../core/contracts/api/workcal';
 import type { Item, Project } from '../../../core/contracts/entities';
+import { halvesChange, halvesOf, WHOLE_DAYS, withHalves, type DayHalves } from '../../../core/domain/day-halves';
 import { isMilestoneType, spanFrom } from '../../../core/domain/link-timing';
 import { stateCategory } from '../../../core/domain/method-model';
 import { hasItemRight, itemRightNote, projectWritable } from '../../../core/domain/project-writable';
@@ -61,7 +62,7 @@ export interface LostDays {
 
 type DaysOf = (assignee: string | null) => RowDays;
 
-/** Jours de chaque personne dans un projet, lus dans l'état donné ; un projet reçu en prêt garde les jours portés par le prêt. */
+/** Jours de chaque personne dans un projet, lus dans l'état donné ; un projet reçu en prêt garde les jours portés par le prêt, un projet qui a les siens les garde. */
 function daysIn(state: WorkcalState, projectId: string, today: string): DaysOf & { team: WorkCalendar } {
   const calendars = calendarsForProject(state, projectId);
   const team = calendarFor(null, calendars);
@@ -112,11 +113,12 @@ async function readProject(call: CallFn, project: Project, was: ReturnType<typeo
   };
 }
 
-/** Tâches des projets en cours qui perdent des jours de travail entre `before` et `after`. */
-export async function tasksLosingDays(call: CallFn, before: WorkcalState, after: WorkcalState, today: string): Promise<LostDays> {
+/** Tâches des projets en cours qui perdent des jours de travail entre `before` et `after` ; `only` : dans ce seul projet, dont les jours ont changé. */
+export async function tasksLosingDays(call: CallFn, before: WorkcalState, after: WorkcalState, today: string, only?: string): Promise<LostDays> {
   const projects: LostProject[] = [];
   let unread = 0;
   for (const project of await call('projects.list', { status: ['active'] })) {
+    if (only !== undefined && project.id !== only) continue;
     try {
       const found = await readProject(call, project, daysIn(before, project.id, today), daysIn(after, project.id, today), today);
       if (found) projects.push(found);
@@ -152,9 +154,9 @@ function computeKeep(p: LostProject, chosen: ReadonlySet<string>): KeepPlan {
   const { def } = p.ctx;
   const fresh = new Map<string, Item>();
   const currentItem = (id: string): Item | undefined => fresh.get(id) ?? p.ctx.currentItem(id);
-  const put = (id: string, fields: Record<string, string>) => {
+  const put = (id: string, fields: Record<string, string>, halves?: DayHalves) => {
     const item = currentItem(id)!;
-    fresh.set(id, { ...item, fields: { ...item.fields, ...fields } });
+    fresh.set(id, withHalves({ ...item, fields: { ...item.fields, ...fields } }, halves));
   };
   const notes = new Set<string>();
   const kept = new Map<string, Parameters<typeof G.keptSentence>[0][number]>();
@@ -188,7 +190,7 @@ function computeKeep(p: LostProject, chosen: ReadonlySet<string>): KeepPlan {
       notes.add(`Les suivantes de ${t.ref} restent à leur date. ${refused}`);
       continue;
     }
-    for (const x of w.writes) put(x.item.id, x.fields);
+    for (const x of w.writes) put(x.item.id, x.fields, x.halves?.after);
     for (const k of w.kept) kept.set(k.ref, k);
     if (w.note) notes.add(w.note);
   }
@@ -197,8 +199,9 @@ function computeKeep(p: LostProject, chosen: ReadonlySet<string>): KeepPlan {
   for (const [id, now] of fresh) {
     const was = p.ctx.currentItem(id)!;
     const fields = Object.fromEntries(Object.entries(now.fields).filter(([k, v]) => v !== was.fields[k])) as Record<string, string>;
-    if (Object.keys(fields).length === 0) continue;
-    writes.push({ item: was, fields, before: Object.fromEntries(Object.keys(fields).map((k) => [k, (was.fields[k] as string | null | undefined) ?? null])) });
+    const halves = halvesChange(was, halvesOf(now) ?? WHOLE_DAYS);
+    if (Object.keys(fields).length === 0 && !halves.halves) continue;
+    writes.push({ item: was, fields, before: Object.fromEntries(Object.keys(fields).map((k) => [k, (was.fields[k] as string | null | undefined) ?? null])), ...halves });
     if (!chosen.has(id)) followers.push({ ref: was.ref, title: was.title, from: planningSpan(def, was)!, to: planningSpan(def, now)! });
     else for (const line of limitWarnings(was.ref, schedulingOf(was), planningSpan(def, now)!, p.ctx.rowDays.get(id)?.calendar ?? null)) notes.add(line);
   }

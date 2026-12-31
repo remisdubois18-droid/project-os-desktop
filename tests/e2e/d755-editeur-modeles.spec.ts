@@ -11,6 +11,7 @@ import { launch, sandbox, shot } from './app';
 import { lisibleClairEtSombre } from './helpers/accessibilite';
 import { rubrique } from './helpers/espaces';
 import { ok } from './helpers/fin-b2-api';
+import { cocher } from './helpers/cocher';
 
 const fichiers = (dossier: string, fin: string): string[] => readdirSync(dossier, { withFileTypes: true }).flatMap((e) => (e.isDirectory() ? fichiers(join(dossier, e.name), fin) : e.name.endsWith(fin) ? [join(dossier, e.name)] : []));
 const dernier = (dossier: string, fin: string) => fichiers(dossier, fin).sort((a, b) => statSync(b).mtimeMs - statSync(a).mtimeMs)[0]!;
@@ -53,14 +54,16 @@ test('composer à la souris un modèle Word, Excel et PowerPoint', async () => {
   const papier = page.getByTestId('template-page-settings');
   await papier.getByRole('button', { name: 'Paysage' }).click();
   await papier.getByLabel('Marges').selectOption({ label: 'Étroites' });
-  await page.getByTestId('template-look-settings').getByRole('radio', { name: 'Vert' }).check({ force: true });
+  await cocher(page.getByTestId('template-look-settings').getByRole('radio', { name: 'Vert' }));
   await page.locator('.page-input p').last().click();
   await page.keyboard.type('Premier paragraphe');
   // Un tableau et une donnée se glissent dans la page.
   await blocs.getByRole('button', { name: 'Tableau' }).dragTo(page.locator('.page-input p').last());
   await page.keyboard.type('Critère');
   const tableau = page.getByTestId('template-table-settings');
-  await tableau.getByRole('radio', { name: 'Violet' }).check({ force: true });
+  // Par son étiquette : le clic attend que le panneau, qui vient de paraître, soit en place.
+  await tableau.locator('label', { has: page.getByRole('radio', { name: 'Violet' }) }).click();
+  await expect(tableau.getByRole('radio', { name: 'Violet' })).toBeChecked();
   await tableau.getByLabel('Largeur de la colonne 1').fill('60');
   await page.keyboard.press('Enter');
   await donnee.dragTo(page.locator('.page-input p', { hasText: 'Premier paragraphe' }).last());
@@ -126,7 +129,7 @@ test('composer à la souris un modèle Word, Excel et PowerPoint', async () => {
   await expect(page.locator('.template-grid input[value="Colonne 1"]')).toBeVisible();
   await donnee.dragTo(cellule(3, 3));
   await expect(cellule(3, 3).locator('input')).toHaveValue('‹Projet — Nom›');
-  await page.getByTestId('template-cell-settings').getByRole('radio', { name: 'Jaune pâle' }).check({ force: true });
+  await cocher(page.getByTestId('template-cell-settings').getByRole('radio', { name: 'Jaune pâle' }));
   await blocs.getByRole('button', { name: 'Graphique' }).dragTo(cellule(1, 4));
   const graphique = page.getByRole('group', { name: 'Graphique 1, posé en E2' });
   await expect(graphique).toBeFocused();

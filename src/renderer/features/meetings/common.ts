@@ -7,6 +7,7 @@ import { mergeMinutesSections } from '../../../core/meetings/merge';
 import { meetingPlaceField } from '../../../core/meetings/place';
 import { missingParticipants } from '../../../core/meetings/participant-names';
 import { directoryOf } from '../../../core/people';
+import { besideBridge } from '../../api/beside';
 import { atomicWhy, call, withBatch } from '../../api/client';
 import { registerBeforeClose } from '../../components/before-close';
 import { afterLeaveGuards, askLeaveForm, sendsDone, trackSend, useDirtyGuard } from '../../components/leave-guard';
@@ -179,6 +180,7 @@ const pending = new Map<string, { timer: ReturnType<typeof setTimeout>; value: s
 let flushOnLeave = false;
 
 function save(key: string, value: string | null): Promise<unknown> {
+  if (besideBridge()) return Promise.resolve();
   return inOrder(key, () => call('meetings.saveRecovery', { key, value })).catch(() => undefined /* espace fermé ou écriture refusée : la saisie reste à l'écran */);
 }
 

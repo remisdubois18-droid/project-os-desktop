@@ -29,6 +29,13 @@ describe('plan de l’équipe', () => {
     expect(r).toMatchObject({ busy: 4, several: 1, lanes: 2 });
     expect(r!.bars.map((b) => [b.task.id, b.lane])).toEqual([['a', 0], ['b', 1], ['c', 0]]);
   });
+  it('l’une finit à midi, l’autre commence l’après-midi (D-1368) : jamais deux à la fois ; la journée reste prise', () => {
+    const [r] = teamPlan(days, [{ ...t('a', 'Julien Morel', '2029-03-05', '2029-03-07'), halves: { start: false, end: true } }, { ...t('b', 'Julien Morel', '2029-03-07', '2029-03-08'), halves: { start: true, end: false } }], [], null);
+    expect(r).toMatchObject({ busy: 4, several: 0 });
+    // Les deux marques sur un même jour ne comptent pas : la tâche prend la journée.
+    const [one] = teamPlan(days, [{ ...t('a', 'Julien Morel', '2029-03-05', '2029-03-05'), halves: { start: true, end: true } }], [], null);
+    expect(one).toMatchObject({ busy: 1, several: 0 });
+  });
   it('sans responsable et hors de la période : aucune ligne vide', () => {
     expect(teamPlan(days, [t('a', null, '2029-04-01', '2029-04-02')], [], null)).toEqual([]);
   });

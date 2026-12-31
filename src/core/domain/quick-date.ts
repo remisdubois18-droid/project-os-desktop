@@ -1,8 +1,9 @@
 /**
  * Dates écrites en français dans l'ajout rapide (D-563). Une date fausse est pire qu'une date non reconnue : ce qui a deux sens (une plage,
- * « compte rendu de lundi », « vendredi prochain » dit un mardi) est repéré et rendu sans date, pour que rien n'en soit lu de travers.
+ * « compte rendu de lundi », « lundi 5 » quand le 5 est un mardi) est repéré et rendu sans date, pour que rien n'en soit lu de travers.
  */
 import { addDays, dayNumber, isIsoDate } from './dates';
+import { likely, writtenDate } from './typed-date';
 import { clockAt, countOf, endsAt, firstOf, follows, gluedAfter, gluedBefore, isNumber, phrase, spaced, type Phrase, type Word } from './quick-words';
 
 type Kind = 'near' | 'weekday' | 'calendar' | 'period' | 'delay';
@@ -88,6 +89,8 @@ const OF_NEXT_WEEK = phrase('de? la? semaine prochaine');
 const NEXT_MONTH = phrase('mois prochain');
 const END_OF_WEEK = phrase('fin de la|cette? semaine');
 const END_OF_MONTH = phrase('fin de|du ce? mois ci?');
+const START_OF_NEXT_MONTH = phrase('debut du mois prochain');
+const START_OF_NEXT_WEEK = phrase('debut de la? semaine prochaine');
 const END_OF_YEAR = phrase('fin d|de l|cette? annee');
 const WITHIN = phrase('dans|sous');
 const UNIT = phrase('jour|jours|semaine|semaines|mois');
@@ -106,6 +109,26 @@ const AFTER_DAY = /^(?:a|au|aux|pour|avec|chez|dans|en|sur|par)$/;
 const LINKS = new Set(['et', 'ou', 'puis', 'soit', 'ni', 'a', 'au', 'jusqu', 'jusque']);
 /** « Reporter la réunion lundi » : le jour du report, ou la nouvelle date ? */
 const MOVES = /^(?:report|decal|repouss|deplac)(?:er|ez|e|ons)$/;
+/** « Passer la réunion à 16 h », « changer l'heure » : le moment est ce qu'on change. « Passer à la pharmacie à 16 h » est une tâche à 16 h. */
+const CHANGES = ['pass|chang|modifi'.split('|').flatMap((v) => ['er', 'ez', 'e', 'ons', 'eons'].map((end) => v + end)).join('|'), 'mettre|mettez|mets|mettons a jour'].map(phrase);
+const ITS = phrase('le|la|les|l|mon|ma|mes|notre|nos|votre|vos|son|sa|ses|leur|leurs|ce|cette|ces|un|une?');
+const SET_TIME = /^(?:heures?|horaires?|creneaux?|dates?|reunions?|rdv|rendez|points?|seances?|visios?|comites?|ateliers?)$/;
+/** Place du verbe qui change quelque chose, quel que soit son objet ; -1 : aucun. */
+export const changesAt = (words: readonly Word[]): number => words.findIndex((_, i) => firstOf(CHANGES, words, i) > 0);
+/** « Modifier les horaires du site demain », « passer un rendez-vous chez le dentiste lundi » : le jour est celui de la tâche. */
+const COMPLEMENT = /^(?:de|du|des|d|chez|avec|dans)$/;
+const UPDATES = phrase('mettre|mettez|mets|mettons a jour');
+/** Place du verbe qui déplace un moment ; -1 : aucun. Ce qui suit est le nouveau moment, pas celui de la tâche. `day` : le moment qui suit est un jour. */
+export const movesAt = (words: readonly Word[], day = false): number =>
+  words.findIndex((w, i) => {
+    if (MOVES.test(w.t)) return true;
+    const to = firstOf(CHANGES, words, i);
+    const object = to < 0 || !follows(words[to]) ? to : ITS(words, to);
+    if (to < 0 || !follows(words[object]) || !SET_TIME.test(words[object].t)) return false;
+    // « rendez-vous » s'écrit en deux mots.
+    const after = words[object + (/^rendez$/.test(words[object].t) && words[object + 1]?.t === 'vous' ? 2 : 1)];
+    return !day || (UPDATES(words, i) < 0 && !(follows(after) && COMPLEMENT.test(after.t)));
+  });
 /** « Préparer la semaine prochaine » : la semaine est l'objet du travail, pas son échéance. « 30 jours fin de mois » est un délai de paiement. */
 const PREPARES = /^(?:(?:prepar|organis|planifi|anticip)(?:er|ez|e|ons)|prevoir|prevoyez)$/;
 /** « la réunion prévue lundi », « le devis signé le 12 » : la date est celle de la réunion ou du devis. Les accents comptent (« livre », « livré »). */
@@ -113,6 +136,11 @@ const PLANNED = /^(?:prévu|fixé|programmé|planifié|calé|reporté|décalé|r
 const DONE = /^(?:envoyé|reçu|signé|daté|émis|paru|publié|transmis|déposé|validé|livré|commandé|payé|tenu|né)e?s?$/;
 const NEGATIVE = /^(?:pas|rien|jamais|aucun|aucune)$/;
 const FORGET = /^(?:oubli|manqu|tard|hesit)/;
+/** Place du mot qui refuse (« ne pas livrer », « rien ») ; -1 : aucun. « ne pas oublier » n'en est pas un. */
+export const refusalAt = (words: readonly Word[]): number => words.findIndex((w, i) => NEGATIVE.test(w.t) && ![words[i - 1], words[i + 1]].some((x) => x && FORGET.test(x.t)));
+const rawOf = (w: Word, text: string): string => text.slice(w.start, w.end).normalize('NFC').toLocaleLowerCase('fr');
+/** « prévue », « fixé » : ce qui suit est le moment de la chose, pas celui de la tâche. */
+export const isPlanned = (w: Word, text: string): boolean => PLANNED.test(rawOf(w, text));
 
 function readerOf(words: readonly Word[], text: string, today: string) {
   const weekStart = nextWeekday(today, 1);
@@ -136,13 +164,21 @@ function readerOf(words: readonly Word[], text: string, today: string) {
   /** « 12/01 », « 12/01/2027 », « 12 janvier 2027 ». `named` : « le », « pour » ou un jour de la semaine le précède. */
   const calendar = (at: number, named: boolean): Read | null => {
     const [a, b, c] = [words[at], words[at + 1], words[at + 2]];
+    // « 15.01.2027 », « pour le 2027-01-15 ». Sans « le » ou « pour », « 1.2.2027 » ou « facture 2026-12-30 » peut être un numéro.
+    if (isNumber(a, 4) && isNumber(b, 4) && isNumber(c, 4) && /^[-/.]$/.test(b.gap) && c.gap === b.gap && (b.gap !== '/' || a.t.length === 4)) {
+      // « le 15.1.27 », « lundi 15.1.27 ». Sans cela, l'année en deux chiffres fait un numéro : « la 15.1.27 », « version 15.1.27 ».
+      const said = follows(a) && isNumber(a) && isNumber(b) && c.t.length === 2 && ['le', ...DAYS].includes(words[at - 1]?.t ?? '');
+      const written = said || likely(a.t) || likely(c.t) ? writtenDate(text.slice(a.start, c.end)) : null;
+      const sure = named || (a.t.length === 2 && b.t.length === 2);
+      if (written !== null) return { to: at + 3, date: sure ? written : null, kind: 'calendar' };
+    }
     if (isNumber(a) && b?.gap === '/' && /^[0-9]/.test(b.t)) {
       let to = at + 2;
       while (words[to]?.gap === '/') to++;
       const [d, m] = [Number(a.t), Number(b.t)];
       const next = words[to];
       if (follows(next) && (/^(?:de|du|des|d)$/.test(next.t) ? !clockAt(words, to) : MONTHS.includes(next.t))) return { to, date: null, kind: 'calendar' };
-      if (to === at + 3) return { to, date: isNumber(c, 4) && c.t.length % 2 === 0 ? isoOf(c.t.length === 2 ? 2000 + Number(c.t) : Number(c.t), m, d) : null, kind: 'calendar' };
+      if (to === at + 3) return { to, date: isNumber(c, 4) && c.t.length % 2 === 0 ? writtenDate(text.slice(a.start, c.end)) : null, kind: 'calendar' };
       // Sans « le », « 2/3 » ou « 10/12 » peut être une part ou un numéro.
       const sure = named || (b.t.length === 2 && (d > m || a.t.startsWith('0') || b.t.startsWith('0')));
       return { to, date: to === at + 2 && sure && isNumber(b) && m >= 1 && m <= 12 ? nextYearly(today, m, () => d) : null, kind: 'calendar' };
@@ -185,8 +221,8 @@ function readerOf(words: readonly Word[], text: string, today: string) {
       if (endsAt(words, weeks) || clockAt(words, weeks)) return read(weeks, same ? null : addDays(next, daysIn(weeks)));
       if (!isNumber(words[weeks - 1])) return read(weeks, null);
     }
-    // Dit un mardi, « vendredi prochain » est pour les uns celui de cette semaine, pour les autres le suivant.
-    if (follows(words[at + 1]) && NEXT(words, at + 1) > 0) return read(at + 2, rank(day) > rank(weekday(today)) ? null : next);
+    // « vendredi prochain » (D-1391) : toujours celui de la semaine suivante, quel que soit le jour où on le dit.
+    if (follows(words[at + 1]) && NEXT(words, at + 1) > 0) return read(at + 2, addDays(weekStart, rank(day)));
     const inNextWeek = follows(words[at + 1]) ? OF_NEXT_WEEK(words, at + 1) : -1;
     if (inNextWeek > 0) return read(inNextWeek, addDays(weekStart, rank(day)));
     // « lundi 4 janvier », « mardi 05/01 » : le jour et la date doivent dire la même chose.
@@ -227,8 +263,14 @@ function readerOf(words: readonly Word[], text: string, today: string) {
       }
       const year = END_OF_YEAR(words, at);
       if (year > 0) return follows(words[year]) && words[year].t === 'prochaine' ? read(year + 1, `${partsOf(today)[0] + 1}-12-31`) : read(year, `${today.slice(0, 4)}-12-31`);
-      const named = /^(?:fin|mi)$/.test(words[at]?.t ?? '') && follows(words[at + 1]) ? monthAt(at + 1, true) : 0;
-      if (named > 0) return ofMonth(at + 2, words[at]!.t === 'fin' ? lastDay : () => 15, named);
+      const edge = words[at]?.t ?? '';
+      const named = /^(?:debut|fin|mi)$/.test(edge) && follows(words[at + 1]) ? monthAt(at + 1, true) : 0;
+      if (named > 0) return ofMonth(at + 2, edge === 'fin' ? lastDay : () => (edge === 'mi' ? 15 : 1), named);
+      // « début mars » : le 1er (D-1391) ; « début du mois » seul est trop vague.
+      const nextMonthStart = START_OF_NEXT_MONTH(words, at);
+      if (nextMonthStart > 0) return read(nextMonthStart, addMonths(`${today.slice(0, 7)}-01`, 1));
+      const nextWeekStart = START_OF_NEXT_WEEK(words, at);
+      if (nextWeekStart > 0) return read(nextWeekStart, weekStart);
       const nextWeek = NEXT_WEEK(words, at);
       if (nextWeek > 0) return read(nextWeek, weekStart);
     }
@@ -258,8 +300,8 @@ function readerOf(words: readonly Word[], text: string, today: string) {
   };
 
   // « ne pas livrer avant lundi » : lundi n'est pas une échéance ; « ne pas oublier de payer avant lundi », si.
-  const refusal = words.findIndex((w, i) => NEGATIVE.test(w.t) && ![words[i - 1], words[i + 1]].some((x) => x && FORGET.test(x.t)));
-  const move = words.findIndex((w) => MOVES.test(w.t));
+  const refusal = refusalAt(words);
+  const move = movesAt(words, true);
   const between = words.findIndex((w) => w.t === 'entre');
   const max = addMonths(today, 120);
 
@@ -277,7 +319,7 @@ function readerOf(words: readonly Word[], text: string, today: string) {
     }
     const announced = at > from;
     const t = words[at]?.t ?? '';
-    const inside = /^(?:fin|mi)$/.test(words[at + 1]?.t ?? '') && t === 'en' ? 1 : t === 'a' && words[at + 1]?.t === 'la' && /^(?:fin|mi)$/.test(words[at + 2]?.t ?? '') ? 2 : 0;
+    const inside = (/^(?:fin|mi|debut)$/.test(words[at + 1]?.t ?? '') && t === 'en') || (t === 'au' && words[at + 1]?.t === 'debut') ? 1 : t === 'a' && words[at + 1]?.t === 'la' && /^(?:fin|mi)$/.test(words[at + 2]?.t ?? '') ? 2 : 0;
     const article = inside === 2 ? 'la' : /^(?:le|la|ce)$/.test(t) && follows(words[at + 1]) ? t : '';
     const core = at + (inside || (article ? 1 : 0));
     const read = near(at) ?? (article === 'la' ? null : (calendar(core, article !== '' || announced) ?? dayOfWeek(core, article, announced) ?? delay(core, within))) ?? (article === 'ce' ? null : (period(core, article) ?? dayAlone(core, article, announced)));
@@ -291,7 +333,7 @@ function readerOf(words: readonly Word[], text: string, today: string) {
 
     const { kind, date } = read;
     const before = follows(words[from]) ? words[from - 1] : undefined;
-    const raw = before ? text.slice(before.start, before.end).normalize('NFC').toLocaleLowerCase('fr') : '';
+    const raw = before ? rawOf(before, text) : '';
     /** Le mot d'avant la rattache à autre chose. */
     const ofBefore =
       before !== undefined &&

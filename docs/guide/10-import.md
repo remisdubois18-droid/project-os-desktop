@@ -6,7 +6,7 @@ L’import reprend ce que vous suivez déjà ailleurs : un tableau Excel, un pla
 Vous vérifiez d’abord un aperçu : rien n’est enregistré avant votre accord. Un import peut ensuite s’annuler.
 
 - **Dans un projet** : volet **Documents**, rubrique **Imports**, bouton **Importer un fichier…**.
-- **Avec un nouveau projet** : **Paramètres**, puis **Import**.
+- **Avec un nouveau projet** : **Paramètres**, groupe **Services branchés**, puis **Import**.
 
 ## Ce que vous pouvez importer
 
@@ -49,7 +49,8 @@ La première ligne remplie du tableau donne le nom des colonnes. Chaque ligne su
 **À savoir :**
 
 - Reliez toujours une colonne à **Titre**. Un « * » signale une donnée obligatoire.
-- L’**Encodage** et le **Séparateur** d’un CSV sont détectés. Changez-les si les exemples affichés sont illisibles.
+- L’**Encodage** et le **Séparateur** d’un CSV sont détectés. Changez-les si les exemples affichés sont illisibles. Une première
+  ligne `sep=;`, ajoutée par certains logiciels, est comprise et n’est pas importée.
 - « Terminé » dans le fichier est lu « Terminée » si votre méthode l’écrit ainsi.
 - Une valeur laissée sans correspondance met ses lignes en erreur. Vous pouvez aussi choisir « Laisser vide ».
 
@@ -133,7 +134,8 @@ Dans un projet existant, vous enregistrez vos correspondances pour les retrouver
 - **Classeur.** L’onglet est retrouvé par son nom. S’il a changé de nom, l’onglet ouvert est lu à sa place, et l’écran le dit.
 - **Numéros de lignes.** Si votre fichier donne un numéro fixe à chaque ligne, reliez cette colonne à **Clé externe**.
   L’élément est alors retrouvé même si son titre change.
-- **Portée.** La correspondance sert pour ce projet et ce type d’élément. Elle garde aussi les valeurs reliées.
+- **Portée.** La correspondance sert pour ce projet et ce type d’élément. Elle garde aussi les valeurs reliées, l’onglet lu et, pour un
+  fichier texte, son encodage et son séparateur.
 - **Changer ou retirer.** Enregistrez sous le même nom pour la remplacer. **Supprimer** la retire.
 - **Pas de total.** Une ligne du fichier donne un élément : plusieurs lignes ne s’additionnent pas.
 
@@ -238,12 +240,13 @@ Si le planning contient des jalons, le champ **Type des jalons** paraît sous le
 
 ### Vérifier ce qui change dans l’aperçu
 
-Project OS compte des jours entiers. L’aperçu prévient quand une tâche du fichier ne tombe pas juste :
+Project OS compte des demi-journées. Une tâche qui commence après midi, ou qui finit à midi, garde sa place.
+L’aperçu prévient quand une tâche du fichier ne tombe pas juste :
 
 | Dans le fichier | Dans Project OS |
 |---|---|
-| Une tâche de 2 jours, d’un midi à un midi | Elle occupe 3 jours. |
-| Deux tâches qui se suivent dans la même journée | La seconde sera repoussée au jour suivant par **Recalculer le planning…**. |
+| Une tâche de 2 heures | Elle occupe une demi-journée. |
+| Deux tâches qui se suivent dans la même matinée | La seconde sera repoussée à l’après-midi par **Recalculer le planning…**. |
 | Une tâche marquée « Jalon » qui a une durée | Elle est reprise comme une tâche. |
 | Une tâche désactivée | Elle n’est pas importée. Choisissez **Créer** sur sa ligne pour la reprendre. |
 

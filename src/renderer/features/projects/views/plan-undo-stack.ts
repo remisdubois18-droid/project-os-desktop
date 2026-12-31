@@ -3,7 +3,7 @@
  * annulé se rétablit d'abord. Un geste nouveau efface ce qui pouvait être rétabli. La suite vit avec l'écran : rien n'est enregistré.
  */
 import type { Item } from '../../../../core/contracts/entities';
-import type { GanttUndo, Reverted } from '../gantt/gantt-write';
+import type { GanttUndo, LinkUndo, Reverted } from '../gantt/gantt-write';
 
 /** Gestes gardés ; au-delà, les plus anciens sont oubliés. */
 export const PLAN_UNDO_MAX = 20;
@@ -24,7 +24,7 @@ export const EMPTY_HISTORY: PlanHistory = { past: [], future: [] };
 export const pushStep = (h: PlanHistory, step: PlanStep): PlanHistory => ({ past: [...h.past, step].slice(-PLAN_UNDO_MAX), future: [] });
 
 const relink = (u: GanttUndo, from: string, to: string): GanttUndo => {
-  if (u.kind === 'shift') return u.link ? { ...u, link: relink(u.link, from, to) as NonNullable<typeof u.link> } : u;
+  if (u.kind === 'shift') return { ...u, ...(u.link ? { link: relink(u.link, from, to) as LinkUndo } : {}), ...(u.links ? { links: u.links.map((l) => relink(l, from, to) as LinkUndo) } : {}) };
   return 'linkId' in u && u.linkId === from ? { ...u, linkId: to } : u;
 };
 
@@ -34,10 +34,10 @@ export function afterRevert(h: PlanHistory, way: 'undo' | 'redo', r: Reverted): 
   const step = from.at(-1);
   if (!step || r.again === true) return h;
   const moved = r.ok && r.inverse ? [...other, { undo: r.inverse, text: step.text }] : other;
-  const link = r.ok ? r.relinked : undefined;
+  const renamed = r.ok ? [...(r.relinked ? [r.relinked] : []), ...(r.relinks ?? [])] : [];
   // Ce qu'un refus passager a laissé en place garde sa chance : le reste du geste demeure dans sa suite.
   const kept = r.ok && r.rest ? [{ undo: r.rest, text: step.text }] : [];
-  const sides = [[...from.slice(0, -1), ...kept], moved].map((side) => (link ? side.map((s) => ({ ...s, undo: relink(s.undo, link.from, link.to) })) : side));
+  const sides = [[...from.slice(0, -1), ...kept], moved].map((side) => side.map((s) => (renamed.length === 0 ? s : { ...s, undo: renamed.reduce((u, { from: was, to }) => relink(u, was, to), s.undo) })));
   return way === 'undo' ? { past: sides[0]!, future: sides[1]! } : { past: sides[1]!, future: sides[0]! };
 }
 

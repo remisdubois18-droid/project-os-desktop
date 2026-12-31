@@ -30,8 +30,10 @@ export function OwnToProjectDialog({ line, task, work, onOpen, onClose }: { line
     try {
       const { item, seq } = await withBatch(async (call) => {
         const made = await call('items.create', { projectId, typeKey: type.key, title: task.title, fields });
-        if (task.minutes !== null) await call('myday.setMinutes', { kind: 'item', id: made.id, minutes: task.minutes });
-        if (line.day !== null) await call('myday.plan', { day: line.day, targets: [{ kind: 'item', id: made.id }] });
+        // Une heure (D-1391) tient à un jour : sans jour choisi, celui de l'échéance.
+        const day = line.day ?? (task.start === null ? null : task.dueOn);
+        if (day !== null) await call('myday.plan', { day, targets: [{ kind: 'item', id: made.id }] });
+        if (day !== null || task.minutes !== null) await call('myday.setTime', { kind: 'item', id: made.id, day, start: day === null ? null : task.start, minutes: task.minutes });
         await call('myday.removeTask', { id: task.id });
         const [last] = await call('history.list', { entityId: made.id, limit: 1 });
         return { item: made, seq: last?.seq };
@@ -41,7 +43,7 @@ export function OwnToProjectDialog({ line, task, work, onOpen, onClose }: { line
         const [last] = await call('history.list', { entityId: item.id, limit: 1 });
         if (now.rev !== item.rev || last?.seq !== seq) throw new Error(`${item.ref} a changé depuis dans le projet : ce geste ne s’annule plus.`);
         await call('items.delete', { id: item.id, rev: now.rev });
-        await call('myday.addTask', { title: task.title, dueOn: task.dueOn, high: task.high, minutes: task.minutes, day: line.day, repeat: task.repeat });
+        await call('myday.addTask', { title: task.title, dueOn: task.dueOn, high: task.high, minutes: task.minutes, day: line.day, start: task.start, repeat: task.repeat });
       }).then(
         () => {
           tellMyDay();

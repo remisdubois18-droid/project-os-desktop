@@ -10,6 +10,8 @@ interface LookText {
 }
 const TEXTS: { [K in LookKey]: LookText & { names: Record<Look<K>, string> } } = {
   menu: { title: 'Menu de gauche', where: 'Partout dans l’application. Sauf dans « Complet », les rubriques qui se ressemblent n’en font plus qu’une. « Deux colonnes » demande une grande fenêtre.', names: { full: 'Complet', short: 'Liste courte', groups: 'Groupes à ouvrir', columns: 'Deux colonnes' } },
+  item: { title: 'Fiche d’un élément', where: 'Dans un projet. « À côté de la page » laisse la liste ou le tableau visible : un clic sur une autre ligne change la fiche. Le bouton de la fiche fait le même choix.', names: { center: 'Au centre', side: 'À côté de la page' } },
+  rows: { title: 'Lignes des listes', where: 'Dans tous les tableaux. « Serrées » en montre plus à la fois, utile dans une petite fenêtre.', names: { normal: 'Normales', tight: 'Serrées' } },
   network: { title: 'Cases du réseau des tâches', where: 'Dans un projet, Planning, affichage « Réseau ».', names: { card: 'Carte', compact: 'Compacte', detail: 'Détaillée, avec les marges' } },
   templates: { title: 'Page « Modèles »', where: 'Dans le Studio.', names: { cards: 'Créer en haut, liste dessous', kinds: 'Rangée par sorte', gallery: 'Vitrine' } },
   editor: { title: 'Éditeur de modèles', where: 'Pour les modèles Word, Excel et PowerPoint. Un éditeur déjà ouvert garde sa présentation.', names: { zones: 'Blocs, page, réglages', ribbon: 'Outils en haut', page: 'Page seule' } },
@@ -32,6 +34,14 @@ const SKETCHES: { [K in LookKey]: Record<Look<K>, ReactNode> } = {
     short: <>{b(4, 4, 44, 64)}{a(8, 9, 36, 5)}{many([20, 30, 40, 50], (y) => t(8, y, 28))}{b(54, 4, 62, 64)}{t(60, 12, 30)}</>,
     groups: <>{b(4, 4, 44, 64)}{a(8, 9, 36, 5)}{many([19, 40, 50, 60], (y) => <g key={y}>{t(8, y, 24)}{a(40, y - 1, 4, 4)}</g>)}{many([26, 33], (y) => t(14, y, 22))}{b(54, 4, 62, 64)}{t(60, 12, 30)}</>,
     columns: <>{b(4, 4, 16, 64)}{many([9, 20, 31, 58], (y) => a(9, y, 6, 6))}{b(22, 4, 36, 64)}{many([12, 21, 30, 39, 48], (y) => t(27, y, 24))}{b(64, 4, 52, 64)}{t(70, 12, 26)}</>,
+  },
+  item: {
+    center: <>{many([10, 20, 30, 40, 50, 60], (y) => t(6, y, 108))}{b(26, 8, 68, 56)}{t(32, 15, 30)}{many([25, 33, 41], (y) => t(32, y, 50))}{a(76, 54, 12, 5)}</>,
+    side: <>{many([10, 20, 40, 50, 60], (y) => t(6, y, 52))}{a(4, 28, 56, 7)}{b(66, 4, 50, 64)}{t(72, 11, 24)}{many([21, 29, 37], (y) => t(72, y, 38))}</>,
+  },
+  rows: {
+    normal: <>{b(8, 5, 104, 62)}{a(14, 11, 40, 4)}{many([23, 37, 51], (y) => <g key={y}>{t(14, y, 44)}{t(74, y, 28)}{t(8, y + 8, 104)}</g>)}</>,
+    tight: <>{b(8, 5, 104, 62)}{a(14, 11, 40, 4)}{many([20, 28, 36, 44, 52, 60], (y) => <g key={y}>{t(14, y, 44)}{t(74, y, 28)}</g>)}</>,
   },
   network: {
     card: <>{b(8, 20, 44, 32)}{t(13, 26, 14)}{t(13, 33, 32)}{t(13, 43, 20)}{a(38, 41, 7, 7)}{b(68, 20, 44, 32)}{t(73, 26, 14)}{t(73, 33, 30)}{t(73, 43, 20)}{a(98, 41, 7, 7)}{t(53, 35, 14)}</>,

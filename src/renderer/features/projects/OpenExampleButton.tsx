@@ -1,4 +1,7 @@
-/** « Ouvrir un projet d'exemple » (D-1102) : proposé tant que l'Espace de travail n'a aucun projet. */
+/**
+ * « Ouvrir un projet d'exemple » (D-1102) : bien en vue tant que l'Espace de travail n'a aucun projet, puis dans « Projets », parmi les autres
+ * façons de créer.
+ */
 import { useRef, useState } from 'react';
 import { START_SCOPE } from '../../../core/ui/layout';
 import { call, toApiError } from '../../api/client';
@@ -8,7 +11,8 @@ import { usePrefs } from '../../shell/menu/usePreferences';
 import { useNavigation } from '../../shell/navigation';
 import { openExample, withExample } from './example-project';
 
-export function OpenExampleButton({ today }: { today: string }) {
+/** `existing` : l'exemple déjà là ; le bouton l'ouvre, il n'en crée pas un second. */
+export function OpenExampleButton({ today, existing }: { today: string; existing?: string | undefined }) {
   const prefs = usePrefs();
   const toast = useToast();
   const { navigate } = useNavigation();
@@ -16,6 +20,7 @@ export function OpenExampleButton({ today }: { today: string }) {
   const running = useRef(false);
   if (!prefs?.canSave) return null;
   const open = async () => {
+    if (existing) return navigate({ kind: 'project', projectId: existing });
     if (running.current) return;
     running.current = true;
     setBusy(true);
@@ -35,7 +40,7 @@ export function OpenExampleButton({ today }: { today: string }) {
   };
   return (
     <Button disabled={busy} onClick={() => void open()}>
-      {busy ? 'Préparation de l’exemple…' : 'Ouvrir un projet d’exemple'}
+      {busy ? 'Préparation de l’exemple…' : existing ? 'Ouvrir le projet d’exemple' : 'Ouvrir un projet d’exemple'}
     </Button>
   );
 }

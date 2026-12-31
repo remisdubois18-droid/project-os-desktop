@@ -76,6 +76,8 @@ Ouvrez le volet **Réunions et communication** du projet, puis **Formations**. U
 - Vous pouvez inscrire des personnes avant de connaître la session. Elles sont alors **À placer**.
 - Quand la session est complète, les personnes suivantes attendent aussi une place.
 - Personne n’est inscrit deux fois. La fenêtre dit qui ne change pas.
+- Si une personne a deux sessions au même moment, la ligne de la session le dit : **En même temps que…**. Cela vaut aussi pour qui forme. Rien
+  n’est bloqué. Écrivez l’horaire avec une heure de début et de fin (« 9 h – 12 h »), sinon le logiciel dit seulement « le même jour ».
 - Un nom nouveau entre dans la [liste des personnes](06-risques-budget.md#liste-des-personnes).
 - L’onglet **Par personne** montre où en est chacun. Choisissez **Pas encore à jour** pour voir qui reste à former.
 
@@ -125,12 +127,29 @@ Ouvrez le volet **Réunions et communication** du projet, puis **Invités et pro
 
 ![Le programme d’une journée, salle par salle, avec un croisement signalé](images/d1110-01-programme.webp)
 
+### Accueillir avec un téléphone
+
+Vous partez avec la liste des invités, même sans réseau, puis vous rapportez les arrivées.
+
+1. Dans **Accueil**, cliquez sur **Accueil au téléphone…**, puis sur **Enregistrer la page**.
+2. Copiez le fichier sur le téléphone et ouvrez-le avant de partir. La fenêtre dit comment, sur Android et sur iPhone.
+3. À la porte, cochez chaque arrivée, avec le nombre d’accompagnants. Une personne absente de la liste s’ajoute par son nom.
+4. À la fin, enregistrez les arrivées et copiez ce fichier sur votre ordinateur.
+5. Dans **Accueil au téléphone…**, cliquez sur **Reprendre les arrivées…**, relisez, puis cliquez sur **Noter ces arrivées**.
+
+Avec plusieurs téléphones, reprenez leurs fichiers l’un après l’autre. Un nombre d’accompagnants que personne n’a changé à la porte ne
+corrige rien. La page n’est pas protégée et porte les noms des invités :
+effacez-la du téléphone après l’événement.
+
 **À savoir :**
 
 - Deux moments qui se croisent dans une même salle, ou pour la même personne qui anime, sont signalés au-dessus de la grille et dans leur case.
 - Un moment peut passer minuit, par exemple « 22 h à 1 h ». Il est comparé à ceux du lendemain.
+- **Liste d’accueil…**, dans l’onglet **Accueil**, met les personnes attendues dans un fichier à imprimer, avec une case à cocher et sans
+  leurs adresses.
 - **Accueil** trouve aussi une personne qui n’avait pas répondu ou avait dit non. Sa ligne le précise, et vous pouvez cocher son arrivée.
 - Le logiciel ne lit pas les réponses reçues par courriel : vous les notez.
+- Le nombre de personnes attendues et arrivées compte les accompagnants, si votre méthode les demande.
 - Une personne peut être invitée à tout l’événement ou à certains moments seulement.
 - Le nom d’un invité n’entre pas dans la liste des personnes. N’écrivez que ce qui sert à l’accueillir.
 - Mettre un invité à la corbeille, puis l’effacer pour de bon, efface aussi la trace de ses envois.

@@ -153,7 +153,7 @@ Pour déplacer une carte :
 
 **Annuler**, dans le message qui suit, remet la carte à sa place. Deux autres gestes déplacent une carte :
 
-- Le menu **…** de la carte, ou un clic droit, puis **Déplacer vers…**.
+- Le menu **…** de la carte, puis **Déplacer vers…**. Ou un clic droit, puis **Changer le statut…**.
 - **Alt + flèche gauche** ou **Alt + flèche droite**, au clavier.
 
 ### Le calendrier de tous les projets
@@ -163,7 +163,10 @@ Choisissez **Mois**, **Semaine** ou **Liste**. Un même jour montre d’abord le
 Pour changer une date :
 
 1. Glissez l’élément sur un autre jour, ou sélectionnez-le et faites **Alt + flèche**. Il garde sa durée.
+   Pour changer sa durée, tirez un bord de la barre, ou faites **Alt + Maj + flèche**.
 2. Lisez la phrase sous la grille. Elle propose **Annuler**, et **Repousser les suivantes** si d’autres tâches ne suivent plus.
+
+Pour ajouter un élément, cliquez le « + » d’un jour ou glissez sur des jours vides. Choisissez le projet, puis tapez le titre.
 
 **+3 autres**, dans un jour chargé, ouvre la liste entière de ce jour. Les éléments sans date sont comptés au-dessus de la grille.
 
@@ -232,7 +235,7 @@ Cette rubrique réunit les marchés de tous vos projets actifs, et les coordonn�
 - Chaque ligne montre le montant actuel, le commandé, le facturé et le reste, comme dans **Marchés et achats** du projet.
 - Filtrez par projet ou par fournisseur, cherchez un mot, ou cochez **Avec une alerte**. Les totaux du haut suivent vos filtres.
 - Cliquez sur un marché pour ouvrir sa fiche. En la fermant, vous revenez à la liste.
-- **Exporter…** enregistre les marchés affichés en PDF ou en Excel.
+- **Exporter…** enregistre les marchés affichés en PDF ou en Excel. Dans Excel, chaque montant porte la devise de son projet.
 
 ### Fournisseurs
 
@@ -289,6 +292,8 @@ Pour réserver plusieurs dates en une fois :
 
 1. Dans **Répétition**, choisissez **Chaque semaine**, **Toutes les 2 semaines** ou **Chaque mois, le même jour de la semaine**.
 2. Donnez la dernière date dans **Jusqu’au**. La fenêtre dit combien de dates seront réservées.
+   **Sauter les jours non travaillés** est déjà coché : une date qui tombe un week-end, un jour férié ou un jour de fermeture n’est pas
+   réservée. La première date, choisie par vous, l’est toujours.
 3. Si certaines sont déjà prises, choisissez de réserver les dates libres seulement, ou toutes quand même.
 
 Pour une réunion qui se répète, cochez **Réserver aussi pour les réunions suivantes de la série** : chacune est réservée à ses heures.
@@ -590,6 +595,14 @@ Pour passer d’un rapport à l’autre, cliquez son nom en haut de la page. Le 
 4. Choisissez **Ce que l’on compte**, puis **Ranger par**. L’aperçu suit chaque réglage.
 5. Cliquez **Ajouter**, puis **Terminer** pour revenir à la lecture.
 
+Pour compter avec vos propres champs :
+
+- **Ranger par** propose aussi les champs de vos projets, sous les choix habituels : par exemple **Service** ou **Lot**.
+- **Compter un champ…** donne la somme ou la moyenne d’un nombre, par exemple **Montant prévu**.
+- **Temps passé** paraît si la méthode d’un projet suit le temps. Il ne se range pas par personne.
+
+Exemples : les tickets par service, le temps passé par catégorie, le total du budget par lot.
+
 Glissez un encart pour le déplacer, tirez son coin pour l’étirer. Son menu **…** propose **Régler…** et **Retirer**. Un rapport a 20 encarts au plus. Il s’enregistre tout seul.
 **Annuler** (Ctrl + Z) défait le dernier geste, **Rétablir** (Ctrl + Y) le remet.
 
@@ -605,6 +618,9 @@ Après **Modifier**, d’autres réglages paraissent :
 
 - « Non filtré par : … » : cet encart ne tient pas compte du filtre cité.
 - Un montant dans une autre devise n’est pas converti. L’encart dit combien de lignes manquent.
+- Un champ compte dans tous les projets dont la méthode a le même. L’encart dit combien de projets ne l’ont pas.
+- « Non renseigné » réunit les éléments dont le champ est vide.
+- « Le champ … n’existe plus » : la méthode a changé. Ouvrez **Régler…** et choisissez un autre champ.
 
 ## Feuille de route
 

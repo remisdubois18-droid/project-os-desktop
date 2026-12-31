@@ -81,7 +81,12 @@ test('argent à recevoir : facturer des jours, noter deux versements, remettre u
   const row = page.locator(`[data-payment="${versement.ref}"]`);
   await expect(row).toHaveAttribute('data-late', 'true');
   await row.getByRole('button', { name: `Noter une somme reçue pour ${versement.ref}` }).click();
+  await dialog.getByLabel(/^Somme reçue/).fill('5000');
+  await shot(page, 'd1413-01-trop-recu');
+  await expect(dialog.getByRole('status')).toHaveText(/C’est 1\s000,00 € de plus que le montant attendu/);
+  await expect(dialog.getByRole('button', { name: 'Noter la somme' })).toBeEnabled();
   await dialog.getByLabel(/^Somme reçue/).fill('1500');
+  await expect(dialog).not.toContainText('de plus que le montant attendu');
   await shot(page, 'd795-04-recu');
   await dialog.getByRole('button', { name: 'Noter la somme' }).click();
   await expect(dialog).toBeHidden();

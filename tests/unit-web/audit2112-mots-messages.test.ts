@@ -25,7 +25,6 @@ const TEXTS = Object.entries(SOURCES).flatMap(([path, source]) => {
 
 /** Textes où un mot banni a un autre sens, avec la raison. Une exception qui ne sert plus fait échouer l'essai. */
 const EXCEPTIONS: { file: RegExp; text: RegExp; reason: string }[] = [
-  { file: /^(components\/diagram|features\/diagrams)\//, text: /nœud/i, reason: 'le nœud d’un schéma, mot du dessin et non de l’informatique' },
   { file: /^features\/documents\/template-editor\/TemplateEditor\.tsx$/, text: /^\.template-canvas input/, reason: 'sélecteur de feuille de style, jamais affiché' },
   { file: /./, text: /files\/backup\/auto/, reason: 'nom réel d’un dossier du disque' },
   { file: /^features\/search\/gestures\.ts$/, text: /^[a-z0-9 ]+$/, reason: 'mots que la personne peut taper dans la recherche, jamais affichés' },

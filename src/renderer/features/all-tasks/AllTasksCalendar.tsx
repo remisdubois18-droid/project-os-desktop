@@ -1,22 +1,30 @@
 /**
  * Calendrier de tous les projets (D-615) : la grille du calendrier d'un projet, avec le projet devant chaque titre. Glisser une pastille change la
- * date dans son projet, par le même geste que son calendrier (`useCalendarMove`) : durée gardée, suivantes, « Annuler », droits.
+ * date dans son projet, par le même geste que son calendrier (`useCalendarMove`) : durée gardée, suivantes, « Annuler », droits. Une barre se prend par
+ * chacun de ses jours, ses bords se tirent, et un élément s'ajoute dans le projet choisi (D-1387).
  */
-import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react';
+import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState, type DragEvent } from 'react';
 import type { Item } from '../../../core/contracts/entities';
 import { addDays } from '../../../core/domain/dates';
 import { dayMark, type DayMark } from '../../../core/domain/day-marks';
 import { findType } from '../../../core/domain/method-model';
+import { typesShown } from '../../../core/domain/all-tasks';
+import { dayLongName } from '../../../core/domain/calendar-weeks';
 import { itemReadOnlyReason, itemWritable } from '../../../core/domain/project-writable';
 import { projectPrefix, qualifiedRef } from '../../../core/domain/qualified-ref';
+import { call } from '../../api/client';
 import { plural } from '../../components/text';
 import { EmptyState } from '../../components/ui';
-import { HINT } from '../projects/calendar-move/calendar-move-messages';
+import { HINT, KEYSHORTCUTS, KEYSHORTCUTS_STRETCH } from '../projects/calendar-move/calendar-move-messages';
 import { keyDelta } from '../projects/calendar-move/calendar-move-plan';
+import { stretchDelta, stretchRefusal, type CalendarEdge, type HeldBar } from '../projects/calendar-move/calendar-stretch-plan';
 import { useCalendarMove, type CalendarMove } from '../projects/calendar-move/use-calendar-move';
 import { CalendarDayDialog, useDayDialogFocus } from '../projects/views/CalendarDayDialog';
 import { CalendarArrows, CalendarGrid, CalendarModes, CalendarTitle, entriesOfDay, listDays, placeEntry, type PlacedEntry } from '../projects/views/CalendarGrid';
-import { CalendarList } from '../projects/views/CalendarParts';
+import { CalendarList, DayAdd } from '../projects/views/CalendarParts';
+import { createItem, type GanttCall, type GanttUndo } from '../projects/gantt/gantt-write';
+import { addFields, addTypes, addedText, oneDay, placesFor, type AddDays, type AddPlace } from '../projects/views/calendar-add';
+import { NO_RANGE_TYPE, addName } from '../projects/views/calendar-messages';
 import { DAYS_UNREAD } from '../projects/views/use-project-calendars';
 import { CALENDAR_DEFAULT, type CalendarDisplay } from '../projects/views/view-display-memory';
 import type { CommonViewProps } from './AllTasksPage';
@@ -25,6 +33,8 @@ import { useTeamDays } from './team-days';
 
 /** Mode et jour affichés, gardés tant que l'application est ouverte. */
 let remembered: CalendarDisplay = CALENDAR_DEFAULT;
+/** Projet du dernier ajout, offert d'abord au suivant. */
+let addedIn: string | null = null;
 
 /** Changement de date demandé, en attente des jours et des liens de son projet : `days` jours après `to`, sinon après la date enregistrée. */
 interface Shift {
@@ -33,21 +43,31 @@ interface Shift {
   to: string | null;
   days: number;
   byKeyboard: boolean;
+  /** Jour de la barre posé sur `to` ; absent : son dernier. */
+  held?: HeldBar;
+  /** Bord tiré ; absent : la barre entière se déplace. */
+  edge?: CalendarEdge;
 }
 interface Gestures {
   /** Projets dont une date vient de changer ici, le dernier d'abord : chacun garde sa phrase et son « Annuler ». */
   projects: readonly string[];
-  /** Un geste au plus par élément, dans l'ordre. */
+  /** Un geste au plus par élément, dans l'ordre ; déplacer puis tirer un bord en font deux. */
   queue: readonly Shift[];
 }
 
-/** Ajoute un geste. Au clavier, les pas s'ajoutent à celui qui attend ; à la souris, le jour visé remplace tout. Deux projets restent, plus ceux qui attendent. */
-export function withGesture({ projects, queue }: Gestures, shift: Shift): Gestures {
-  const waiting = queue.find((s) => s.itemId === shift.itemId);
-  const next = waiting && shift.to === null ? { ...shift, to: waiting.to, days: waiting.days + shift.days } : shift;
-  const others = projects.filter((id) => id !== shift.projectId);
+/** `id` devient le projet du dernier geste. Deux projets restent, plus ceux qui attendent. */
+function latestProject(id: string, { projects, queue }: Gestures): string[] {
+  return [id, ...projects.filter((p) => p !== id).filter((p, i) => i === 0 || queue.some((s) => s.projectId === p))];
+}
+
+/** Ajoute un geste. Au clavier, les pas s'ajoutent à celui qui attend ; à la souris, le jour visé remplace tout. */
+export function withGesture(now: Gestures, shift: Shift): Gestures {
+  const { queue } = now;
+  const last = queue.findLast((s) => s.itemId === shift.itemId);
+  const waiting = last?.edge === shift.edge ? last : undefined;
+  const next = waiting && shift.to === null ? { ...waiting, days: waiting.days + shift.days, byKeyboard: shift.byKeyboard } : shift;
   return {
-    projects: [shift.projectId, ...others.filter((id, i) => i === 0 || queue.some((s) => s.projectId === id))],
+    projects: latestProject(shift.projectId, now),
     queue: waiting ? queue.map((s) => (s === waiting ? next : s)) : [...queue, next],
   };
 }
@@ -91,16 +111,17 @@ export function AllTasksCalendar({ projects, everyProject, today, tools, onOpen,
   const people = useMemo(() => new Set(entries.flatMap((e) => e.person ?? [])), [entries]);
   const markOf = (iso: string): DayMark | undefined => (days ? dayMark(iso, days.team, days.all, people) : undefined);
 
-  const dragged = useRef<PlacedEntry | null>(null);
+  const dragged = useRef<{ entry: PlacedEntry; held?: HeldBar } | null>(null);
   const [gestures, setGestures] = useState<Gestures>({ projects: [], queue: [] });
   /** Projet dont une pastille voyage : ses jours et ses liens se lisent pendant ce temps. */
   const [carried, setCarried] = useState<string | null>(null);
   const [refused, setRefused] = useState('');
-  const ask = (item: Item, to: string | null, days: number) => {
+  const ask = (item: Item, shift: Pick<Shift, 'to' | 'days' | 'held' | 'edge'>) => {
     // Un filtre ou un collègue a pu retirer l'élément pendant qu'il voyageait.
     const owner = owners.get(item.id);
     setRefused(owner ? '' : `${item.ref} n’est plus montré ici : sa date n’a pas changé.`);
-    if (owner) setGestures((now) => withGesture(now, { projectId: owner.project.id, itemId: item.id, to, days, byKeyboard: to === null }));
+    setAdded(null);
+    if (owner) setGestures((now) => withGesture(now, { ...shift, projectId: owner.project.id, itemId: item.id, byKeyboard: shift.to === null }));
   };
   // Un geste dont le projet n'est plus lu est abandonné et dit : il ne s'écrit pas plus tard, au retour du projet.
   useEffect(() => {
@@ -112,7 +133,27 @@ export function AllTasksCalendar({ projects, everyProject, today, tools, onOpen,
   const taken = useCallback((shift: Shift) => setGestures((now) => ({ ...now, queue: now.queue.filter((s) => s !== shift) })), []);
   /** Ctrl + Z peut défaire un geste d'un projet précédent : c'est sa phrase qui se lit alors. */
   const undone = useCallback((projectId: string) => setGestures((now) => ({ ...now, projects: [projectId, ...now.projects.filter((id) => id !== projectId)] })), []);
-  const move: Pick<CalendarMove, 'cellProps' | 'chipProps'> = {
+  const isWritable = (item: Item): boolean => {
+    const owner = ownerOf(item);
+    return itemWritable(owner.project, owner.def, item.typeKey);
+  };
+  const dragProps = (item: Item, held?: HeldBar) => ({
+    draggable: isWritable(item),
+    onDragStart: (e: DragEvent<HTMLElement>) => {
+      const entry = entries.find((x) => x.id === item.id);
+      if (!isWritable(item) || !entry) return e.preventDefault();
+      dragged.current = { entry, ...(held ? { held } : {}) };
+      e.dataTransfer.effectAllowed = 'move';
+      e.dataTransfer.setData('text/plain', item.ref);
+      setCarried(ownerOf(item).project.id);
+    },
+    onDragEnd: () => {
+      dragged.current = null;
+      setCarried(null);
+    },
+  });
+  const canStretch = (item: Item): boolean => isWritable(item) && stretchRefusal(ownerOf(item).def, item) === null;
+  const move: Pick<CalendarMove, 'cellProps' | 'chipProps' | 'tailProps' | 'canStretch' | 'stretch'> = {
     cellProps: (iso) => ({
       onDragOver: (e) => {
         if (!dragged.current) return;
@@ -123,42 +164,73 @@ export function AllTasksCalendar({ projects, everyProject, today, tools, onOpen,
       onDragLeave: (e) => e.currentTarget.removeAttribute('data-drop-target'),
       onDrop: (e) => {
         e.currentTarget.removeAttribute('data-drop-target');
-        const entry = dragged.current;
+        const taken = dragged.current;
         dragged.current = null;
-        if (!entry) return;
+        if (!taken) return;
         e.preventDefault();
         // Le jour visé, jamais un écart : la date a pu changer ailleurs pendant le voyage.
-        if (iso !== entry.end) ask(entry.item, iso, 0);
+        const { entry, held } = taken;
+        if (iso !== (held?.day ?? entry.end)) ask(entry.item, { to: iso, days: 0, ...(held ? { held } : {}) });
       },
     }),
     chipProps: (item) => {
       const owner = ownerOf(item);
-      const writable = itemWritable(owner.project, owner.def, item.typeKey);
+      const writable = isWritable(item);
       return {
-        draggable: writable,
-        onDragStart: (e) => {
-          const entry = entries.find((x) => x.id === item.id);
-          if (!writable || !entry) return e.preventDefault();
-          dragged.current = entry;
-          e.dataTransfer.effectAllowed = 'move';
-          e.dataTransfer.setData('text/plain', item.ref);
-          setCarried(owner.project.id);
-        },
-        onDragEnd: () => {
-          dragged.current = null;
-          setCarried(null);
-        },
+        ...dragProps(item),
         onKeyDown: (e) => {
-          const by = keyDelta(e);
+          const longer = stretchDelta(e);
+          const by = longer ?? keyDelta(e);
           if (by === null) return;
           e.preventDefault();
-          if (writable) ask(item, null, by);
+          if (writable) ask(item, { to: null, days: by, ...(longer === null ? {} : { edge: 'end' }) });
           else setRefused(`${owner.project.name} : ${itemReadOnlyReason(owner.project, owner.def, item.typeKey) ?? ''}`);
         },
-        ...(writable ? { 'aria-keyshortcuts': 'Alt+ArrowLeft Alt+ArrowRight Alt+ArrowUp Alt+ArrowDown' } : {}),
+        ...(writable ? { 'aria-keyshortcuts': canStretch(item) ? KEYSHORTCUTS_STRETCH : KEYSHORTCUTS } : {}),
       };
     },
+    tailProps: dragProps,
+    canStretch,
+    stretch: (id, edge, to) => {
+      const entry = entries.find((x) => x.id === id);
+      if (entry && typeof to === 'string') ask(entry.item, { to, days: 0, edge });
+    },
   };
+
+  // Ajout dans une case, ou sur les jours parcourus à la souris (D-1387) : dans un projet que la personne peut modifier, celui du dernier ajout d'abord.
+  const [adding, setAdding] = useState<AddDays | null>(null);
+  const [told, setTold] = useState<Told | null>(null);
+  const said = useCallback(() => setTold(null), []);
+  const [added, setAdded] = useState<{ id: string; ref: string } | null>(null);
+  const places = useMemo<AddPlace[]>(() => everyProject.map(({ project, def }) => ({ id: project.id, name: project.name, def, typeKeys: addTypes(def, typesShown(def, 'calendar'), (k) => itemWritable(project, def, k)) })), [everyProject]);
+  const canAdd = placesFor(places, oneDay(today)).length > 0;
+  const firstPlace = [addedIn, ...projects.map((p) => p.project.id)].find((id) => id !== null && projects.some((p) => p.project.id === id) && places.some((p) => p.id === id && p.typeKeys.length > 0)) ?? null;
+  const pickDays = (days: { start: string; end: string }, at: string) => {
+    const offered = placesFor(places, days).length > 0;
+    setRefused(offered ? '' : NO_RANGE_TYPE);
+    setAdding(offered ? { ...days, at } : null);
+  };
+  const addItem = async (days: AddDays, place: AddPlace, typeKey: string, title: string): Promise<string | null> => {
+    const r = await createItem(call as unknown as GanttCall, { projectId: place.id, typeKey, title, fields: addFields(place.def, typeKey, days) });
+    if (!r.ok) return r.why;
+    addedIn = place.id;
+    const ref = qualifiedRef(everyProject.find((p) => p.project.id === place.id)!.project, r.value.item.ref);
+    setRefused('');
+    setAdded({ id: r.value.item.id, ref });
+    setTold({ projectId: place.id, text: addedText(ref, days), undo: r.value.undo });
+    setGestures((now) => ({ ...now, projects: latestProject(place.id, now) }));
+    return null;
+  };
+  // Un filtre de la page peut cacher ce qui vient d'être ajouté : la page le dit.
+  const unseen = added !== null && !owners.has(added.id) && everyProject.some((p) => p.tasks.some((t) => t.item.id === added.id)) ? `Les filtres de la page cachent ${added.ref}.` : '';
+  const addIn = (iso: string) => ({
+    button: canAdd && (
+      <button type="button" className="calendar-add" tabIndex={iso === today ? 0 : -1} aria-label={addName(dayLongName(iso))} title={addName(dayLongName(iso))} onClick={() => setAdding(oneDay(iso))}>
+        +
+      </button>
+    ),
+    form: adding?.at === iso && <DayAdd key={`${adding.start} ${adding.end}`} days={adding} places={placesFor(places, adding)} first={firstPlace} onAdd={(place, k, t) => addItem(adding, place, k, t)} onClose={() => setAdding(null)} />,
+  });
 
   const projectOf = (item: Item) => {
     const { project, def } = ownerOf(item);
@@ -193,7 +265,7 @@ export function AllTasksCalendar({ projects, everyProject, today, tools, onOpen,
           {mode === 'list' ? (
             <CalendarList {...common} tintOf={colorOf} days={listDays(entries, anchor).map((d) => ({ ...d, mark: markOf(d.iso) }))} before={projectOf} onOpen={open} />
           ) : (
-            <CalendarGrid {...common} tintOf={colorOf} mode={mode} anchor={anchor} entries={entries} markOf={markOf} move={move} markBefore={projectOf} onOpen={open} onMore={setOpenDay} />
+            <CalendarGrid {...common} tintOf={colorOf} mode={mode} anchor={anchor} entries={entries} markOf={markOf} move={move} markBefore={projectOf} add={addIn} onRange={canAdd ? pickDays : undefined} picked={adding} onOpen={open} onMore={setOpenDay} />
           )}
         </>
       )}
@@ -201,18 +273,25 @@ export function AllTasksCalendar({ projects, everyProject, today, tools, onOpen,
       {failed && <p className="muted small">{DAYS_UNREAD}</p>}
       {mode !== 'list' && projects.length > 0 && <p className="muted small">{HINT}</p>}
       <p className="small all-tasks-refused" role="status">
-        {refused}
+        {refused || unseen}
       </p>
       {[...new Set([...gestures.projects, ...(carried ? [carried] : [])])].map((id) => {
         const data = everyProject.find((p) => p.project.id === id);
-        return data && <ProjectDates key={id} data={data} latest={id === gestures.projects[0]} shift={gestures.queue.find((s) => s.projectId === id) ?? null} onTaken={taken} onUndone={undone} />;
+        return data && <ProjectDates key={id} data={data} latest={id === gestures.projects[0]} shift={gestures.queue.find((s) => s.projectId === id) ?? null} onTaken={taken} onUndone={undone} told={told?.projectId === id ? told : null} onTold={said} />;
       })}
     </div>
   );
 }
 
+/** Élément ajouté depuis ce calendrier : son projet le dit, avec « Annuler ». */
+interface Told {
+  projectId: string;
+  text: string;
+  undo: GanttUndo;
+}
+
 /** Gestes de date d'un projet : ceux de son propre calendrier. Un geste part quand ses jours et ses liens sont lus. */
-function ProjectDates({ data, latest, shift, onTaken, onUndone }: { data: ProjectTasks; /** Projet du dernier geste. */ latest: boolean; shift: Shift | null; onTaken: (shift: Shift) => void; onUndone: (projectId: string) => void }) {
+function ProjectDates({ data, latest, shift, told, onTold, onTaken, onUndone }: { data: ProjectTasks; told: Told | null; onTold: () => void; /** Projet du dernier geste. */ latest: boolean; shift: Shift | null; onTaken: (shift: Shift) => void; onUndone: (projectId: string) => void }) {
   const { project, def, items } = data;
   const ctx = useMemo(() => ({ project, method: { definition: def }, items: items.map((i) => named(data, i)) }), [data, project, def, items]);
   const move = useCalendarMove(ctx, [...new Set(data.tasks.map((t) => t.item.typeKey))], '');
@@ -220,10 +299,18 @@ function ProjectDates({ data, latest, shift, onTaken, onUndone }: { data: Projec
   useLayoutEffect(() => {
     if (!shift || !move.ready) return;
     onTaken(shift);
-    if (shift.to === null) move.place(shift.itemId, shift.days, shift.byKeyboard);
-    else move.moveTo(shift.itemId, addDays(shift.to, shift.days), shift.byKeyboard);
+    const to = shift.to === null ? shift.days : addDays(shift.to, shift.days);
+    if (shift.edge) move.stretch(shift.itemId, shift.edge, to, shift.byKeyboard);
+    else if (typeof to === 'number') move.place(shift.itemId, to, shift.byKeyboard);
+    else move.moveTo(shift.itemId, to, shift.byKeyboard, shift.held);
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [shift, move.ready]);
+  useEffect(() => {
+    if (!told) return;
+    move.tell(told.text, told.undo);
+    onTold();
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [told]);
   useEffect(() => {
     if (move.undone > 0) onUndone(project.id);
   }, [move.undone, project.id, onUndone]);

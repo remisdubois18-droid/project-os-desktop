@@ -202,7 +202,8 @@ travail. Les deux fichiers ont le même texte.
 Le rapport contient, dans l’ordre :
 
 - la météo du projet et votre commentaire ;
-- ce qui a été fait depuis le point précédent : éléments terminés, nouveaux ou annulés, échéances déplacées ;
+- ce qui a été fait depuis le point précédent : éléments terminés, nouveaux, commencés, rouverts ou annulés, échéances
+  déplacées, et nombre d’éléments qui ne sont plus dans le projet ;
 - l’avancement, les retards et les éléments bloqués ;
 - les écarts : dates changées depuis la dernière référence, et totaux prévu, commandé et payé du budget ;
 - les risques ouverts et les décisions attendues ;
@@ -328,7 +329,10 @@ les cochez, ils seront lus dans celui-ci.
 ### Si la rubrique n’apparaît pas
 
 La rubrique dépend de la méthode du projet. **Méthode simple**, **Méthode par phases**, **Événement** et **Accompagnement d’un changement** la
-prévoient. Pour une autre méthode, ajoutez-la :
+prévoient. Dans un projet déjà commencé, cliquez sur **Ajouter une rubrique…**, sous son menu, puis cochez **Parties prenantes** :
+voir le [chapitre 4](04-projets-vues.md#ajouter-une-rubrique).
+
+Pour l’ajouter à une méthode :
 
 1. Dans **Méthodes**, ouvrez un brouillon de votre méthode, puis **Réglages avancés** et l’onglet **Types d’éléments**.
 2. Dépliez **Ajouts prêts à l’emploi et réglages des modules (risques, qualité, marchés…)**, puis **Parties prenantes**.

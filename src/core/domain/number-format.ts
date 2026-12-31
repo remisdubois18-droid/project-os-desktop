@@ -48,7 +48,8 @@ function placesOf(e: Expression): number[] {
   if (!('op' in e) || e.op === 'lookup') return [];
   if (e.op === 'round') return [e.digits ?? 0];
   if (e.op === 'if') return [...placesOf(e.then), ...placesOf(e.else)];
-  if (e.op === 'coalesce' || e.op === 'min' || e.op === 'max') return e.args.flatMap(placesOf);
+  if (e.op === 'coalesce' || e.op === 'if_error' || e.op === 'min' || e.op === 'max' || e.op === 'abs') return e.args.flatMap(placesOf);
+  if (e.op === 'round_up') return [e.args[1] && 'value' in e.args[1] ? Number(e.args[1].value) || 0 : 0];
   return [2];
 }
 

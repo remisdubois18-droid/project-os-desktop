@@ -24,7 +24,7 @@
  * non éprouvé par la part la fait échouer.
  */
 import { createHash } from 'node:crypto';
-import { existsSync, mkdirSync, mkdtempSync, readdirSync, readFileSync, rmSync, statSync, symlinkSync, writeFileSync } from 'node:fs';
+import { existsSync, mkdirSync, mkdtempSync, readdirSync, readFileSync, rmSync, symlinkSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { spawnSync } from 'node:child_process';
@@ -234,7 +234,7 @@ describe.skipIf(!outils)(`demande : filtre réel de la tâche « demande », ex�
   });
   it('lancement manuel ciblé : une seule part, mêmes témoins et mêmes refus que par la demande versionnée', () => {
     const attendu = lireDemande({ cost_authorized: true, scope: 'tests', vitest_files: fichiers }).sorties;
-    expect(lireDemande({}, 'workflow_dispatch', '6', ` ${fichiers.join('  ')} `, { parts: '1' }).sorties).toEqual({ ...attendu, installateur_parts: '[1,"equipe","mise-a-jour"]' });
+    expect(lireDemande({}, 'workflow_dispatch', '6', ` ${fichiers.join('  ')} `, { parts: '1' }).sorties).toEqual({ ...attendu, installateur_parts: '[1,"equipe","mise-a-jour","installation"]' });
     for (const mauvais of ['tests/e2e/a.test.ts', `${fichiers[0]!}\nautorise=true`, `${fichiers[0]!} tests/unit/a.test.ts;rm`]) {
       const r = lireDemande({}, 'workflow_dispatch', '6', mauvais);
       expect(r.sorties).toMatchObject({ autorise: 'false', vitest_files: '' });
@@ -251,16 +251,16 @@ describe.skipIf(!outils)(`demande : filtre réel de la tâche « demande », ex�
       expect(r.journal).toContain('demande refusée : e2e_parts');
     }
   });
-  it('recettes de l’équipe et de la mise à jour : une machine de plus chacune au lancement manuel de l’installateur, ou l’une seule ; jamais avec des parcours nommés ni une autre portée', () => {
+  it('recettes de l’équipe, de la mise à jour et de l’installation : une machine de plus chacune au lancement manuel de l’installateur, ou l’une seule ; jamais avec des parcours nommés ni une autre portée', () => {
     expect(lireDemande({ cost_authorized: true, scope: 'installateur' }).sorties.installateur_parts).toBe('[1]');
-    expect(lireDemande({}, 'workflow_dispatch', undefined, '', { etendue: 'installateur', parts: '3' }).sorties).toMatchObject({ autorise: 'true', e2e_parts: '[1,2,3]', installateur_parts: '[1,2,3,"equipe","mise-a-jour"]' });
+    expect(lireDemande({}, 'workflow_dispatch', undefined, '', { etendue: 'installateur', parts: '3' }).sorties).toMatchObject({ autorise: 'true', e2e_parts: '[1,2,3]', installateur_parts: '[1,2,3,"equipe","mise-a-jour","installation"]' });
     expect(lireDemande({}, 'workflow_dispatch', undefined, '', { etendue: 'installateur', fichiers: 'tests/e2e/a.spec.ts' }).sorties).toMatchObject({ autorise: 'true', installateur_parts: '[1]' });
-    for (const parts of ['equipe', 'mise-a-jour']) {
+    for (const parts of ['equipe', 'mise-a-jour', 'installation']) {
       expect(lireDemande({}, 'workflow_dispatch', undefined, '', { etendue: 'installateur', parts }).sorties).toMatchObject({ autorise: 'true', installateur_parts: `["${parts}"]` });
       for (const refuse of [{ etendue: 'e2e-sources', parts }, { etendue: 'tout', parts }, { etendue: 'installateur', parts, fichiers: 'tests/e2e/a.spec.ts' }]) {
         const r = lireDemande({}, 'workflow_dispatch', undefined, '', refuse);
         expect(r.sorties.autorise, JSON.stringify(refuse)).toBe('false');
-        expect(r.journal).toContain('demande refusée : la recette de l\'équipe et celle de la mise à jour');
+        expect(r.journal).toContain('demande refusée : les recettes de l\'équipe, de la mise à jour et de l\'installation');
       }
     }
   });
@@ -358,7 +358,13 @@ describe('tâches : composant OneNote, parts, LibreOffice', () => {
     const contenus = new Map<string, Buffer>();
     const copier = (de: string, vers: string) => {
       const chemin = join(RACINE, de);
-      if (statSync(chemin).isDirectory()) for (const nom of readdirSync(chemin)) copier(`${de}/${nom}`, `${vers}/${nom}`);
+      let noms: string[] | null = null;
+      try {
+        noms = readdirSync(chemin);
+      } catch (e) {
+        if ((e as NodeJS.ErrnoException).code !== 'ENOTDIR') throw e;
+      }
+      if (noms) for (const nom of noms) copier(`${de}/${nom}`, `${vers}/${nom}`);
       else contenus.set(vers, readFileSync(chemin));
     };
     const composantSrc = 'scripts/components/one', outil = 'scripts/one';
@@ -613,7 +619,7 @@ describe('tâches : composant OneNote, parts, LibreOffice', () => {
     // Équipe à trois sur un partage réseau : après l'installation du paquet de recette, partages et relais dans la même étape, et un parcours ignoré vaut un échec.
     const equipe = etape('installateur', 'Team of three installed applications');
     expect(equipe).toContain("if: ${{ matrix.part == 'equipe' }}");
-    expect(etape('installateur', 'End-to-end journeys on the installed application')).toContain("if: ${{ matrix.part != 'equipe' && matrix.part != 'mise-a-jour' }}");
+    expect(etape('installateur', 'End-to-end journeys on the installed application')).toContain("if: ${{ matrix.part != 'equipe' && matrix.part != 'mise-a-jour' && matrix.part != 'installation' }}");
     expect(tache('installateur')).toContain("\n    runs-on: ${{ matrix.part == 'equipe' && 'windows-2025' || 'windows-2022' }}\n");
     expect(script(equipe).indexOf('./tests/reseau/preparer-windows.ps1')).toBeLessThan(script(equipe).indexOf('tests/e2e/equipe-partage-reseau.spec.ts'));
     expect(script(equipe)).toContain("throw 'EQUIPE_NON_JOUEE'");
@@ -635,12 +641,22 @@ describe('tâches : composant OneNote, parts, LibreOffice', () => {
     for (const nom of ['version-principale.exe', 'version-2.exe']) for (const s of [construire, script(passage!)]) expect(s).toContain(`Join-Path $env:RUNNER_TEMP '${nom}'`);
     expect(script(passage!)).toContain('tests/e2e/mise-a-jour-version.spec.ts');
     expect(script(passage!)).toContain("throw 'MISE_A_JOUR_NON_JOUEE'");
+    // Essais de l'installateur (D-1428) : le paquet diffusé et le même sous le numéro suivant, AVANT que le paquet de recette ne le remplace ;
+    // puis le vrai installateur pendant une saisie, sur le paquet de recette.
+    const noms = etapes('installateur').map((e) => e.nom);
+    const rang = (debut: string) => noms.findIndex((n) => n.startsWith(debut));
+    const installation = ['Same application under the next version number', 'Installation trials', 'Recette package for the journeys', 'Real installer started while someone is typing', 'Silent uninstall'];
+    expect(installation.map(rang)).toEqual(installation.map(rang).filter((r) => r >= 0).sort((a, b) => a - b));
+    for (const nom of [installation[0]!, installation[1]!, installation[3]!]) expect(etape('installateur', nom)).toContain("if: ${{ matrix.part == 'installation' }}");
+    const essais = script(etape('installateur', installation[1]!));
+    expect(essais).toContain('./scripts/windows/essais-installation.ps1 -Installateur');
+    expect(essais.trim().endsWith('exit $LASTEXITCODE')).toBe(true);
+    expect(script(etape('installateur', installation[3]!))).toContain("throw 'FERMETURE_NON_JOUEE'");
     const recette = etape('installateur', 'Recette package for the journeys');
     expect(recette).toContain("$env:POS_DIST_RECETTE = '1'");
     expect(recette).toContain('node scripts/check-package.mjs release/win-unpacked');
     expect(etape('installateur', 'Silent per-user installation')).not.toContain('PROJECT_OS_E2E_EXECUTABLE');
     // La seconde passe de l'installateur tourne avant la désinstallation.
-    const noms = etapes('installateur').map((e) => e.nom);
     expect(noms.findIndex((n) => n.startsWith('End-to-end journeys with LibreOffice'))).toBeLessThan(noms.indexOf('Silent uninstall and traces left behind'));
   });
 

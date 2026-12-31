@@ -20,7 +20,9 @@ import { fileRefSchema, isSafeFileRefName } from '../capture';
 import { fieldValuesSchema, idSchema, revSchema, type ModuleApi } from './common';
 import type { OnePreviewMetadata, OneReaderStatus } from '../../documents/one';
 import { CONTROL_CHARS, PRINT_MAX_COLUMNS, PRINT_MAX_IDS, PRINT_MAX_IDS_PER_COLUMN } from '../../domain/board-print';
+import { LEVELS_MAX } from '../../domain/list-levels';
 import { TIMELINE_PRINT_MAX_GROUPS, TIMELINE_PRINT_MAX_IDS, TIMELINE_PRINT_MAX_IDS_PER_GROUP } from '../../documents/timeline-print';
+import { DIAGRAM_SHEETS } from '../../documents/diagram-sheets';
 import { DIAGRAM_EXPORT_FORMATS, DIAGRAM_PNG_LIMITS, DIAGRAM_TEMPLATE_TITLE_MAX, diagramModelSchema, type AnyDiagramKind, type AnyDiagramModel, type DiagramExportFormat, type DiagramModel, VISIO_MAX_PAGES } from '../../diagrams';
 import { documentsExportsParams, type DocumentsExportsResults } from './documents-exports';
 import { documentsOpenParams, type DocumentsOpenResults } from './documents-open';
@@ -282,6 +284,9 @@ export const documentsParams = {
         columns: z.array(z.string().min(1).max(200)).max(200).optional(),
         /** Regroupement choisi (D-561) : l'ordre des lignes suit celui des groupes. */
         groupBy: z.string().min(1).max(200).optional(),
+        /** Tris et regroupements suivants (D-1386). */
+        sortThen: z.array(z.strictObject({ key: z.string().min(1).max(200), dir: z.union([z.literal(1), z.literal(-1)]) })).max(LEVELS_MAX - 1).optional(),
+        groupThen: z.array(z.string().min(1).max(200)).max(LEVELS_MAX - 1).optional(),
       })
       .optional(),
     itemIds: z
@@ -545,6 +550,8 @@ export const documentsParams = {
     format: z.enum(DIAGRAM_EXPORT_FORMATS),
     /** PDF : `false` pour le dessin seul, sans le plan écrit. */
     plan: z.boolean().optional(),
+    /** PDF : feuille (D-1423) ; absent : une page A4. */
+    sheet: z.enum(DIAGRAM_SHEETS).optional(),
     targetPath: pathParam,
     overwrite: z.boolean().optional(),
   }),
@@ -965,7 +972,7 @@ export interface DocumentsResults extends DocumentsExportsResults, DocumentsOpen
   'documents.viewVersion': { fileName: string; version: number; kind: 'pdf' | 'image'; imageType?: 'image/png' | 'image/jpeg' | 'image/gif' | 'image/webp'; converted: boolean; converter?: string; dataBase64: string; notes?: Array<string | null> };
   /** Fichier écrit, empreinte, taille, numéro de la version exportée ; nombre de tâches et de ressources écrites. */
   'documents.exportProjectXml': { path: string; sha256: string; size: number; version: number; tasks: number; resources: number; replaced: boolean };
-  'documents.exportProjectPlanXml': { path: string; sha256: string; size: number; tasks: number; unplanned: number; links: number; ignoredLinks: number; resources: number; withReference: number; replaced: boolean };
+  'documents.exportProjectPlanXml': { path: string; sha256: string; size: number; tasks: number; unplanned: number; links: number; ignoredLinks: number; resources: number; withReference: number; replaced: boolean; /** Jours de travail illisibles : durées non écrites. */ withoutWorkdays?: true };
   'documents.exportPlanningPdf': { path: string; sha256: string; size: number; version: number; tasks: number; resources: number; replaced: boolean };
   'documents.library': LibraryEntry[];
   'documents.addFromLibrary': TemplateDetail;

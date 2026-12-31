@@ -5,6 +5,7 @@ import type { AppEventMap, AppEventName, ProjectOsBridge } from '../../core/cont
 import type { ErrorCode, Issue } from '../../core/contracts/errors';
 import { pathNotChosenOf } from '../../core/contracts/path-access';
 import { translateValidationMessage } from './issue-text';
+import { asShownBeside, besideBridge } from './beside';
 import { forgetSharedReads, throughSharedReads } from './shared-reads';
 
 declare global {
@@ -246,7 +247,8 @@ async function callOnce<M extends ApiMethod>(method: M, args: Args<M>, mayAskLen
     }
     throw new ApiError(r.error.code, r.error.message, r.error.details);
   }
-  return r.data as ApiResult<M>;
+  const data = r.data as ApiResult<M>;
+  return besideBridge() ? asShownBeside(method, data) : data;
 }
 
 /** Ponts où l'oubli des lectures partagées est inscrit. */

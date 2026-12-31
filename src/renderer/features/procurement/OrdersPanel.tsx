@@ -21,6 +21,7 @@ import { StateBadge } from '../projects/StateBadge';
 import type { ProjectContext } from '../types';
 import { AgreementNote } from './AgreementNote';
 import { EquipmentDialog, OrderLinesDialog, ReceiveDialog } from './dialogs';
+import { TakeLinesTotal } from './TakeLinesTotal';
 import { Money } from '../../components/money';
 import { MoreCards, useSliced } from '../../components/slice-row';
 
@@ -48,6 +49,8 @@ function OrderCard({ ctx, s, config, order, follow, open }: { ctx: ProjectContex
     follow.nextExpected && !order.pending ? `livraison attendue le ${formatDateFr(follow.nextExpected)}` : null,
   ].filter(Boolean);
   const gap = follow.linesTotal !== null && order.amount !== null && Math.abs(follow.linesTotal - order.amount) > (s.payCurrency ? 0.01 * lines.length + 0.001 : 0);
+  // Sans montant, l'accord renvoie à la fiche : le total des articles est proposé avant (D-1410).
+  const total = order.amount === null && !order.excluded ? follow.linesTotal : null;
   return (
     <section className="finance-block procurement-order" data-order={order.ref} aria-labelledby={`order-${order.id}`}>
       <h2 id={`order-${order.id}`}>
@@ -64,7 +67,7 @@ function OrderCard({ ctx, s, config, order, follow, open }: { ctx: ProjectContex
         </strong>
         {facts.map((f) => ` · ${f}`)}
       </p>
-      {gap && (
+      {(gap || total !== null) && (
         <p className="small muted">
           Le total des articles est de <Money value={follow.linesTotal} currency={s.currency} />.
         </p>
@@ -72,6 +75,7 @@ function OrderCard({ ctx, s, config, order, follow, open }: { ctx: ProjectContex
       {follow.agreementChange && <AgreementNote change={follow.agreementChange} currency={s.payCurrency ?? s.currency} piece={order} item={item} may={may(order.typeKey)} />}
       {!order.excluded && (
         <div className="finance-toolbar">
+          {total !== null && item && may(order.typeKey) && <TakeLinesTotal ctx={ctx} config={config} item={item} lines={lines} />}
           {item && may(order.typeKey) && <TransitionButtons item={item} openItem={ctx.openItem} workflow={findWorkflow(def, order.typeKey)} />}
           {types.line && may(types.line.typeKey) && (
             <Button size="sm" onClick={() => open({ kind: 'lines', orderId: order.id })}>

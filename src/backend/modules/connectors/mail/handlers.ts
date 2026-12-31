@@ -13,11 +13,13 @@ export const mailService = (ctx: ModuleContext): MailService => {
   return ctx.requireSession().service('connectors.mail', (s) => new MailService(s, ctx.secrets, links));
 };
 
+export const mailInbox = (ctx: ModuleContext): MailInbox => {
+  const mail = mailService(ctx);
+  return ctx.requireSession().service('connectors.mail.inbox', (s) => new MailInbox(s, mail, { importDocument: (p) => ctx.app.call('documents.importFile', p) }));
+};
+
 export function mailHandlers(ctx: ModuleContext): Handlers<MailMoreMethod> {
-  const inbox = () => {
-    const mail = mailService(ctx);
-    return ctx.requireSession().service('connectors.mail.inbox', (s) => new MailInbox(s, mail, { importDocument: (p) => ctx.app.call('documents.importFile', p) }));
-  };
+  const inbox = () => mailInbox(ctx);
   return {
     'connectors.mailConnect': (p) => mailService(ctx).connect(p),
     'connectors.mailDisconnect': (p) => mailService(ctx).disconnect(p.id),

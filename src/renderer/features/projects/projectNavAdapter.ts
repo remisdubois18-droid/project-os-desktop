@@ -150,6 +150,18 @@ const MODULE_SPACES: readonly (readonly [string, ProjectSpace])[] = [
   ['flows', 'fiche'],
   ['trash', 'fiche'],
 ];
+/** Rubriques de base de chaque espace, présentes sans module. */
+const OWN_TABS: Partial<Record<ProjectSpace, readonly NavTab[]>> = {
+  tableau: [{ key: 'cockpit', label: 'Tableau de bord' }],
+  taches: [{ key: 'view:kanban', label: 'Kanban' }],
+  planning: [{ key: 'view:planning', label: 'Planning' }, { key: 'phases', label: 'Étapes et jalons' }, { key: 'baselines', label: 'Références du planning' }],
+  documents: [{ key: 'view:mises_en_production', label: 'Mises en production' }],
+  fiche: [{ key: 'sheet', label: 'Fiche projet' }, { key: 'history', label: 'Historique' }],
+};
+/** Un projet qui aurait toutes les rubriques : sert à ranger une fonction par besoin sans projet ouvert (D-1415). */
+export const everySpace = (): NavGroup[] =>
+  SPACE_ORDER.map((key) => ({ key, label: SPACE_LABELS[key], tabs: [...(OWN_TABS[key] ?? []), ...MODULE_SPACES.filter(([, s]) => s === key).map(([k]) => ({ key: `tab:${k}`, label: k }))] }));
+
 /**
  * D-1185 : rubriques rangées sous « Voir N de plus » hors du menu complet. Ce sont des outils ponctuels du projet, jamais ce que la
  * méthode choisie ajoute d'elle-même (invités, visites, achats…). La recherche et les liens y mènent toujours.
@@ -425,6 +437,9 @@ export function viewOptions(
     entry.options = { ...entry.options, sort: { ...DEFAULT_VIEW_TABLE_OPTIONS.sort } };
     entry.resetNote = VIEW_OPTIONS_RESET_NOTE;
   }
+  // Un tri de plus dont la colonne est partie s'en va sans bruit : le premier tri tient toujours (D-1386).
+  const then = entry.options.sortThen;
+  if (then?.some((s) => !validSortKeys.includes(s.key))) entry.options = { ...entry.options, sortThen: then.filter((s) => validSortKeys.includes(s.key)) };
   return { options: entry.options, resetNote: entry.resetNote };
 }
 

@@ -11,4 +11,6 @@ export interface SearchFiles {
   readAll(): Promise<string[]>;
   /** Toutes les pièces jointes dont le nom ou le texte porte les mots cherchés ; `cut` : la recherche a atteint sa limite. */
   find(query: string): Promise<{ hits: SearchHit[]; cut: boolean }>;
+  /** Texte de chaque pièce jointe déjà lue, son nom compris (D-1432) : un courriel ou un téléphone se cherche sous toutes ses écritures. */
+  texts(): Iterable<{ id: string; itemId: string; fileName: string; text: string }>;
 }

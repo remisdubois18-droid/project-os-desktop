@@ -1,6 +1,7 @@
 import { useEffect, useState } from 'react';
 import type { WorkspaceInfo, WorkspaceOpening } from '../core/contracts/entities';
 import type { PosErrorData } from '../core/contracts/errors';
+import { besideBridge } from './api/beside';
 import { call, hasBridge, onAppEvent } from './api/client';
 import { ReadZoneAround } from './components/read-failures';
 import { Spinner } from './components/ui';
@@ -12,12 +13,27 @@ import { placeAfterClose } from './shell/menu/last-place';
 // Écran chargé à la demande (US-018, D-327) : déclaré à la place de son import, pour garder l'ordre des feuilles de style. Le cadre
 // de l'espace est lu dès le démarrage, en même temps que l'espace rouvert : il n'attend pas la réponse du backend.
 const WorkspaceLayout = lazyScreen(() => import('./shell/WorkspaceLayout'), 'WorkspaceLayout');
-if (hasBridge()) preloadScreen(WorkspaceLayout);
+// D-1393 : la fenêtre « à côté » n'a ni menu de l'application, ni accueil, ni coffre.
+const BesideView = lazyScreen(() => import('./shell/beside/BesideView'), 'BesideView');
+if (hasBridge()) preloadScreen(besideBridge() ? BesideView : WorkspaceLayout);
 import { VaultGate } from './features/vault/VaultGate';
 import { lazyScreen, preloadScreen } from './components/lazy-screen';
 
 
 export function App() {
+  const beside = besideBridge();
+  return beside ? (
+    <ToastProvider>
+      <ReadZoneAround>
+        <BesideView bridge={beside} />
+      </ReadZoneAround>
+    </ToastProvider>
+  ) : (
+    <MainApp />
+  );
+}
+
+function MainApp() {
   const [workspace, setWorkspace] = useState<WorkspaceInfo | null | undefined>(undefined);
   const [startupError, setStartupError] = useState<PosErrorData | null>(null);
   const [startupDirectory, setStartupDirectory] = useState<string | null>(null);

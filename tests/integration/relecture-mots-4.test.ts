@@ -71,7 +71,12 @@ describe('les dates et le responsable sont dans le fichier', () => {
   it('Excel : les mêmes valeurs que le CSV', async () => {
     const rows = await csv('planning');
     const sheet = zipEntries(await exported('planning', 'xlsx')).find((e) => e.name === 'xl/worksheets/sheet1.xml')!.data.toString('utf8');
-    const cells = [...sheet.matchAll(/<c [^>]*?(?:\/>|>(.*?)<\/c>)/gs)].map((m) => /<t[^>]*>(.*?)<\/t>/s.exec(m[1] ?? '')?.[1] ?? '').filter((t) => t !== '');
+    // Une date y est un nombre de jours, compté depuis le 30/12/1899 (D-1402).
+    const day = (serial: string) => new Date(Date.UTC(1899, 11, 30 + Number(serial))).toISOString().slice(0, 10).split('-').reverse().join('/');
+    const cells = [...sheet.matchAll(/<c [^>]*?(?:\/>|>(.*?)<\/c>)/gs)].flatMap(([, inside = '']) => {
+      const serial = /<v>(\d+)<\/v>/.exec(inside)?.[1];
+      return serial ? day(serial) : (/<t[^>]*>(.*?)<\/t>/s.exec(inside)?.[1] ?? []);
+    });
     expect(cells).toEqual(rows.flat().filter((t) => t !== ''));
     expect(cells).toEqual(expect.arrayContaining(['Début', '13/01/2031', 'Camille Martin']));
   });

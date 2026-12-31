@@ -122,6 +122,9 @@ describe('le bilan', () => {
     expect(s).toContain('1 élément est rangé à la racine : leur parent n’est pas dupliqué.');
     expect(s).toContain('2 dates obligatoires sont gardées : elles ne se vident pas.');
   });
+  it('jours de travail illisibles du projet d’origine (D-1367) : dit au bilan', () => {
+    expect(M.projectCopyOutcome(result({ workdaysUnread: true }), 'X')).toContain(M.WORKDAYS_UNREAD);
+  });
   it('cartes archivées et étiquettes non posées : dites au bilan, au singulier comme au pluriel', () => {
     const one = M.projectCopyOutcome(result({ skipped: { ...skipped, archived: 1, labelsUnused: 1 } }), 'X');
     expect(one).toContain('1 carte archivée du tableau n’est pas dupliquée.');
