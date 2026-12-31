@@ -60,6 +60,7 @@ import { ProjectChoicePage } from './ProjectChoicePage';
 import { keepMenuShown, menuShown, onWindowSize, windowSize } from './menu-fold';
 import { appShortcut, newButton, projectSpaceButton, saveButton } from './shortcuts';
 import './espaces.css';
+import './menu-edges.css';
 import './titres-fixes.css';
 import { useBeside } from './beside/use-beside';
 import { TrailButtons, useTrail } from './TrailButtons';
