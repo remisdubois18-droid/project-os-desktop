@@ -94,6 +94,18 @@ describe('ce que les autres changent', () => {
     expect(await avis(ana)).toEqual([['nord', 'Fiche refaite', 'Bo']]);
   }, 90_000);
 
+  it('une fiche changée puis retirée ne se dit plus : il n’y a plus rien à vérifier', async () => {
+    const { bo } = await projetPartage();
+    await ana.call('suppliers.add', { ...vide, name: 'Nord', phone: '01' });
+    await ana.call('suppliers.add', { ...vide, name: 'Sud', phone: '01' });
+    await tientLesFournisseurs(bo);
+    for (const nom of ['Nord', 'Sud']) await change(bo, nom, { phone: '02' });
+    const { id, rev } = (await fiche(bo, 'Nord'))!;
+    await bo.call('suppliers.remove', { id, rev });
+    await tour(bo, ana);
+    expect(await avis(ana)).toEqual([['Sud', 'Téléphone', 'Bo']]);
+  }, 90_000);
+
   it('une fiche neuve qui reprend un fournisseur connu parmi ses autres écritures se dit aussi', async () => {
     const { bo } = await projetPartage();
     await ana.call('suppliers.add', { ...vide, name: 'Nord', phone: '01' });

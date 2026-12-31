@@ -1,10 +1,12 @@
 /** D-808 avec l'équipe assemblée : une salle prise l'est pour tous, et deux réservations faites en même temps se montrent. */
 import { describe, expect, it } from 'vitest';
 import { admet, ana, equipeAssemblee, membre, ordinateur, projetPartage, tour, type Ordinateur } from '../helpers/equipe-assemblee';
+import { dansJours } from '../helpers/jours-a-venir';
 
 equipeAssemblee();
-const quand = { startAt: '2027-01-12T09:00', endAt: '2027-01-12T10:00', quantity: 1, itemId: null };
-const jour = (o: Ordinateur) => o.call('bookings.list', { from: '2027-01-12T00:00', to: '2027-01-13T00:00' });
+const DATE = dansJours(30);
+const quand = { startAt: `${DATE}T09:00`, endAt: `${DATE}T10:00`, quantity: 1, itemId: null };
+const jour = (o: Ordinateur) => o.call('bookings.list', { from: `${DATE}T00:00`, to: `${dansJours(31)}T00:00` });
 
 describe('D-808, équipe assemblée', () => {
   it('la réservation d’un projet que l’autre n’a pas prend la salle, sans dire le projet', async () => {
@@ -67,7 +69,7 @@ describe('D-808, équipe assemblée', () => {
     const { rev } = (await ana.call('projects.get', { id: projet })).project;
     await ana.call('projects.delete', { id: projet, rev });
     await ana.call('trash.purgeProject', { projectId: projet, confirmName: 'Site public' });
-    await bo.call('bookings.save', { ...quand, startAt: '2027-01-12T14:00', endAt: '2027-01-12T15:00', thingId: id, label: 'Bo', projectId: projet });
+    await bo.call('bookings.save', { ...quand, startAt: `${DATE}T14:00`, endAt: `${DATE}T15:00`, thingId: id, label: 'Bo', projectId: projet });
     await tour(ana, bo, ana, bo);
     // Ana est administratrice ; Bo n'annule que la sienne.
     for (const [o, may] of [[ana, 'cancel'], [bo, null]] as const) expect((await jour(o)).map((b) => [b.label, b.project, b.may])).toEqual([['Atelier', 'unknown', may], ['Bo', 'unknown', 'cancel']]);
@@ -94,7 +96,7 @@ describe('D-808, équipe assemblée', () => {
     const { id } = await ana.call('bookings.addThing', { name: 'Salle A', kind: 'room', place: '', count: 1, notes: '' });
     const b = (await ana.call('bookings.save', { ...quand, thingId: id, label: 'Atelier', projectId: projet })).saved!;
     const prive = (await ana.call('projects.create', { name: 'Projet réservé à Ana', code: 'ANA', methodKey: 'builtin.simple' })).id;
-    const c = (await ana.call('bookings.save', { ...quand, startAt: '2027-01-12T14:00', endAt: '2027-01-12T15:00', thingId: id, label: 'Entretien', projectId: prive })).saved!;
+    const c = (await ana.call('bookings.save', { ...quand, startAt: `${DATE}T14:00`, endAt: `${DATE}T15:00`, thingId: id, label: 'Entretien', projectId: prive })).saved!;
     const lecture = (await ana.equipe()).profiles.find((p) => p.name === 'Lecture')!.id;
     const deBo = (await membre(bo)).id;
     await ana.call('team.setAccess', { projectId: projet, memberId: deBo, access: { kind: 'profile', profileId: lecture } });
