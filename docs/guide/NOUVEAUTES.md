@@ -135,6 +135,15 @@ Ce qui change pour vous d’une version à l’autre de Project OS, la plus réc
 - Choisir une durée pour les anciennes réponses aux formulaires ne ralentit plus l’application.
 - En équipe, l’échange de milliers de pièces jointes ne fige plus l’application.
 
+### Installation
+
+- Ne plus lancer Project OS à l’ouverture de session : votre choix est respecté, dans l’application comme dans Windows. Si vous l’aviez désactivé dans Windows, faites-le encore une fois.
+- Une installation coupée (courant, disque plein) garde l’ancienne version en place jusqu’à ce que la nouvelle soit prête.
+- Une mise à jour demande environ 1 Go libre de plus qu’avant, le temps de l’installation.
+- Si vous changez Project OS de dossier, son démarrage avec Windows et les liens vers vos fiches suivent.
+- L’installateur refuse un Windows trop ancien avant de commencer. Il faut Windows 10 ou 11.
+- À la désinstallation, un fichier retenu par un autre logiciel est nommé.
+
 ## 0.10.12
 
 ### Installation
