@@ -37,20 +37,27 @@ function Matrix({ register, matrix, rows, shown, ctx }: { register: RiskRegister
   const unrated = matrix.unratedIds.filter((id) => shown.has(id));
   const toRate = (
     <div data-risks="non-cotes">
-      <strong>Non cotés : {unrated.length}</strong>
-      {unrated.length > 0 && (
-        <ul className="risks-inline-list">
-          {unrated.map((id) => {
-            const r = rows.get(id)!;
-            return (
-              <li key={id}>
-                <button type="button" className="link-button" onClick={() => ctx.openItem(id)}>
-                  {r.ref} {r.title}
-                </button>
-              </li>
-            );
-          })}
-        </ul>
+      {/* UXE-23 : ces risques sont déjà dans le tableau ; le nombre suffit, la liste s'ouvre. */}
+      {unrated.length === 0 ? (
+        <strong>Non cotés : 0</strong>
+      ) : (
+        <details>
+          <summary>
+            <strong>Non cotés : {unrated.length}</strong>
+          </summary>
+          <ul className="risks-inline-list">
+            {unrated.map((id) => {
+              const r = rows.get(id)!;
+              return (
+                <li key={id}>
+                  <button type="button" className="link-button" onClick={() => ctx.openItem(id)}>
+                    {r.ref} {r.title}
+                  </button>
+                </li>
+              );
+            })}
+          </ul>
+        </details>
       )}
     </div>
   );

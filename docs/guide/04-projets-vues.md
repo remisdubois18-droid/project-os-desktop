@@ -12,7 +12,7 @@ Le menu de gauche vous mène à chaque partie du projet. Il montre le nom du pro
 |---|---|---|
 | **Tableau de bord** | Voir ce qui demande votre attention. | Tableau de bord, Points d’avancement, Analyses, Propositions |
 | **Tâches** | Suivre le travail à faire. | Actions, Kanban, Calendrier, Livrables, Suivi des sprints, Réserves et visites, Journal de chantier, Temps |
-| **Planning** | Voir et ajuster les dates. | Planning, Étapes et jalons, Programme, Références du planning, Déploiement, Dépendances, Charge, Ressources, Lissage, Déroulés, Matériel et salles |
+| **Planning** | Voir et ajuster les dates. | Planning, Étapes et jalons, Programme, Références du planning, Déploiement, Dépendances, Charge, Ressources, Déroulés, Matériel et salles |
 | **Risques et décisions** | Suivre les risques et les décisions. | RAID, Registre des décisions, Changements, Exigences et preuves |
 | **Réunions et communication** | Préparer les réunions et informer. | Réunions, Parties prenantes, Communications, Invités et programme, Formations, Sondages, Formulaires |
 | **Budget et achats** | Suivre l’argent. | Budget, Marchés et achats, Argent à recevoir |
@@ -29,8 +29,11 @@ Le menu de gauche vous mène à chaque partie du projet. Il montre le nom du pro
 - **Ajouter une rubrique…**, sous le menu, ajoute ce qui manque au projet : voir « Ajouter une rubrique » plus bas.
 - **Éléments supprimés**, sous le menu, montre les éléments supprimés.
 
-Le menu **Complet** montre deux rubriques de plus : **Suivi des changements** dans **Risques et décisions**, et **Suivi des livrables** dans
-**Documents**. Dans les autres menus, ce sont des affichages de **Changements** et de **Livrables**.
+Le menu **Complet** montre trois rubriques de plus : **Suivi des changements** dans **Risques et décisions**, **Suivi des livrables** dans
+**Documents** et **Lissage** dans **Planning**. Dans les autres menus, ce sont des affichages de **Changements**, de **Livrables** et de **Charge**.
+
+Une liste peut montrer les mêmes éléments qu’une autre rubrique, par exemple **Sprints** et **Suivi des sprints**. Une phrase en haut le dit, avec le
+lien vers l’autre.
 
 Au clavier, **Ctrl + Maj + 1 à 8** ouvre un volet, dans l’ordre du menu. **Ctrl + N** fait comme le bouton **+ Action**.
 

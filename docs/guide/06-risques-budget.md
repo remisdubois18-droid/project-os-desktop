@@ -804,9 +804,9 @@ Quand les chiffres manquent, une phrase dit pourquoi :
 ## Charge et capacité
 
 La rubrique **Charge** montre le travail prévu de chaque personne, semaine par semaine ou mois par mois. Elle signale les personnes qui en ont
-trop. Elle est dans le volet **Planning** du projet, avec **Ressources** et **Lissage**.
+trop. Elle est dans le volet **Planning** du projet, avec **Ressources**. Son autre affichage, **Lissage**, propose de repousser des tâches.
 
-Ces trois rubriques paraissent quand la méthode du projet suit la charge. Sinon, voir « Suivre la charge avec votre méthode », plus bas.
+Ces rubriques paraissent quand la méthode du projet suit la charge. Sinon, voir « Suivre la charge avec votre méthode », plus bas.
 
 ### Voir qui a trop de travail
 
@@ -863,12 +863,13 @@ En bas de la rubrique, **Comment la charge est calculée** rappelle ces règles 
 
 ### Lisser la charge
 
-La rubrique **Lissage** cherche des éléments à repousser pour faire disparaître les surcharges. Elle propose, vous décidez.
+Le lissage cherche des éléments à repousser pour faire disparaître les surcharges. Il propose, vous décidez.
 
-1. Cliquez sur **Proposer un lissage**.
-2. Lisez chaque ligne : l’élément, ses dates **Avant** et **Après**, la **Raison** et la **Marge** employée.
-3. Cochez ce que vous acceptez, puis cliquez sur **Appliquer les propositions cochées**. La rubrique **Charge** est recalculée.
-4. Un seul **Annuler** remet toutes les dates. Il reste proposé tant que vous ne fermez pas l’application.
+1. Dans la rubrique **Charge**, choisissez l’affichage **Lissage**, en haut de la page. Avec le menu **Complet**, c’est une rubrique à part.
+2. Cliquez sur **Proposer un lissage**.
+3. Lisez chaque ligne : l’élément, ses dates **Avant** et **Après**, la **Raison** et la **Marge** employée.
+4. Cochez ce que vous acceptez, puis cliquez sur **Appliquer les propositions cochées**. La rubrique **Charge** est recalculée.
+5. Un seul **Annuler** remet toutes les dates. Il reste proposé tant que vous ne fermez pas l’application.
 
 La marge est le retard qu’une tâche peut prendre sans gêner la suite ([chapitre 20](20-planning-calendrier.md)).
 
