@@ -107,6 +107,9 @@ test('grand zoom : rien ne dépasse, le contenu paraît sur le premier écran, l
       await zoom(app, page, z);
       expect(await cote(), `${nom} à ${z} % : défilement de côté`).toEqual([]);
     }
+    // Même avec cent rappels, le bouton ne recouvre pas celui d'à côté.
+    const place = await page.evaluate(`(() => { const b = document.querySelector('.reminders-button'), n = b.querySelector('.reminders-count') ?? b.appendChild(Object.assign(document.createElement('span'), { className: 'reminders-count' })), avant = n.textContent; n.textContent = '143'; const g = b.getBoundingClientRect().left - Math.max(...[...document.querySelectorAll('.spaces-bar button')].filter((x) => x !== b && x.checkVisibility()).map((x) => x.getBoundingClientRect().right)); if (avant) n.textContent = avant; else n.remove(); return g; })()`);
+    expect(place, `${nom} : « Rappels » recouvre un bouton`).toBeGreaterThanOrEqual(0);
     // Le mot « Rappels » n'est plus écrit à 400 % : il reste lu.
     await expect(page.getByTestId('reminders-button'), nom).toHaveAccessibleName(/^Rappels/);
   }
