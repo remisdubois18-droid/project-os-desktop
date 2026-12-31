@@ -692,7 +692,7 @@ Vous pouvez envoyer le planning à une personne qui utilise Microsoft Project, p
 |---|---|
 | Les tâches qui ont des dates et leurs sous-éléments | Les éléments sans date |
 | Les liens, avec leur type et leur décalage | Les liens vers un autre projet |
-| La personne en charge | Les absences et la charge de chacun |
+| La personne en charge et, si la charge est partagée, les autres avec leur part | Les absences de chacun |
 | Les tâches qui commencent l’après-midi ou finissent à midi | Les heures exactes |
 | Les interruptions posées dans Project OS | Une tâche fractionnée dans Microsoft Project : elle revient d’un seul tenant |
 | Les jours fériés, les fermetures et les jours de travail de l’équipe | Les jours travaillés à moitié : comptés entiers |

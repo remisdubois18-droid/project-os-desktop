@@ -934,6 +934,7 @@ Le total ne dépasse pas 100 %. Le reste va au responsable de l’élément, sin
 **À savoir :**
 
 - Les personnes proposées viennent de la **Liste des personnes**. Inscrivez-y d’abord un prestataire.
+- Un import qui nomme plusieurs personnes remplit ces parts (voir le [chapitre 10](10-import.md)).
 - Le champ **Responsable** de l’élément ne change pas. Sans affectation, toute la charge est à cette personne.
 - Dupliquer un élément ou un projet ne copie pas ses affectations.
 - Dans un projet clos, les affectations se lisent sans se modifier.

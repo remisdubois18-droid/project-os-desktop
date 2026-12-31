@@ -28,6 +28,7 @@ import { latestPublishedMethods } from '../projects/method-choices';
 import { BatchReport } from './BatchReport';
 import { progressText } from '../../../core/imports/progress';
 import { schedulingText } from '../../../core/imports/scheduling';
+import { sharesText } from '../../../core/imports/several-people';
 import { ImportHierarchyField } from '../projects/wbs/ImportHierarchyField';
 import { ImportProgressField, referenceRowsText } from '../projects/wbs/ImportProgressField';
 import { ImportMilestoneField } from '../projects/wbs/ImportMilestoneField';
@@ -719,6 +720,7 @@ function PreviewStep({
                     </div>
                   )}
                   {r.status === 'create' && r.scheduling && <div className="small">{schedulingText(r.scheduling)}</div>}
+                  {r.status === 'create' && r.shares && <div className="small" data-imports="partage">charge partagée : {sharesText(r.shares)}</div>}
                   {r.decisionTaken && (
                     <div>
                       <Badge tone="warning">Décision importée comme prise</Badge>
