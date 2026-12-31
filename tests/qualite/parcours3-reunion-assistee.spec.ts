@@ -57,9 +57,9 @@ async function preparer(
   if (opts.reunionSource) {
     // Réunion source choisie à l'écran (correction de QA-04 par M, `d069950`) : ses notes remplissent le texte envoyé.
     await page.getByLabel('Réunion source (facultatif)').selectOption({ label: 'R-1 — Comité du lundi' });
-    await expect(page.getByLabel('Compte rendu (texte envoyé)')).toHaveValue(NOTES);
+    await expect(page.getByLabel('Texte à lire par l’IA')).toHaveValue(NOTES);
   } else {
-    await page.getByLabel('Compte rendu (texte envoyé)').fill(NOTES);
+    await page.getByLabel('Texte à lire par l’IA').fill(NOTES);
   }
   await page.getByRole('button', { name: 'Voir les données envoyées' }).click();
   await page.getByLabel('Données envoyées').getByRole('button', { name: 'Envoyer à Ollama (local)' }).click();

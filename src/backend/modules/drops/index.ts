@@ -10,6 +10,7 @@ import { removeWorkDirectory } from '../../util/files';
 import { writeFileSync } from '../../util/fs';
 import { temporaryFolder } from '../../util/private-dir';
 import { INTERNET_ZONE, writeZoneMark } from '../../util/zone-mark';
+import { readFileText } from './file-text';
 import type { BackendModule, Handlers, ModuleContext } from '../types';
 
 function createDropHandlers(ctx: ModuleContext): Handlers<keyof DropApi & string> {
@@ -19,6 +20,7 @@ function createDropHandlers(ctx: ModuleContext): Handlers<keyof DropApi & string
       const { fileName, content } = droppedContent(name, bytes, piece);
       return { fileName, bytes: content };
     },
+    'drop.text': ({ name, bytes }) => readFileText(name, bytes),
     'drop.place': async ({ name, bytes, piece, into }) => {
       ctx.requireSession();
       const file = droppedContent(name, bytes, piece);

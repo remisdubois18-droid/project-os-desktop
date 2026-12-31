@@ -1,6 +1,6 @@
 /**
  * Onglet de projet « Assistants » (UC-41) : affiché seulement si un assistant est activé (ou si le projet a déjà des
- * envois). L'utilisateur saisit ou colle un compte rendu, voit **exactement** les données envoyées et leur
+ * envois). L'utilisateur saisit, colle ou reprend d'un fichier un texte, voit **exactement** les données envoyées et leur
  * destination, confirme l'envoi ; l'assistant ne crée que des **propositions**, acceptées ou rejetées ici par un humain
  * (`proposals.accept` / `proposals.reject` du noyau, D-08). Rien n'est créé sans validation. Une création de « Réunion — actions »
  * se valide sur sa carte (`ProposalCard`) ; un changement, et tout ce qui vient d'une conversation, avec la même ligne que la
@@ -22,6 +22,7 @@ import { isAskProposal } from '../../../core/providers/ask-proposals';
 import { AlertList } from '../projects/AlertList';
 import { ProposalRow } from '../projects/ProposalsTab';
 import { AssistantExcerpt, RequiredFields, useRequiredAnswers } from '../projects/proposal-parts';
+import { TextFromFile } from './TextFromFile';
 import { SentRuns } from './SentRuns';
 import type { ProviderConfig } from '../../../core/contracts/api/providers';
 import { consentAssistants } from '../../../core/providers/consent';
@@ -253,9 +254,9 @@ export function AssistantsTab({ ctx }: { ctx: ProjectContext }) {
       {/* Chantier IA-ANON (étape 3) : champs du projet remplis par l'assistant, avec « Annuler ». */}
       <AssistantFillMarks projectId={projectId} refOf={(id) => ctx.items.find((i) => i.id === id)?.ref ?? null} />
       <section className="card" aria-labelledby={`${uid}-title`}>
-        <h2 id={`${uid}-title`}>Assistant « Réunion — actions »</h2>
+        <h2 id={`${uid}-title`}>Tirer des actions d’un texte</h2>
         <p className="muted small">
-          Facultatif : propose des actions à partir d’un compte rendu. Chaque action est une proposition à valider ou rejeter ; rien n’est créé sans vous.
+          Facultatif : l’assistant « Réunion — actions » lit un texte ou un fichier Word ou PDF et propose des actions. Chaque action est une proposition à valider ou rejeter ; rien n’est créé sans vous.
         </p>
         {configs.error && !configs.data ? (
           <p className="small providers-error" data-unreadable="configs">
@@ -335,17 +336,29 @@ export function AssistantsTab({ ctx }: { ctx: ProjectContext }) {
                   ))}
               </select>
             </FormField>
-            <FormField label="Compte rendu (texte envoyé)" htmlFor={`${uid}-text`} hint="Sont envoyés : ce texte, la date de la réunion choisie (sinon celle du jour) et des consignes fixes. Aucune autre donnée du projet.">
-              <textarea
-                id={`${uid}-text`}
-                rows={6}
-                value={text}
-                onChange={(e) => {
-                  setText(e.target.value);
-                  setPreview(null);
-                }}
-              />
-            </FormField>
+            <TextFromFile
+              text={text}
+              onText={(t) => {
+                setText(t);
+                setPreview(null);
+              }}
+            >
+              <FormField
+                label="Texte à lire par l’IA"
+                htmlFor={`${uid}-text`}
+                hint="Tout texte convient : compte rendu, courriel, courrier, notes. Sont envoyés : ce texte, la date de la réunion choisie (sinon celle du jour) et des consignes fixes. Aucune autre donnée du projet."
+              >
+                <textarea
+                  id={`${uid}-text`}
+                  rows={6}
+                  value={text}
+                  onChange={(e) => {
+                    setText(e.target.value);
+                    setPreview(null);
+                  }}
+                />
+              </FormField>
+            </TextFromFile>
             <ErrorBanner error={error} />
             <Button disabled={busy || !text.trim()} onClick={() => run(async () => setPreview(await call('providers.preview', input)))}>
               Voir les données envoyées
