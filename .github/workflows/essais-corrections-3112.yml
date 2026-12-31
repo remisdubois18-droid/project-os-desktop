@@ -7,7 +7,7 @@ permissions:
   contents: read
   actions: read
 concurrency:
-  group: essais-installation-3112-suite
+  group: essais-installation-3112-disque
   cancel-in-progress: true
 jobs:
   remise:
@@ -17,7 +17,7 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        machine: [windows-2025]
+        machine: [windows-11-arm]
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
         with: { persist-credentials: false, sparse-checkout: .github }
@@ -32,6 +32,7 @@ jobs:
       - shell: pwsh
         env:
           ESSAI_DOSSIER: C:/essai-installateurs
+          ESSAI_SEULEMENT: R6
         run: |
           # Seulement la 0.10.13 de la branche : la 0.10.12 doit être celle qui a été remise.
           New-Item -ItemType Directory -Force C:/essai-installateurs/branche | Out-Null

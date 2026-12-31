@@ -155,7 +155,7 @@ function TableRase {
   FermerAppli
   foreach ($h in 'HKCU', 'HKLM') { foreach ($k in Get-ChildItem "${h}:\Software\Microsoft\Windows\CurrentVersion\Uninstall" -EA SilentlyContinue) { if ((Get-ItemProperty $k.PSPath).DisplayName -like 'Project OS*') { $d = (Get-ItemProperty "${h}:\Software\$($k.PSChildName)").InstallLocation; $null = Desinstaller $d; if (Test-Path -LiteralPath $d) { Remove-Item -LiteralPath $d -Recurse -Force -EA SilentlyContinue }; Remove-Item "${h}:\Software\$($k.PSChildName)", $k.PSPath -Recurse -EA SilentlyContinue } } }
 }
-function Scenario([string]$nom, [scriptblock]$b) { $script:EnCours = $nom; Write-Host "::group::$nom"; TableRase; Dire "==== $nom"; try { & $b } catch { Verifier "script : $_ $($_.InvocationInfo.PositionMessage)" $false }; FermerAppli; Write-Host '::endgroup::' }
+function Scenario([string]$nom, [scriptblock]$b) { if ($env:ESSAI_SEULEMENT -and $nom -notlike "$($env:ESSAI_SEULEMENT)*") { return }; $script:EnCours = $nom; Write-Host "::group::$nom"; TableRase; Dire "==== $nom"; try { & $b } catch { Verifier "script : $_ $($_.InvocationInfo.PositionMessage)" $false }; FermerAppli; Write-Host '::endgroup::' }
 function Bilan { Dire "BILAN : $($Echecs.Count) point(s) en échec"; $Echecs | ForEach-Object { Dire "  ÉCHEC $_" }; if ($Echecs.Count) { exit 1 } else { exit 0 } }
 
 # Lectures pour les vérifications.
