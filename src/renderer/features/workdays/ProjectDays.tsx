@@ -104,7 +104,7 @@ export function ProjectDaysWindow({ days, canEdit, onSave, onClose }: { days: Wo
       }
     >
       <div className="workdays-editor" data-testid="project-days">
-        <p>{canEdit ? LEAD : READ_ONLY}</p>
+        {(days !== null || !canEdit) && <p>{canEdit ? LEAD : READ_ONLY}</p>}
         {days === null && <p className="workdays-problem">{PROJECT_DAYS_TO_SET}</p>}
         {box('Travaille pendant les fermetures de l’équipe', draft.openOnClosures, (openOnClosures) => put({ openOnClosures }))}
         {box('Travaille les jours fériés', draft.openOnHolidays, (openOnHolidays) => put({ openOnHolidays }))}
