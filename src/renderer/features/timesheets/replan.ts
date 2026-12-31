@@ -21,6 +21,7 @@ import type { TimesheetSummary } from '../../../core/contracts/api/timesheets';
 import type { Item } from '../../../core/contracts/entities';
 import type { MethodDefinition } from '../../../core/contracts/method';
 import { findType } from '../../../core/domain/method-model';
+import { withPauses } from '../../../core/domain/task-pauses';
 import type { WorkcalCalendars } from '../../../core/domain/workcal-resolve';
 import { resolveFinanceConfig } from '../../../core/finance/config';
 import { workloadDateKeys, workloadDaysLabel, workloadDaysResolver } from '../../../core/finance/workload';
@@ -162,7 +163,7 @@ export function buildReplan(input: {
       end: r.end,
       asOf: summary.asOf,
       unit: summary.unit ?? '',
-      calendar: days.calendar,
+      calendar: days.calendar && withPauses(days.calendar, r.item.pauses),
       daysLabel: workloadDaysLabel(days.days),
       owner,
       shared: sharedOf(input.assignments?.get(r.itemId), owner, (n) => resolver.canonical(n)),

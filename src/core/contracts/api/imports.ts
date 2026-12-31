@@ -9,6 +9,7 @@
  */
 import { z } from 'zod';
 import { CONSTRAINT_TYPES } from '../../domain/task-constraint';
+import { PAUSES_MAX } from '../../domain/task-pauses';
 import { IMPORT_MAX_ROWS } from '../../imports/limits';
 import type { FieldType } from '../method';
 import { idSchema, type ModuleApi } from './common';
@@ -165,6 +166,8 @@ const importSchedulingSchema = z.strictObject({
   constraint: z.strictObject({ type: z.enum(CONSTRAINT_TYPES), date: isoDay.nullable() }).nullable(),
   deadline: isoDay.nullable(),
   halves: z.strictObject({ start: z.boolean(), end: z.boolean() }).optional(),
+  /** Arrêts (D-1555). */
+  pauses: z.array(z.strictObject({ from: isoDay, to: isoDay })).max(PAUSES_MAX).optional(),
 });
 export type ImportScheduling = z.infer<typeof importSchedulingSchema>;
 

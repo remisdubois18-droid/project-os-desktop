@@ -40,6 +40,7 @@ import { shifted, type TimedTask } from '../domain/link-timing';
 import { halvesOf, type DayHalves } from '../domain/day-halves';
 import { barSpan, shiftTree, withParentLinks } from '../domain/parent-links';
 import { planSuccessorShift, type ShiftLink } from '../domain/successor-shift';
+import { withPauses, type TaskPause } from '../domain/task-pauses';
 import type { WorkCalendar } from '../domain/workdays';
 import { roundAmount } from '../finance/format';
 import { findType, stateCategory } from '../domain/method-model';
@@ -82,6 +83,8 @@ export interface LevelTask {
   deadline?: string | null;
   /** Commence l'après-midi, finit à midi (D-1368). */
   halves?: DayHalves | undefined;
+  /** Arrêts (D-1555), déjà comptés dans `calendar` ; lus pour les jours de chaque personne affectée. */
+  pauses?: readonly TaskPause[] | undefined;
 }
 /** Période d'un élément pendant le lissage. */
 interface LevelSpan {
@@ -176,6 +179,10 @@ export function levelTasksOf(
   const live = items.filter((i) => !i.deletedAt);
   const parents = new Set(live.flatMap((i) => (i.parentId ? [i.parentId] : [])));
   const keys = config ? workloadDateKeys(def, config) : new Map<string, { start: string | undefined; end: string | undefined }>();
+  const pausedCalendar = (i: Item, parent: boolean): WorkCalendar | null => {
+    const cal = calendarOf(i);
+    return cal && withPauses(cal, parent ? undefined : i.pauses);
+  };
   return live.map((i) => {
     const type = findType(def, i.typeKey);
     const span = planningSpan(def, i);
@@ -196,10 +203,11 @@ export function levelTasksOf(
       parent: parents.has(i.id),
       ...(i.parentId ? { parentId: i.parentId } : {}),
       loadDates: !k || (k.start === startKey && k.end === dueKey),
-      calendar: calendarOf(i),
+      calendar: pausedCalendar(i, parents.has(i.id)),
       ...(i.constraintType ? { constraint: schedulingOf(i).constraint } : {}),
       ...(i.deadline ? { deadline: i.deadline } : {}),
       halves: halvesOf(i),
+      ...(i.pauses && !parents.has(i.id) ? { pauses: i.pauses } : {}),
     };
   });
 }
@@ -331,9 +339,13 @@ export function proposeLeveling(a: LevelingInput): LevelingResult {
     return null;
   };
 
+  const workedBy = (resource: string | null, pauses: readonly TaskPause[] | undefined): WorkCalendar | null => {
+    const cal = a.days(resource).calendar;
+    return cal && withPauses(cal, pauses);
+  };
   /** Nouvelles parts d'un élément à de nouvelles dates (chaque part avec le calendrier de sa ressource, comme la charge). */
   const sharesAt = (id: string, d: LevelSpan): Part[] =>
-    (parts.get(id) ?? []).map((p) => ({ resource: p.resource, load: p.load, shares: distributeLoadDetailed(kind, p.load, d.start, d.end, a.days(p.resource).calendar, d.halves).shares }));
+    (parts.get(id) ?? []).map((p) => ({ resource: p.resource, load: p.load, shares: distributeLoadDetailed(kind, p.load, d.start, d.end, workedBy(p.resource, taskById.get(id)?.pauses), d.halves).shares }));
 
   interface Trial {
     lead: LevelMove;

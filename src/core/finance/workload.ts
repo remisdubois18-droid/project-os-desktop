@@ -36,6 +36,7 @@ import type { MethodDefinition, ObjectTypeDef } from '../contracts/method';
 import { dayNumber, formatDateFr, fromDayNumber, isIsoDate } from '../domain/dates';
 import { freeHalves, halvesOf, type DayHalves } from '../domain/day-halves';
 import { findType, stateCategory } from '../domain/method-model';
+import { withPauses } from '../domain/task-pauses';
 import { plural } from '../domain/text';
 import { DEPARTURE_DAYS } from '../domain/workday-words';
 import { calendarFor, sameName, type WorkcalCalendars } from '../domain/workcal-resolve';
@@ -551,7 +552,13 @@ export function computeWorkloadDetailed(
     let end = usableDate(rawEnd);
     if ((rawStart !== null && start === null) || (rawEnd !== null && end === null)) unusableDates++;
     // Demi-journées du planning (D-1368) : seulement si la charge suit les dates du planning, et tant que le début n'est pas ramené à aujourd'hui.
-    let halves = r.startKey === r.type.roles?.start && r.endKey === r.type.roles?.due ? halvesOf(it) : undefined;
+    const follows = r.startKey === r.type.roles?.start && r.endKey === r.type.roles?.due;
+    let halves = follows ? halvesOf(it) : undefined;
+    /** Jours de la personne sans ceux où la tâche est arrêtée (D-1555), sous la même condition. */
+    const workedBy = (who: string | null): WorkCalendar | null => {
+      const cal = days === null ? null : daysOf(who).calendar;
+      return cal && follows && it.pauses ? withPauses(cal, it.pauses) : cal;
+    };
     let late = false;
     if (asOf !== null) {
       // Le reste part d'aujourd'hui, ce jour compris : une fin (ou une seule date) avant aujourd'hui ne le place nulle part ; un début passé est ramené à aujourd'hui.
@@ -581,14 +588,14 @@ export function computeWorkloadDetailed(
       let fallback = false;
       for (const [who, percent] of byResource) {
         const partLoad = roundAmount((load * percent) / 100);
-        const partSpread = distributeLoadDetailed(kind, partLoad, start, end, days === null ? null : daysOf(who).calendar, halves);
+        const partSpread = distributeLoadDetailed(kind, partLoad, start, end, workedBy(who), halves);
         if (partSpread.fallback) fallback = true;
         entries.push({ resource: who, contribution: { itemId: it.id, ref: it.ref, title: it.title, load: partLoad }, shares: partSpread.shares, late });
       }
       if (fallback) calendarFallback++;
       continue;
     }
-    const spread = distributeLoadDetailed(kind, load, start, end, days === null ? null : daysOf(resource).calendar, halves);
+    const spread = distributeLoadDetailed(kind, load, start, end, workedBy(resource), halves);
     if (spread.fallback) calendarFallback++;
     entries.push({ resource, contribution: { itemId: it.id, ref: it.ref, title: it.title, load }, shares: spread.shares, late });
   }

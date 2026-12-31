@@ -83,6 +83,7 @@ import type { MethodDefinition } from '../contracts/method';
 import { dayNumber, fromDayNumber, isIsoDate } from './dates';
 import { fitsHours, halfCalendar, halfOfPlace, halvesFit, toHalves, type DayHalves } from './day-halves';
 import { findType } from './method-model';
+import { unpaused } from './task-pauses';
 import { decimalText } from './text';
 import { workdayGap } from './workday-spans';
 import { addWorkdays, countWorkdays, isWorkday, MAX_DATE, MIN_DATE, type WorkCalendar } from './workdays';
@@ -236,9 +237,12 @@ const dayOf = (t: TimedTask, side: Side): string => (side === 'start' ? t.start 
  */
 const startToMilestone = (ps: Side, s: Pick<TimedTask, 'milestone'>): boolean => ps === 'start' && s.milestone;
 
-/** Calendrier du lien : celui du successeur, sauf « fin → début, 0 jour » (celui du prédécesseur, BAO-3). */
+/**
+ * Calendrier du lien : celui du successeur, sauf « fin → début, 0 jour » (celui du prédécesseur, BAO-3). L'arrêt du successeur (D-1555) ne compte pas dans
+ * le décalage : attendre trois jours ne dure pas plus longtemps parce que la tâche s'arrête plus tard.
+ */
 export function linkCalendar(t: { type?: DependencyType | null | undefined; lag?: number | null | undefined }, predCal: WorkCalendar, succCal: WorkCalendar): WorkCalendar {
-  return isDefaultTiming(t) ? predCal : succCal;
+  return isDefaultTiming(t) ? predCal : unpaused(succCal);
 }
 
 /** Écart au sens de BAO-3 (`critical-path.ts`) : borne `null` (avant 2000) → tous les jours de travail depuis 2000, en retard. */

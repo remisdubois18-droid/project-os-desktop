@@ -10,6 +10,7 @@ import type { ITask } from '@svar-ui/react-gantt';
 import type { ScheduledTask } from '../../../../core/domain/critical-path';
 import { dayNumber } from '../../../../core/domain/dates';
 import type { ReferenceSpan } from '../../../../core/domain/reference-spans';
+import { pauseText } from '../../../../core/domain/task-pauses';
 import { barExtras, DAY_PX } from './gantt-reference';
 import { localDate, svarEnd } from './gantt-dates';
 import { OWN_OUTSIDE } from './gantt-messages';
@@ -41,6 +42,8 @@ function markOf(r: GanttModel['rows'][number], m: BarMarks, cancelled: boolean):
     ...(!r.milestone && (blocked || m.late.has(r.id)) && m.today > r.end ? { posLatePx: px(r.end, m.today) } : {}),
     // Demi-journée libre au bout d'une barre (D-1368), à la largeur d'un demi-jour.
     ...(r.halves && !r.milestone ? { posHalf: { start: r.halves.start ? m.dayPx / 2 : 0, end: r.halves.end ? m.dayPx / 2 : 0 } } : {}),
+    // Interruptions (D-1555) : la barre est vidée du premier au dernier jour sans travail.
+    ...(r.pauses ? { posPauses: r.pauses.map((p) => ({ left: px(r.start, p.from), width: px(p.from, p.to) + m.dayPx, text: `Tâche ${pauseText(p)}` })) } : {}),
     ...(!r.milestone && px(r.start, r.end) + m.dayPx < NARROW_PX ? { posNarrow: true } : {}),
     // Repère au bout du jour de la date limite, compté depuis le bord gauche de la barre (depuis son centre pour un jalon).
     ...(limit ? { posLimit: { left: r.milestone ? px(r.end, limit) : px(r.start, limit) + m.dayPx, missed: r.end > limit, day: limit } } : {}),

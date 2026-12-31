@@ -20,6 +20,7 @@ import { findType } from '../domain/method-model';
 import { dueKeyOf, startKeyOf } from '../domain/automation-dates';
 import { sameHalves } from '../domain/day-halves';
 import { schedulingOf, type TaskScheduling } from '../domain/task-constraint';
+import { samePauses } from '../domain/task-pauses';
 import { foldText } from '../domain/text';
 import { FILES_IN_FIELD_MAX, isLinkField, linkedIds, mapLinked, REFERENCES_MAX } from '../domain/link-fields';
 import { marksToGive, NO_MARKS, type PersonalMarks } from '../transfer/personal-marks';
@@ -336,10 +337,14 @@ export function planMerge(input: MergeInput): { ok: true; plan: MergePlan } | { 
   const datedBy = (key: string | null) => (key !== null && key in fields ? theirs : mine).halves;
   const halves = { start: !!datedBy(startKeyOf(findType(def, keep.item.typeKey)))?.start, end: !!datedBy(dueKeyOf(findType(def, keep.item.typeKey)))?.end };
   const halved = !sameHalves(halves, mine.halves);
-  const scheduling: TaskScheduling = { constraint: mine.constraint ?? theirs.constraint, deadline: mine.deadline ?? theirs.deadline, ...(halved ? { halves } : {}) };
+  // Un arrêt tient à ses dates : ceux de l'élément gardé restent, sinon ceux de l'autre.
+  const pauses = mine.pauses ?? theirs.pauses;
+  const repaused = !samePauses(pauses, mine.pauses);
+  const scheduling: TaskScheduling = { constraint: mine.constraint ?? theirs.constraint, deadline: mine.deadline ?? theirs.deadline, ...(halved ? { halves } : {}), ...(repaused ? { pauses } : {}) };
   if (theirs.constraint && (theirs.constraint.type !== scheduling.constraint!.type || theirs.constraint.date !== scheduling.constraint!.date)) other.push('contrainte de date');
   if (theirs.deadline && theirs.deadline !== scheduling.deadline) other.push(`date limite du ${formatDateFr(theirs.deadline)}`);
   if (theirs.halves && !sameHalves(theirs.halves, halves)) other.push('demi-journée de début ou de fin');
+  if (theirs.pauses && !samePauses(theirs.pauses, pauses)) other.push('interruptions de la tâche');
   // Le contenu recopié est celui qui a été enregistré : un fichier modifié à la main ne se recopie pas sans le dire.
   const usable = drop.files.filter((f) => f.contentHere && !f.program && f.state === 'available');
   const links = mergeLinks(input.links, keep.item, drop.item);
@@ -356,7 +361,7 @@ export function planMerge(input: MergeInput): { ok: true; plan: MergePlan } | { 
       title: picks[TITLE_KEY] === 'drop' && drop.item.title !== keep.item.title ? drop.item.title : null,
       fields,
       phase: drop.item.phase !== null && drop.item.phase !== keep.item.phase && (keep.item.phase === null || picks[PHASE_KEY] === 'drop') ? drop.item.phase : null,
-      scheduling: halved || scheduling.constraint !== mine.constraint || scheduling.deadline !== mine.deadline ? scheduling : null,
+      scheduling: halved || repaused || scheduling.constraint !== mine.constraint || scheduling.deadline !== mine.deadline ? scheduling : null,
       labelIds: drop.labelIds.filter((id) => !keep.labelIds.includes(id)),
       lists,
       comments: copiedThreads(drop.comments, drop.item.ref, input.dayOf),

@@ -5,6 +5,7 @@ import { RULE_SUMMARY } from '../../../core/domain/automation-rule-text';
 import { timingChangeText } from '../../../core/domain/link-timing';
 import { formatDateFr } from '../../../core/domain/dates';
 import { CONSTRAINT_LABELS, type ConstraintType } from '../../../core/domain/task-constraint';
+import { pausesText, readPauses } from '../../../core/domain/task-pauses';
 import { findState, findType, findWorkflow } from '../../../core/domain/method-model';
 import { REPLACEMENT_END_LABEL } from '../../../core/portfolio/dependencies';
 // BAO-8, relance 1 de 4a (D-271, CH-218) : données de l'outil d'une ligne budgétaire, nommées par leur libellé.
@@ -171,7 +172,7 @@ export function linkEventDetail(
 const toolFieldOf = (field: string) => (field.startsWith('fields.') ? toolFieldDef(field.slice('fields.'.length)) : undefined);
 
 /** Avancement réel d'un élément (D-333) : changements inscrits par `items.setProgress`. */
-const ACTUAL_LABELS: Record<string, string> = { percentComplete: '% achevé', actualStart: 'Début réel', actualEnd: 'Fin réelle', constraintType: 'Contrainte de date', constraintDate: 'Date de la contrainte', deadline: 'Date limite', startHalf: 'Commence l’après-midi', endHalf: 'Finit à midi' };
+const ACTUAL_LABELS: Record<string, string> = { percentComplete: '% achevé', actualStart: 'Début réel', actualEnd: 'Fin réelle', constraintType: 'Contrainte de date', constraintDate: 'Date de la contrainte', deadline: 'Date limite', startHalf: 'Commence l’après-midi', endHalf: 'Finit à midi', pauses: 'Interruptions' };
 
 type ItemNames = ReadonlyMap<string, Pick<Item, 'ref' | 'title'>>;
 
@@ -198,6 +199,7 @@ export function describeItemEvent(ev: HistoryEvent, type: ObjectTypeDef | undefi
   const label = (field: string) => (field === 'title' ? 'Titre' : field === 'phase' ? 'Étape' : ACTUAL_LABELS[field] ?? fieldOf(field)?.label ?? field);
   const value = (field: string, v: unknown) => {
     if (field === 'startHalf' || field === 'endHalf') return v ? 'oui' : 'non';
+    if (field === 'pauses') return pausesText(readPauses(typeof v === 'string' ? v : null) ?? []) || 'aucune';
     if (v === null || v === undefined || v === '') return field === 'percentComplete' ? '0 %' : '(vide)';
     // D-333 : avancement réel (`items.setProgress`), hors des champs de la méthode.
     if (field === 'percentComplete') return `${String(v)} %`;

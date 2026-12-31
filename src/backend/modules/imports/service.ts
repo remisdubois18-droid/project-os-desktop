@@ -395,7 +395,7 @@ export class ImportService extends ImportSources {
         const parent = this.s.db.get('SELECT 1 FROM items WHERE parent_id = ? AND deleted_at IS NULL LIMIT 1', itemId) !== undefined;
         const constraintRefused = parent && !!scheduling?.before.constraint && !jsonEqual(scheduling.before.constraint, scheduling.after.constraint);
         const progressRefused = parent && !!progress && !isEmptyProgress(progress.before);
-        if (scheduling && !constraintRefused && jsonEqual(schedulingOf(now), scheduling.after)) this.s.items.setScheduling({ id: itemId, ...scheduling.before, halves: scheduling.before.halves ?? WHOLE_DAYS, correlationId: id });
+        if (scheduling && !constraintRefused && jsonEqual(schedulingOf(now), scheduling.after)) this.s.items.setScheduling({ id: itemId, ...scheduling.before, halves: scheduling.before.halves ?? WHOLE_DAYS, pauses: scheduling.before.pauses ?? [], correlationId: id });
         if (progress && !progressRefused && jsonEqual(progressOf(now), progress.after)) this.s.items.setProgress({ id: itemId, ...progress.before, correlationId: id });
       }
       const reference = this.s.baselines.removeImported({ projectId: b.project_id, label: referenceLabel(b.file_name), capturedAt: b.created_at });

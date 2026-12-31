@@ -10,6 +10,7 @@ import type { Item } from '../contracts/entities';
 import { formatDateFr } from '../domain/dates';
 import { halvesText, sameHalves, type DayHalves } from '../domain/day-halves';
 import { checkScheduling, CONSTRAINT_LABELS, needsDate, schedulingOf, storedScheduling, type ConstraintType, type TaskConstraint, type TaskScheduling } from '../domain/task-constraint';
+import { pausesText } from '../domain/task-pauses';
 import type { CsvTable } from './csv';
 
 /** Code du format → contrainte ; 0 (dès que possible) : aucune. */
@@ -28,7 +29,7 @@ export const SCHEDULING_CHANGE_LABEL = 'Dates imposées';
 /** « Finir au plus tard le 12/03/2029, date limite le 15/03/2029 » ; « — » sans rien. */
 export function schedulingText(s: TaskScheduling): string {
   const c = s.constraint;
-  const parts = [c ? `${CONSTRAINT_LABELS[c.type]}${c.date ? ` ${formatDateFr(c.date)}` : ''}` : null, s.deadline ? `date limite le ${formatDateFr(s.deadline)}` : null, s.halves ? halvesText(s.halves) : null];
+  const parts = [c ? `${CONSTRAINT_LABELS[c.type]}${c.date ? ` ${formatDateFr(c.date)}` : ''}` : null, s.deadline ? `date limite le ${formatDateFr(s.deadline)}` : null, s.halves ? halvesText(s.halves) : null, s.pauses?.length ? pausesText(s.pauses) : null];
   return parts.filter(Boolean).join(', ') || '—';
 }
 
@@ -59,7 +60,8 @@ export function assignScheduling(rows: Row[], table: CsvTable, current: (itemId:
     const told = parent || !dated(i) || (table.planningMarks?.[i]?.milestone && !row.point) ? null : (times?.[i] ?? null);
     if (told) row.halves = row.point ? { start: false, end: told.end } : told;
     const halves = sameHalves(row.halves ?? before.halves, before.halves) ? before.halves : row.halves;
-    const after: TaskScheduling = { constraint: parent || held ? before.constraint : (found.constraint ?? before.constraint), deadline: found.deadline ?? before.deadline, ...(halves ? { halves } : {}) };
+    const pauses = parent || row.point || !dated(i) ? before.pauses : (found.pauses ?? before.pauses);
+    const after: TaskScheduling = { constraint: parent || held ? before.constraint : (found.constraint ?? before.constraint), deadline: found.deadline ?? before.deadline, ...(halves ? { halves } : {}), ...(pauses?.length ? { pauses } : {}) };
     if (JSON.stringify(after) === JSON.stringify(before)) return;
     const verdict = checkScheduling(after);
     if (!verdict.ok) {

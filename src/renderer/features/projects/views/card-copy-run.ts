@@ -79,14 +79,14 @@ export function isRefusalOn(path: string, e: unknown): boolean {
 
 /**
  * Écrit la contrainte de date et la date limite (D-555) d'un élément qui vient d'être recopié ; rien à écrire : aucun appel. Un automatisme (D-603) a
- * pu lui donner un sous-élément dès sa création : sa contrainte, qui n'aurait aucun effet, est refusée ; seule la date limite est alors écrite.
+ * pu lui donner un sous-élément dès sa création : sa contrainte ou son arrêt, qui n'aurait aucun effet, est refusé ; seule la date limite est alors écrite.
  */
 export async function writeScheduling(call: CopyCall, id: string, s: TaskScheduling): Promise<void> {
   if (!hasScheduling(s)) return;
   try {
     await call('items.setScheduling', { id, ...s });
   } catch (e) {
-    if (s.constraint === null || !isRefusalOn('constraint', e)) throw e;
+    if ((s.constraint === null && !s.pauses) || !(isRefusalOn('constraint', e) || isRefusalOn('pauses', e))) throw e;
     await writeScheduling(call, id, { constraint: null, deadline: s.deadline });
   }
 }
