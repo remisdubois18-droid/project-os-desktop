@@ -58,6 +58,8 @@ describe.each(LIEUX)('par un %s', (lieu) => {
   beforeAll(async () => {
     const t = await troisPostes(lieu);
     ({ equipe: modele, projet } = t);
+    // Le petit serveur prévient d'un envoi : tant qu'il tourne, un ordinateur lent a le temps d'envoyer ces gestes.
+    await modele.tueServeur();
     const { id, rev } = await t.bo.cree(projet, 'De Bo, une');
     await t.bo.call('items.update', { id, rev, fields: { description: 'Le métier attend. '.repeat(100) } });
     await t.bo.cree(projet, 'De Bo, deux');
@@ -65,6 +67,7 @@ describe.each(LIEUX)('par un %s', (lieu) => {
     await t.bo.importe(projet, 'Note de Bo');
     // Arrêté avant l'envoi d'Ana : le petit serveur l'aurait prévenu aussitôt.
     await t.bo.tue();
+    await modele.demarreServeur();
     const deAna = await t.ana.cree(projet, 'D’Ana');
     // Un long texte voyage à part de son lot : Bo aura aussi un contenu à prendre.
     await t.ana.call('items.update', { id: deAna.id, rev: deAna.rev, fields: { description: 'La réponse est prête. '.repeat(100) } });

@@ -25,8 +25,8 @@ export function sansVraiesFrappes(): string | null {
   return 'vraies frappes : Windows, ou Linux avec xdotool';
 }
 
-/** Met la fenêtre de l'application au premier plan : une vraie frappe va à la fenêtre active. */
-export async function fenetreActive(app: ElectronApplication, page: Page): Promise<void> {
+/** Met la fenêtre de l'application au premier plan. */
+async function devant(app: ElectronApplication, page: Page): Promise<void> {
   await app.evaluate(({ app: a, BrowserWindow }) => {
     const w = BrowserWindow.getAllWindows()[0]!;
     w.setAlwaysOnTop(true);
@@ -42,6 +42,21 @@ export async function fenetreActive(app: ElectronApplication, page: Page): Promi
     execFileSync('xdotool', ['windowfocus', '--sync', ids.at(-1)!]);
   }
   await page.waitForFunction('document.hasFocus()', undefined, { timeout: 10_000 });
+}
+
+/**
+ * Prête à recevoir de vraies frappes, qui vont à la fenêtre active. Au premier appel, Windows garde parfois encore le clavier ailleurs : la touche Maj,
+ * seule et sans effet dans l'application, doit d'abord arriver dans la page. Rien n'est rejoué ensuite : un raccourci perdu fait échouer le parcours.
+ */
+export async function fenetreActive(app: ElectronApplication, page: Page): Promise<void> {
+  for (let essai = 1; ; essai++) {
+    await devant(app, page);
+    await page.evaluate(`window.__maj = false; window.addEventListener('keyup', (e) => { if (e.key === 'Shift') window.__maj = true; }, { capture: true, once: true })`);
+    frapper('Shift');
+    const recue = await page.waitForFunction('window.__maj', undefined, { timeout: 5_000 }).then(() => true, () => false);
+    if (recue) return;
+    if (essai === 3) throw new Error('La fenêtre de l’application ne reçoit pas les vraies frappes.');
+  }
 }
 
 /** Joue des combinaisons l'une après l'autre : `Alt+Up`, `Control+Shift+3`, `F8`, `b`… Chaque touche est enfoncée puis relâchée, 60 ms entre deux. */
@@ -63,5 +78,5 @@ export function frapper(...combos: string[]): void {
     `Add-Type -Namespace Pos -Name Keys -MemberDefinition '[DllImport("user32.dll")] public static extern void keybd_event(byte bVk, byte bScan, uint dwFlags, UIntPtr dwExtraInfo); [DllImport("user32.dll")] public static extern byte MapVirtualKey(uint uCode, uint uMapType);'`,
     ...lines,
   ].join('\n');
-  execFileSync('powershell.exe', ['-NoProfile', '-NonInteractive', '-EncodedCommand', Buffer.from(script, 'utf16le').toString('base64')], { stdio: 'pipe', timeout: 60_000 });
+  execFileSync('powershell.exe', ['-NoProfile', '-NonInteractive', '-EncodedCommand', Buffer.from(script, 'utf16le').toString('base64')], { stdio: 'pipe', timeout: 60_000, windowsHide: true });
 }

@@ -187,7 +187,7 @@ jobs:
         run: node scripts/ci/couverture.mjs coverage/coverage-summary.json
 
   complet:
-    name: suite Vitest complète (part ${{ matrix.part }}/4)
+    name: suite Vitest complète (part ${{ matrix.part }}/5)
     # Toujours, sauf un lancement manuel sans la case « complete ».
     if: ${{ github.event_name != 'workflow_dispatch' || inputs.complete }}
     runs-on: ubuntu-24.04
@@ -195,7 +195,7 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        part: [1, 2, 3, 4]
+        part: [1, 2, 3, 4, 5]
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # même révision que les workflows Windows
         with:
@@ -227,7 +227,7 @@ jobs:
       # module uno exigé par fmt-pptx-libreoffice.
       - name: LibreOffice (convertisseur facultatif du produit, exigé par la suite complète)
         run: ./scripts/ci/installer-paquets.sh libreoffice-writer libreoffice-calc libreoffice-impress libreoffice-draw python3-uno
-      - name: Vitest, part ${{ matrix.part }}/4
+      - name: Vitest, part ${{ matrix.part }}/5
         env:
           # Lecteurs OneNote construits par la préparation : un lecteur absent ou cassé fait échouer les essais (US-025, D-330).
           PROJECT_OS_REQUIRE_ONE: '1'
@@ -241,7 +241,7 @@ jobs:
         # D-667 : parts équilibrées d'après les durées connues ; les essais unitaires sont joués par « contrôles et tests unitaires »,
         # sauf ceux qui citent LibreOffice ou le Java livré, et imports-odb par la tâche « passerelle ODB » (scripts/ci/repartir-essais.mjs).
         run: |
-          node scripts/ci/repartir-essais.mjs ${{ matrix.part }}/4 > "$RUNNER_TEMP/part.txt"
+          node scripts/ci/repartir-essais.mjs ${{ matrix.part }}/5 > "$RUNNER_TEMP/part.txt"
           xvfb-run -a npx vitest run $(cat "$RUNNER_TEMP/part.txt") --reporter=default --reporter=json --outputFile.json=vitest-rapport.json
       # EFC-04 : plafond par fichier, indépendant de la part où tourne le fichier.
       - name: Essais ignorés (tableau et plafond)
