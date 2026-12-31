@@ -6,6 +6,7 @@ import { MEETING_MODALITY_LABELS } from '../../../../core/contracts/api/meetings
 import { REQUEST_STATUS_LABELS, REQUEST_URGENCY_LABELS } from '../../../../core/contracts/api/portfolio-demand';
 import { CIRCUIT_STATE_LABELS } from '../../../../core/doc-reviews';
 import { CONSTRAINT_LABELS } from '../../../../core/domain/task-constraint';
+import { pausesText, readPauses } from '../../../../core/domain/task-pauses';
 import { WEATHER_DISPLAY } from '../../../../core/reports/weather';
 import { RUNSHEET_DECISION_LABELS, RUNSHEET_KIND_LABELS, RUNSHEET_TRACK_LABELS } from '../../../../core/runsheets/model';
 import { SURVEY_MODE_LABELS, SURVEY_STATE_LABELS } from '../../../../core/surveys/model';
@@ -225,6 +226,7 @@ const COLUMN_WORDS: Readonly<Record<string, string>> = {
   constraint_date: 'Date de la contrainte',
   start_half: 'Commence l’après-midi',
   end_half: 'Finit à midi',
+  pauses: 'Interruptions',
   method_key: 'Méthode',
   method_version: 'Version de la méthode',
   role_assignments: 'Rôles du projet',
@@ -344,4 +346,4 @@ const CODE_WORDS: Readonly<Record<string, Readonly<Record<string, string>>>> = {
 };
 /** Colonnes de 0 et de 1. */
 const YES_NO = new Set(['hidden', 'is_default', 'follows_status', 'enabled', 'paused', 'done', 'uncertain', 'alsace_moselle', 'inscribed', 'in_turn', 'skipped', 'counted']);
-export const codeWord = (table: string, column: string, value: string | number): string | null => (YES_NO.has(column) ? (Number(value) === 1 ? 'Oui' : 'Non') : (CODE_WORDS[`${table}.${column}`]?.[String(value)] ?? null));
+export const codeWord = (table: string, column: string, value: string | number): string | null => (table === 'items' && column === 'pauses' ? pausesText(readPauses(String(value)) ?? []) || null : YES_NO.has(column) ? (Number(value) === 1 ? 'Oui' : 'Non') : (CODE_WORDS[`${table}.${column}`]?.[String(value)] ?? null));

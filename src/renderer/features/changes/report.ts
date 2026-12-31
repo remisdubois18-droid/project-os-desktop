@@ -27,11 +27,12 @@ import type { MethodDefinition } from '../../../core/contracts/method';
 import { shiftTree } from '../../../core/domain/parent-links';
 import type { DueDaysOf } from '../../../core/domain/automation-steps';
 import type { ShiftTask } from '../../../core/domain/successor-shift';
+import { leafPauses } from '../../../core/domain/task-pauses';
 import type { WorkCalendar } from '../../../core/domain/workdays';
 import type { WorkcalOrigin } from '../../../core/contracts/api/workcal';
 import { assigneeOf } from '../../../core/reminders/compute';
 import { buildGanttModel } from '../projects/gantt/gantt-model';
-import { rowDaysOf, type RowDays } from '../projects/gantt/gantt-row-days';
+import { pausedDays, rowDaysOf, type RowDays } from '../projects/gantt/gantt-row-days';
 import { limitWarnings } from '../projects/scheduling-text';
 import { shiftWritesOf } from '../projects/gantt/gantt-shift';
 import { undoChange, writeShift, type GanttCall, type ShiftUndo, type ShiftWrite } from '../projects/gantt/gantt-write';
@@ -49,7 +50,8 @@ export interface ReportData {
 
 /** Jours de chaque élément du projet (personne en charge, sinon l'équipe), comme les lignes du Gantt. */
 export function reportRowDays(d: ReportData): Map<string, RowDays> {
-  return new Map(d.items.map((i) => [i.id, d.dueDays === undefined ? rowDaysOf(null, null, d.team) : rowDaysOf(assigneeOf(d.def, i), d.dueDays, d.team)]));
+  const pausesOf = leafPauses(d.items);
+  return new Map(d.items.map((i) => [i.id, pausedDays(d.dueDays === undefined ? rowDaysOf(null, null, d.team) : rowDaysOf(assigneeOf(d.def, i), d.dueDays, d.team), pausesOf(i.id))]));
 }
 
 /** Entrée commune du plan (éléments, dépendances, jours) tirée du modèle du Gantt : la même pour l'aperçu seul et la comparaison des options. */

@@ -19,6 +19,7 @@ import { DEFAULT_WORK_TIME, dependencyTypeOf, validMinutesPerDay, type PlanningT
 import { fileHalves, planningMark, type PlanningMark } from './planning-marks';
 import type { DayHalves } from '../domain/day-halves';
 import type { TaskScheduling } from '../domain/task-constraint';
+import { pausesFromCode } from '../domain/task-pauses';
 import { constraintFromFile } from './scheduling';
 import { PLANNING_END_HEADER, PLANNING_PERSON_HEADER, PLANNING_START_HEADER, PROJECT_OS_FIELDS, type PlanningItemOrigin } from './planning-return';
 import { clipValue, joinBounded, PLANNING_LIMITS, quoteShort, valueCutMessage, type PlanningLimits } from './mpx';
@@ -267,13 +268,15 @@ function originReader(root: XmlElement): (t: XmlElement) => { origin?: PlanningI
   if (!refField || !idField) return () => ({});
   const filledField = fieldOf(PROJECT_OS_FIELDS.filledActuals.alias);
   const heldField = fieldOf(PROJECT_OS_FIELDS.heldStart.alias);
+  const pausesField = fieldOf(PROJECT_OS_FIELDS.pauses.alias);
   return (t) => {
     const values = elements(t, 'ExtendedAttribute');
-    const valueOf = (field: string) => text(values.find((v) => text(v, 'FieldID') === field), 'Value').slice(0, 64);
+    const valueOf = (field: string, max = 64) => text(values.find((v) => text(v, 'FieldID') === field), 'Value').slice(0, max);
     const [ref, id] = [valueOf(refField), valueOf(idField)];
     const filledActuals = filledField ? valueOf(filledField) : '';
     const heldStart = heldField ? valueOf(heldField) : '';
-    return ref && id ? { origin: { ref, id, ...(filledActuals ? { filledActuals } : {}), ...(heldStart ? { heldStart } : {}) } } : {};
+    const pauses = pausesField ? pausesFromCode(valueOf(pausesField, 255)) : undefined;
+    return ref && id ? { origin: { ref, id, ...(filledActuals ? { filledActuals } : {}), ...(heldStart ? { heldStart } : {}), ...(pauses ? { pauses } : {}) } } : {};
   };
 }
 
@@ -369,7 +372,7 @@ export function mspdiTaskTable(p: MspdiProject, limits: Readonly<PlanningLimits>
     chars += size;
     rows.push({ line, cells, issue: t.name ? null : `${where} sans nom.` }); // identifiant cité coupé (MC17-R-2)
     // D-424 : liens structurés (identifiant unique cité, type, décalage), à côté de la colonne de texte.
-    planningScheduling.push(t.scheduling ?? null);
+    planningScheduling.push(t.origin?.pauses ? { constraint: null, deadline: null, ...t.scheduling, pauses: t.origin.pauses } : (t.scheduling ?? null));
     planningOrigins.push(t.origin ?? null);
     planningMarks.push(planningMark(t, day));
     planningHalves.push(fileHalves(t, day));

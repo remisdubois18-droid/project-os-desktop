@@ -36,6 +36,7 @@ import { withoutUndoneMoves } from '../../../core/domain/undone-moves';
 import { unreadableNames } from '../../../core/domain/unreadable-items';
 import type { DayHalves } from '../../../core/domain/day-halves';
 import { checkScheduling, schedulingOf, type ConstraintType, type TaskConstraint } from '../../../core/domain/task-constraint';
+import { readPauses, writtenPauses, type TaskPause } from '../../../core/domain/task-pauses';
 // BAO-8, relance 1 de 4a (D-271, CH-211) : données de l'outil d'une ligne budgétaire (cause, coût, « vu », somme gardée).
 // Relance 2 (CH-231) : lecture tolérante (`toolReadFields`) ; (CH-233) : marque « dépassement disparu » à l'écriture.
 import { paidOverrunGoneMark } from '../../../core/finance/budget-outlook';
@@ -101,6 +102,8 @@ interface ItemRow {
   /** Demi-journées (D-1368) : 1, commence l'après-midi ; 1, finit à midi. */
   start_half?: number | null;
   end_half?: number | null;
+  /** Arrêts (D-1555), en JSON ; nul : aucun. */
+  pauses?: string | null;
 }
 
 export const isFieldValue = (value: unknown): boolean =>
@@ -113,6 +116,11 @@ export function fieldIssues(def: MethodDefinition, typeKey: string, fields: Reco
   const type = findType(def, typeKey);
   return type ? applyFieldPatch([...type.fields, ...toolReadFields(def, type.key)], {}, fields).issues : null;
 }
+
+export const pausesRead = (raw: string | null | undefined): Pick<Item, 'pauses'> => {
+  const pauses = readPauses(raw);
+  return pauses ? { pauses } : {};
+};
 
 export function toItem(r: ItemRow): Item {
   const fields = parseJson<FieldValues>(r.fields, {});
@@ -151,6 +159,7 @@ export function toItem(r: ItemRow): Item {
     ...(r.plan_rank ? { planRank: r.plan_rank } : {}),
     ...(r.start_half ? { startHalf: true as const } : {}),
     ...(r.end_half ? { endHalf: true as const } : {}),
+    ...pausesRead(r.pauses),
   };
 }
 
@@ -929,46 +938,50 @@ export class ItemService {
   }
 
   /**
-   * Contrainte de date, date limite (D-555) et demi-journées (D-1368) ; une valeur absente reste. Comme `setProgress` : ni `rev`, ni dates, ni auteur
+   * Contrainte de date, date limite (D-555), demi-journées (D-1368) et arrêts (D-1555) ; une valeur absente reste. Comme `setProgress` : ni `rev`, ni dates, ni auteur
    * de la fiche ; mêmes valeurs : rien d'écrit, rien d'inscrit. Aucune date de la tâche ne bouge : c'est « Recalculer le planning… » qui les applique, après accord.
    */
-  setScheduling(params: { id: string; constraint?: TaskConstraint | null | undefined; deadline?: string | null | undefined; halves?: DayHalves | undefined; correlationId?: string | undefined }): Item {
+  setScheduling(params: { id: string; constraint?: TaskConstraint | null | undefined; deadline?: string | null | undefined; halves?: DayHalves | undefined; pauses?: readonly TaskPause[] | undefined; correlationId?: string | undefined }): Item {
     return this.s.tx(() => {
       const current = this.get(params.id);
       if (current.deletedAt) throw new PosError('IMMUTABLE', 'Cet élément est supprimé : restaurez-le avant de changer ses contraintes de date.');
       const project = this.s.projects.get(current.projectId);
       this.s.projects.assertWritable(project);
       const was = schedulingOf(current);
-      const { constraint = was.constraint, deadline = was.deadline, halves = was.halves } = params;
-      const verdict = checkScheduling({ constraint, deadline });
+      const { constraint = was.constraint, deadline = was.deadline, halves = was.halves, pauses = was.pauses } = params;
+      const verdict = checkScheduling({ constraint, deadline, pauses: [...(pauses ?? [])] });
       if (!verdict.ok) throw new PosError('VALIDATION', verdict.message, [{ path: verdict.field, message: verdict.message }]);
-      const valuesOf = (c: TaskConstraint | null, limit: string | null, h: DayHalves | undefined) => ({
+      const valuesOf = (c: TaskConstraint | null, limit: string | null, h: DayHalves | undefined, p: readonly TaskPause[] | undefined) => ({
         constraintType: c?.type ?? null,
         constraintDate: c?.date ?? null,
         deadline: limit,
         startHalf: h?.start ? true : null,
         endHalf: h?.end ? true : null,
+        pauses: writtenPauses(p),
       });
-      const before = valuesOf(was.constraint, was.deadline, was.halves);
-      const wanted = valuesOf(constraint, deadline, halves);
-      const changes = (['constraintType', 'constraintDate', 'deadline', 'startHalf', 'endHalf'] as const).filter((k) => before[k] !== wanted[k]).map((k) => ({ field: k, before: before[k], after: wanted[k] }));
+      const before = valuesOf(was.constraint, was.deadline, was.halves, was.pauses);
+      const wanted = valuesOf(constraint, deadline, halves, pauses);
+      const changes = (['constraintType', 'constraintDate', 'deadline', 'startHalf', 'endHalf', 'pauses'] as const).filter((k) => before[k] !== wanted[k]).map((k) => ({ field: k, before: before[k], after: wanted[k] }));
       if (changes.length === 0) return current;
-      // Tâche parente : sa barre suit ses sous-éléments, une contrainte n'y aurait aucun effet (la retirer reste permis).
+      // Tâche parente : sa barre suit ses sous-éléments, une contrainte ou un arrêt n'y aurait aucun effet (le retirer reste permis).
+      const constrained = wanted.constraintType !== null && changes.some((c) => c.field === 'constraintType' || c.field === 'constraintDate');
+      const paused = wanted.pauses !== null && changes.some((c) => c.field === 'pauses');
       const child =
-        wanted.constraintType !== null && changes.some((c) => c.field === 'constraintType' || c.field === 'constraintDate')
+        constrained || paused
           ? this.s.db.get<{ ref: string }>('SELECT ref FROM items WHERE project_id = ? AND parent_id = ? AND deleted_at IS NULL LIMIT 1', project.id, current.id)
           : undefined;
       if (child) {
-        const message = `Les dates de ${current.ref} suivent ses sous-éléments (dont ${child.ref}) : posez la contrainte sur l’un d’eux.`;
-        throw new PosError('VALIDATION', message, [{ path: 'constraint', message }]);
+        const message = `Les dates de ${current.ref} suivent ses sous-éléments (dont ${child.ref}) : posez ${constrained ? 'la contrainte' : 'l’interruption'} sur l’un d’eux.`;
+        throw new PosError('VALIDATION', message, [{ path: constrained ? 'constraint' : 'pauses', message }]);
       }
       this.s.db.run(
-        'UPDATE items SET constraint_type = ?, constraint_date = ?, deadline = ?, start_half = ?, end_half = ? WHERE id = ?',
+        'UPDATE items SET constraint_type = ?, constraint_date = ?, deadline = ?, start_half = ?, end_half = ?, pauses = ? WHERE id = ?',
         wanted.constraintType,
         wanted.constraintDate,
         wanted.deadline,
         wanted.startHalf ? 1 : null,
         wanted.endHalf ? 1 : null,
+        wanted.pauses,
         current.id,
       );
       this.s.record({

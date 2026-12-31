@@ -30,6 +30,14 @@
 .pos-gantt .pos-gantt-half.is-start { left: 0; }
 .pos-gantt .pos-gantt-half.is-end { right: 0; }
 
+/* Tâche interrompue puis reprise (D-1555) : la barre est ouverte pendant l'arrêt, un trait pointillé relie ses deux parties. */
+.pos-gantt .pos-gantt-pause {
+  position: absolute;
+  top: -1px;
+  bottom: -1px;
+  background: linear-gradient(to right, var(--text-2) 60%, transparent 40%) center / 8px 2px repeat-x var(--surface);
+}
+
 /* Barre d'un parent : la forme en crochet est portée par le texte de la barre, pour que la marge et la barre grise (ajouts de la barre) ne soient plus
    rognées par le découpage. Même dessin qu'avant (fond sombre, bords en crochet, curseur ordinaire). */
 .pos-gantt .wx-bar.wx-task:has(.pos-gantt-bar.is-parent) {

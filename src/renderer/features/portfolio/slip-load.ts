@@ -19,6 +19,7 @@ import type { Item, Link, Project } from '../../../core/contracts/entities';
 import type { MethodDefinition } from '../../../core/contracts/method';
 import type { DueDaysOf } from '../../../core/domain/automation-steps';
 import { SHIFT_MAX } from '../../../core/domain/successor-shift';
+import { leafPauses } from '../../../core/domain/task-pauses';
 import type { ResolvedCalendar } from '../../../core/domain/workcal-resolve';
 import { DEPENDENCY_KIND } from '../../../core/portfolio/dependencies';
 import {
@@ -36,7 +37,7 @@ import {
 } from '../../../core/portfolio/dependency-slip';
 import { assigneeOf } from '../../../core/reminders/compute';
 import { call } from '../../api/client';
-import { rowDaysOf } from '../projects/gantt/gantt-row-days';
+import { pausedDays, rowDaysOf } from '../projects/gantt/gantt-row-days';
 import { loadDueDays } from '../projects/views/use-automations';
 import { loadTeamCalendar } from '../projects/views/use-plan-days';
 
@@ -116,8 +117,9 @@ async function readProject(reads: SlipReads, projectId: string): Promise<{ input
   if (team) {
     const people = await reads.people(projectId);
     days = new Map();
+    const pausesOf = leafPauses(items);
     for (const item of items) {
-      const row = rowDaysOf(assigneeOf(detail.def, item), people, team);
+      const row = pausedDays(rowDaysOf(assigneeOf(detail.def, item), people, team), pausesOf(item.id));
       if (row.calendar) days.set(item.id, { calendar: row.calendar, mention: row.mention });
     }
   }

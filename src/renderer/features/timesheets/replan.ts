@@ -21,9 +21,10 @@ import type { TimesheetSummary } from '../../../core/contracts/api/timesheets';
 import type { Item } from '../../../core/contracts/entities';
 import type { MethodDefinition } from '../../../core/contracts/method';
 import { findType } from '../../../core/domain/method-model';
+import { leafPauses, withPauses } from '../../../core/domain/task-pauses';
 import type { WorkcalCalendars } from '../../../core/domain/workcal-resolve';
 import { resolveFinanceConfig } from '../../../core/finance/config';
-import { workloadDateKeys, workloadDaysLabel, workloadDaysResolver } from '../../../core/finance/workload';
+import { followsPlan, workloadDateKeys, workloadDaysLabel, workloadDaysResolver } from '../../../core/finance/workload';
 import { directoryOf, personResolver, type PeopleDirectory } from '../../../core/people';
 import { restOf } from '../../../core/resources';
 import { itemDates, lateItems, lateItemsText, leftToDo, proposeEnd, type DateProposal } from '../../../core/timesheets';
@@ -142,6 +143,7 @@ export function buildReplan(input: {
     const it = byId.get(r.itemId);
     return it ? [{ ...r, ...itemDates(def, cfg, it), item: it }] : [];
   });
+  const pausesOf = leafPauses(items);
   const late = lateItems(candidates, summary.asOf);
   const resolver = personResolver(input.people ?? null);
   const daysOf = workloadDaysResolver(calendars === null ? null : { calendars }, resolver);
@@ -162,7 +164,7 @@ export function buildReplan(input: {
       end: r.end,
       asOf: summary.asOf,
       unit: summary.unit ?? '',
-      calendar: days.calendar,
+      calendar: days.calendar && withPauses(days.calendar, followsPlan(findType(def, r.item.typeKey), keys.get(r.item.typeKey)) ? pausesOf(r.itemId) : undefined),
       daysLabel: workloadDaysLabel(days.days),
       owner,
       shared: sharedOf(input.assignments?.get(r.itemId), owner, (n) => resolver.canonical(n)),

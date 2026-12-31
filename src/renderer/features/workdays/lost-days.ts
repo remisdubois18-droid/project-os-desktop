@@ -13,6 +13,7 @@ import { isMilestoneType, spanFrom } from '../../../core/domain/link-timing';
 import { stateCategory } from '../../../core/domain/method-model';
 import { hasItemRight, itemRightNote, projectWritable } from '../../../core/domain/project-writable';
 import { schedulingOf } from '../../../core/domain/task-constraint';
+import { withPauses } from '../../../core/domain/task-pauses';
 import { calendarsForProject } from '../../../core/domain/workcal-lent';
 import { calendarFor } from '../../../core/domain/workcal-resolve';
 import { planningSpan } from '../../../core/domain/workday-spans';
@@ -84,8 +85,8 @@ async function readProject(call: CallFn, project: Project, was: ReturnType<typeo
     const plan = planSpan(def, item, from);
     if (!plan.ok || Object.keys(plan.fields).length < 2) continue;
     const who = assigneeOf(def, item);
-    const cal = now(who).calendar!;
-    const before = countWorkdays(was(who).calendar!, from.start, from.end);
+    const cal = withPauses(now(who).calendar!, item.pauses);
+    const before = countWorkdays(withPauses(was(who).calendar!, item.pauses), from.start, from.end);
     const lost = before - countWorkdays(cal, from.start, from.end);
     if (lost <= 0) continue;
     const to = spanFrom(cal, from.start, before, false);

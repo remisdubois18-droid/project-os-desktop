@@ -8,10 +8,12 @@
 import { escapeXml } from '../documents/xml';
 import { addDays, dayNumber } from '../domain/dates';
 import { frenchHolidays } from '../domain/public-holidays';
+import type { TaskPause } from '../domain/task-pauses';
 import { isWorkday, MAX_YEAR, type WorkCalendar } from '../domain/workdays';
 
 const CLOSED = 'Jour non travaillé';
 const WORKED = 'Jour travaillé';
+const PAUSED = 'Tâche interrompue';
 /** Années écrites au plus. */
 const YEARS_MAX = 30;
 
@@ -62,18 +64,34 @@ export const calendarSettingsXml = (c: MspdiCalendar): string =>
 /** Identifiant du calendrier de la ressource de rang `k`. */
 export const resourceCalendarUid = (k: number): number => k + 2;
 
-export function calendarsXml(c: MspdiCalendar, resources: readonly { name: string }[]): string {
+/** Le calendrier de l'équipe, fermé aussi pendant ces arrêts. */
+function closedDuring(c: MspdiCalendar, pauses: readonly TaskPause[]): MspdiCalendar {
+  // Une exception de l'équipe pendant l'arrêt s'efface devant lui : deux exceptions d'un même jour ne se lisent pas.
+  const rest = pauses.reduce<MspdiCalendar['exceptions']>(
+    (all, p) => all.flatMap((e) => [...(e.from < p.from ? [{ ...e, to: e.to < p.from ? e.to : addDays(p.from, -1) }] : []), ...(e.to > p.to ? [{ ...e, from: e.from > p.to ? e.from : addDays(p.to, 1) }] : [])]),
+    c.exceptions,
+  );
+  return { week: c.week, exceptions: [...rest, ...pauses.map((p) => ({ from: p.from, to: p.to, name: PAUSED, working: false }))].sort((a, b) => (a.from < b.from ? -1 : 1)) };
+}
+
+/** `paused` (D-1557) : tâches interrompues, chacune avec son calendrier, écrits après ceux des ressources. */
+export function calendarsXml(team: MspdiCalendar, resources: readonly { name: string }[], paused: readonly { name: string; pauses: readonly TaskPause[] }[] = []): string {
   // `DayType` : 1 dimanche à 7 samedi ; 0 : une période (anciennes versions), que `Exceptions` donne aussi, avec son nom.
-  const week = [6, 0, 1, 2, 3, 4, 5].map((d, k) => `<WeekDay><DayType>${k + 1}</DayType>${working(c.week[d]!)}${c.week[d] ? HOURS : ''}</WeekDay>`).join('');
-  const old = c.exceptions.map((e) => `<WeekDay><DayType>0</DayType>${working(e.working)}${period(e)}${e.working ? HOURS : ''}</WeekDay>`).join('');
-  const exceptions = c.exceptions
-    .map(
-      (e) =>
-        `<Exception><EnteredByOccurrences>0</EnteredByOccurrences>${period(e)}<Occurrences>${dayNumber(e.to) - dayNumber(e.from) + 1}</Occurrences><Name>${escapeXml(e.name)}</Name><Type>1</Type>${working(e.working)}${e.working ? HOURS : ''}</Exception>`,
-    )
-    .join('');
+  const body = (c: MspdiCalendar): string => {
+    const week = [6, 0, 1, 2, 3, 4, 5].map((d, k) => `<WeekDay><DayType>${k + 1}</DayType>${working(c.week[d]!)}${c.week[d] ? HOURS : ''}</WeekDay>`).join('');
+    const old = c.exceptions.map((e) => `<WeekDay><DayType>0</DayType>${working(e.working)}${period(e)}${e.working ? HOURS : ''}</WeekDay>`).join('');
+    const exceptions = c.exceptions
+      .map(
+        (e) =>
+          `<Exception><EnteredByOccurrences>0</EnteredByOccurrences>${period(e)}<Occurrences>${dayNumber(e.to) - dayNumber(e.from) + 1}</Occurrences><Name>${escapeXml(e.name)}</Name><Type>1</Type>${working(e.working)}${e.working ? HOURS : ''}</Exception>`,
+      )
+      .join('');
+    return `<WeekDays>${week}${old}</WeekDays>${exceptions ? `<Exceptions>${exceptions}</Exceptions>` : ''}`;
+  };
   const own = resources
     .map((r, k) => `<Calendar><UID>${resourceCalendarUid(k)}</UID><Name>${escapeXml(r.name)}</Name><IsBaseCalendar>0</IsBaseCalendar><BaseCalendarUID>1</BaseCalendarUID></Calendar>`)
     .join('');
-  return `<Calendars><Calendar><UID>1</UID><Name>Standard</Name><IsBaseCalendar>1</IsBaseCalendar><BaseCalendarUID>-1</BaseCalendarUID><WeekDays>${week}${old}</WeekDays>${exceptions ? `<Exceptions>${exceptions}</Exceptions>` : ''}</Calendar>${own}</Calendars>`;
+  const base = (uid: number, name: string, c: MspdiCalendar): string => `<Calendar><UID>${uid}</UID><Name>${escapeXml(name)}</Name><IsBaseCalendar>1</IsBaseCalendar><BaseCalendarUID>-1</BaseCalendarUID>${body(c)}</Calendar>`;
+  const ofTasks = paused.map((t, n) => base(resourceCalendarUid(resources.length + n), t.name, closedDuring(team, t.pauses))).join('');
+  return `<Calendars>${base(1, 'Standard', team)}${own}${ofTasks}</Calendars>`;
 }
