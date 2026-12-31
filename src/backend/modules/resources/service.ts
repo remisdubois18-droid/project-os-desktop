@@ -28,7 +28,7 @@ import { normalizeName } from '../../../core/domain/workcal-resolve';
 import { formatAmount, resolveFinanceConfig, roundAmount } from '../../../core/finance';
 import { NO_PEOPLE_SOURCE, PEOPLE_DIRECTORY_SERVICE, keeperOf, personResolver, type PeopleDirectory, type PeopleDirectorySource } from '../../../core/people';
 import { NO_TEAM_PEOPLE, TEAM_PEOPLE_SERVICE, type TeamPeople } from '../../../core/people/team';
-import { chooseRate, type ListedRate, NO_ASSIGNMENTS, orderSteps, stepsFit, personIdResolver, type RateStep, type RateValue, type StoredPersonCapacity, REMOVED_PERSON_LABEL, resolveParts, restOf, validateParts, type KnownPerson, type StoredPart, type StoredRate, type StoredRatesView, type WorkloadAssignments, type WorkloadPart } from '../../../core/resources';
+import { chooseRate, type ListedRate, NO_ASSIGNMENTS, orderSteps, stepsFit, personIdResolver, type RateStep, type RateValue, type StoredPersonCapacity, REMOVED_PERSON_LABEL, resolveParts, restOf, validateParts, type KnownPerson, type SharesChange, type StoredPart, type StoredRate, type StoredRatesView, type WorkloadAssignments, type WorkloadPart } from '../../../core/resources';
 import { budgetCurrencyOf, computeResourceCost, rateContextOf, type CostParts } from '../../../core/resources/cost';
 import type { WorkspaceSession } from '../../workspace/session';
 import { sha256 } from '../../util/hash';
@@ -668,41 +668,93 @@ export class ResourcesService {
       const check = validateParts(wanted, (id) => names.has(id));
       if (!check.ok) throw new PosError('VALIDATION', check.message);
       const resolve = this.resolver(dir);
-      const before = (this.partsOf(projectId, resolve).get(itemId) ?? []).map((p) => ({ name: p.personId !== null ? names.get(p.personId) ?? null : null, percent: p.percent }));
-      const after = check.parts.map((p) => ({ name: names.get(p.personId)!, percent: p.percent }));
-      const text = (list: readonly { name: string | null; percent: number }[]) => list.map(percentText);
-      // « Rien n'a changé » ne dépend pas de l'ordre des parts (reçu : celui de la saisie ; lu : par part décroissante).
-      const same = (list: readonly { name: string | null; percent: number }[]) => JSON.stringify(text(list).sort());
-      if (same(before) !== same(after)) {
-        const now = this.s.now();
-        const who = this.s.actor.name;
-        // Seules les parts qui changent sont écrites (D-539) : celle qu'un collègue change au même moment reste la sienne.
-        const wished = new Map(check.parts.map((p) => [p.personId, p.percent]));
-        for (const r of this.s.db.all<AssignmentRow>('SELECT project_id, item_id, person_id, percent FROM resources_assignments WHERE item_id = ?', itemId)) {
-          if (wished.get(r.person_id) === r.percent) wished.delete(r.person_id);
-          else if (!wished.has(r.person_id)) this.s.db.run('DELETE FROM resources_assignments WHERE item_id = ? AND person_id = ?', itemId, r.person_id);
-        }
-        for (const [personId, percent] of wished) {
-          this.s.db.run(
-            `INSERT INTO resources_assignments (project_id, item_id, person_id, percent, updated_at, updated_by) VALUES (?, ?, ?, ?, ?, ?)
-             ON CONFLICT (item_id, person_id) DO UPDATE SET percent = excluded.percent, updated_at = excluded.updated_at, updated_by = excluded.updated_by`,
-            projectId, itemId, personId, percent, now, who,
-          );
-        }
-        this.syncKnown(dir, this.resolver(dir));
-        const summary = after.length === 0 ? `Affectations de ${item.ref} retirées` : `Affectations de ${item.ref} : ${text(after).join(', ')}`;
-        // Des noms et des parts ; jamais un taux ni un coût.
-        this.s.record({
-          projectId,
-          entityKind: 'resource_assignment',
-          entityId: itemId,
-          action: 'resources.assignment_set',
-          changes: [{ field: 'assignments', before: text(before), after: text(after) }],
-          data: { ref: item.ref, title: item.title, summary },
-        });
-      }
+      if (this.writeParts(item, this.partsOf(projectId, resolve).get(itemId) ?? [], check.parts, names)) this.syncKnown(dir, this.resolver(dir));
       return ResourcesService.resourceItem(def, state, item, this.partsOf(projectId, this.resolver(dir)).get(itemId) ?? [], names);
     });
+  }
+
+  /** Écrit les parts contrôlées d'un élément et l'inscrit au journal ; faux, sans rien écrire, si elles n'ont pas changé. */
+  private writeParts(item: Item, was: readonly { personId: string | null; percent: number }[], parts: readonly StoredPart[], names: ReadonlyMap<string, string>, correlationId?: string): boolean {
+    const before = was.map((p) => ({ name: p.personId !== null ? names.get(p.personId) ?? null : null, percent: p.percent }));
+    const after = parts.map((p) => ({ name: names.get(p.personId)!, percent: p.percent }));
+    const text = (list: readonly { name: string | null; percent: number }[]) => list.map(percentText);
+    // « Rien n'a changé » ne dépend pas de l'ordre des parts (reçu : celui de la saisie ; lu : par part décroissante).
+    const same = (list: readonly { name: string | null; percent: number }[]) => JSON.stringify(text(list).sort());
+    if (same(before) === same(after)) return false;
+    const now = this.s.now();
+    const who = this.s.actor.name;
+    // Seules les parts qui changent sont écrites (D-539) : celle qu'un collègue change au même moment reste la sienne.
+    const wished = new Map(parts.map((p) => [p.personId, p.percent]));
+    for (const r of this.s.db.all<AssignmentRow>('SELECT project_id, item_id, person_id, percent FROM resources_assignments WHERE item_id = ?', item.id)) {
+      if (wished.get(r.person_id) === r.percent) wished.delete(r.person_id);
+      else if (!wished.has(r.person_id)) this.s.db.run('DELETE FROM resources_assignments WHERE item_id = ? AND person_id = ?', item.id, r.person_id);
+    }
+    for (const [personId, percent] of wished) {
+      this.s.db.run(
+        `INSERT INTO resources_assignments (project_id, item_id, person_id, percent, updated_at, updated_by) VALUES (?, ?, ?, ?, ?, ?)
+         ON CONFLICT (item_id, person_id) DO UPDATE SET percent = excluded.percent, updated_at = excluded.updated_at, updated_by = excluded.updated_by`,
+        item.projectId, item.id, personId, percent, now, who,
+      );
+    }
+    const summary = after.length === 0 ? `Affectations de ${item.ref} retirées` : `Affectations de ${item.ref} : ${text(after).join(', ')}`;
+    // Des noms et des parts ; jamais un taux ni un coût.
+    this.s.record({
+      projectId: item.projectId,
+      entityKind: 'resource_assignment',
+      entityId: item.id,
+      action: 'resources.assignment_set',
+      changes: [{ field: 'assignments', before: text(before), after: text(after) }],
+      data: { ref: item.ref, title: item.title, summary },
+      ...(correlationId ? { correlationId } : {}),
+    });
+    return true;
+  }
+
+  /** Import (D-1525) : parts de plusieurs éléments d'un projet, la liste des personnes lue une seule fois (`ItemSharesPort`). */
+  shareOut(projectId: string, wanted: ReadonlyMap<string, readonly { name: string; percent: number }[]>, correlationId: string): Map<string, SharesChange> {
+    return this.replaceShares(projectId, correlationId, ({ people }) => {
+      const idOf = new Map(people.map((p) => [normalizeName(p.name), p.id]));
+      return new Map([...wanted].map(([itemId, shares]) => {
+        const byPerson = new Map<string, number>();
+        for (const { name, percent } of shares) {
+          const id = idOf.get(normalizeName(name)) ?? '';
+          byPerson.set(id, roundAmount((byPerson.get(id) ?? 0) + percent));
+        }
+        return [itemId, { parts: [...byPerson].map(([personId, percent]) => ({ personId, percent })) }];
+      }));
+    });
+  }
+
+  /** Annulation d'un import : parts d'avant remises, là où ce sont encore celles que l'import a écrites. */
+  undoShares(projectId: string, changes: ReadonlyMap<string, SharesChange>, correlationId: string): void {
+    this.replaceShares(projectId, correlationId, (dir, resolve) => {
+      // Une personne retirée de la liste depuis ne retrouve pas sa part : elle revient au responsable.
+      const today = (parts: readonly StoredPart[]) => resolveParts(parts, resolve).flatMap((p) => (p.personId !== null && dir.people.some((x) => x.id === p.personId) ? [{ personId: p.personId, percent: p.percent }] : []));
+      return new Map([...changes].map(([itemId, c]) => [itemId, { parts: today(c.before), only: today(c.after) }]));
+    });
+  }
+
+  private replaceShares(
+    projectId: string,
+    correlationId: string,
+    wantedOf: (dir: PeopleDirectory, resolve: (personId: string) => string | null) => ReadonlyMap<string, { parts: StoredPart[]; only?: StoredPart[] }>,
+  ): Map<string, SharesChange> {
+    const dir = this.directory();
+    this.reconcile(dir);
+    const names = new Map(dir.people.map((p) => [p.id, normalizeName(p.name)]));
+    const resolve = this.resolver(dir);
+    const current = this.partsOf(projectId, resolve);
+    const key = (parts: readonly { personId: string | null; percent: number }[]) => parts.map((p) => `${p.personId} ${p.percent}`).sort().join('|');
+    const done = new Map<string, SharesChange>();
+    for (const [itemId, { parts, only }] of wantedOf(dir, resolve)) {
+      const was = current.get(itemId) ?? [];
+      if (only && key(only) !== key(was)) continue;
+      const check = validateParts(parts, (id) => names.has(id));
+      if (!check.ok) throw new PosError('VALIDATION', check.message);
+      if (this.writeParts(this.s.items.get(itemId), was, check.parts, names, correlationId)) done.set(itemId, { before: was.flatMap((p) => (p.personId !== null ? [{ personId: p.personId, percent: p.percent }] : [])), after: check.parts });
+    }
+    if (done.size) this.syncKnown(dir, this.resolver(dir));
+    return done;
   }
 
   /* ------------------------------------------------------------------------------------------ Reprise (D-278, D-539) */

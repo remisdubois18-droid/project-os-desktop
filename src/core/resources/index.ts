@@ -271,6 +271,24 @@ export interface StoredPart {
   readonly percent: number;
 }
 
+/**
+ * Partage de la charge de plusieurs éléments à la fois (import, D-1525), dans la transaction de l'appelant : la liste des personnes n'est lue qu'une fois.
+ * Le module `resources` l'inscrit sous cette clé ; sans lui, rien n'est partagé.
+ */
+export const ITEM_SHARES_SERVICE = 'resources.shares';
+/** Parts d'un élément avant et après une écriture, pour pouvoir l'annuler. */
+export interface SharesChange {
+  readonly before: readonly StoredPart[];
+  readonly after: readonly StoredPart[];
+}
+export interface ItemSharesPort {
+  /** Remplace les parts des éléments donnés ; `name` : nom exact d'une personne de la liste. Rend ce qui a changé. */
+  set(projectId: string, wanted: ReadonlyMap<string, readonly { name: string; percent: number }[]>, correlationId: string): ReadonlyMap<string, SharesChange>;
+  /** Remet les parts d'avant, sauf celles que quelqu'un a changées depuis. */
+  undo(projectId: string, changes: ReadonlyMap<string, SharesChange>, correlationId: string): void;
+}
+export const NO_ITEM_SHARES: ItemSharesPort = { set: () => new Map(), undo: () => undefined };
+
 export type PartsCheck = { ok: true; parts: StoredPart[] } | { ok: false; message: string };
 
 const NOTHING_WRITTEN = 'Rien n’est enregistré.';
