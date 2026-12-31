@@ -612,7 +612,8 @@ Function posSetAside
   ${EndIf}
 FunctionEnd
 
-; Retire de $posAside ses dossiers vides. Un fichier qui y serait encore n'est jamais effacé ici.
+; Retire de $posAside ses dossiers vides. Un fichier qui y serait encore ($posBroken) n'est jamais effacé ici, et garde sa marque : il est à
+; remettre.
 Function posTidyAside
   FileOpen $R9 $posList r
   ${Do}
@@ -624,8 +625,10 @@ Function posTidyAside
     ${EndIf}
   ${Loop}
   FileClose $R9
-  !insertmacro posMark
-  RMDir "$1"
+  ${If} $posBroken == ""
+    !insertmacro posMark
+    RMDir "$1"
+  ${EndIf}
   RMDir "$posAside"
   ClearErrors
 FunctionEnd
