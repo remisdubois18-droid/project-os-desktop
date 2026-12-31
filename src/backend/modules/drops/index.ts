@@ -31,9 +31,8 @@ function createDropHandlers(ctx: ModuleContext): Handlers<keyof DropApi & string
           const { item } = await ctx.app.call('documents.importFile', { projectId: into.projectId, typeKey: into.typeKey, title: into.title, sourcePath });
           return { fileName: file.fileName, document: { id: item.id, ref: item.ref } };
         }
-        if (into.kind === 'item') await ctx.app.call('cardfile.add', { itemId: into.itemId, sourcePath });
-        else await ctx.app.call('meetings.addAttachment', { meetingId: into.meetingId, sourcePath });
-        return { fileName: file.fileName, document: null };
+        const added = into.kind === 'item' ? await ctx.app.call('cardfile.add', { itemId: into.itemId, sourcePath }) : await ctx.app.call('meetings.addAttachment', { meetingId: into.meetingId, sourcePath });
+        return { fileName: file.fileName, document: null, ...(added.placeRemoved ? { placeRemoved: true as const } : {}) };
       } finally {
         await removeWorkDirectory(dir);
       }

@@ -44,7 +44,7 @@ it('les totaux restent entiers quand une famille est coupée', () => {
 
 it('la page lisible échappe le texte et dit ses limites', () => {
   const traces = [trace({ text: '<script>x</script> & suite', at: '2026-12-01' })];
-  const html = personTracesHtml({ name: 'Léa <b>', names: ['Léa <b>'], at: '2026-12-22T10:00:00.000Z', total: 1, groups: groupTraces(traces, 10), privateCount: 2, missing: ['1 pièce jointe <n’a> pas pu être lue'] }, 'WS');
+  const html = personTracesHtml({ name: 'Léa <b>', names: ['Léa <b>'], contacts: ['lea<b>@exemple.test'], at: '2026-12-22T10:00:00.000Z', total: 1, groups: groupTraces(traces, 10), privateCount: 2, missing: ['1 pièce jointe <n’a> pas pu être lue'] }, 'WS');
   expect(html).not.toContain('<script>');
   expect(html).not.toContain('Léa <b>');
   expect(html).toContain('01/12/2026');

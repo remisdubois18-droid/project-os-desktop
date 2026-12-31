@@ -10,6 +10,7 @@ import type { FieldValue, Item } from '../../../core/contracts/entities';
 import { toIsoDate } from '../../../core/domain/dates';
 import { findType } from '../../../core/domain/method-model';
 import { fileLink } from '../../../core/domain/link-fields';
+import { photoPlaceRemoved } from '../../../core/documents/photo-place';
 import { addOrderLines, deliveryTypes, handOver, quantityText, receiveDelivery, registerEquipment, serialList, type OrderLineDraft } from '../../../core/procurement';
 import { call, withBatch } from '../../api/client';
 import { FieldInput } from '../../components/FieldInput';
@@ -139,9 +140,11 @@ export function ReceiveDialog({ ctx, config, order, lines, onClose }: { ctx: Pro
     // Le bon se joint à la réception une fois créée : s'il ne se copie pas, la réception reste et la personne le sait.
     if (file && cfg.receipt?.fileField) {
       try {
-        const added = (await call('cardfile.add', { itemId: done.receipt.id, sourcePath: file })).files.at(-1);
+        const { files, placeRemoved } = await call('cardfile.add', { itemId: done.receipt.id, sourcePath: file });
+        const added = files.at(-1);
         const now = await call('items.get', { id: done.receipt.id });
         if (added) await call('items.update', { id: now.id, rev: now.rev, fields: { [cfg.receipt.fileField]: [fileLink(added.id, added.fileName)] } });
+        if (placeRemoved) toast.info(photoPlaceRemoved(1).trim());
       } catch {
         toast.error(`Le bon n’a pas été joint à ${done.receipt.ref}. Ajoutez-le depuis sa fiche.`);
       }

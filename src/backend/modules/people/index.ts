@@ -32,7 +32,7 @@ function createPeopleHandlers(ctx: ModuleContext): Handlers<keyof PeopleApi & st
       throw new PosError('UNSUPPORTED', 'L’export chiffré n’est pas disponible dans ce service.');
     });
   /** Pièces jointes : lues et cherchées par le module de recherche. */
-  const files = (s: WorkspaceSession) => s.service<SearchFiles>(SEARCH_FILES_PORT, () => ({ readAll: () => Promise.resolve([]), find: () => Promise.resolve({ hits: [], cut: false }) }));
+  const files = (s: WorkspaceSession) => s.service<SearchFiles>(SEARCH_FILES_PORT, () => ({ readAll: () => Promise.resolve([]), find: () => Promise.resolve({ hits: [], cut: false }), texts: () => [] }));
   const everything = (wanted: PersonWanted, max: number, exported: boolean) => {
     const s = ctx.requireSession();
     return gatherPerson(s, readPeople(s.db).people, wanted, files(s), max, exported);
@@ -60,7 +60,7 @@ function createPeopleHandlers(ctx: ModuleContext): Handlers<keyof PeopleApi & st
       const written = await port(s).encryptedExport(
         { destination: p.destination, overwrite: p.overwrite, password: p.password, what: 'L’export', example: 'C:\\Users\\vous\\Documents\\demande-d-acces.posexport', phase: 'Tout ce qui concerne une personne' },
         async () => {
-          found = await everything({ id: p.id, name: p.name }, Number.POSITIVE_INFINITY, true);
+          found = await everything({ id: p.id, name: p.name, contacts: p.contacts }, Number.POSITIVE_INFINITY, true);
           return personTracesHtml(found, s.info.name);
         },
       );

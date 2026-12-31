@@ -763,6 +763,13 @@ export class SearchService {
     return [...rows.filter((r) => this.files.text(r.sha256) === null || (this.files.text(r.sha256) === '' && this.scans.incomplete(r))), ...this.s.db.all<{ fileName: string; sha256: string }>("SELECT file_name AS fileName, sha256 FROM document_versions WHERE content_text = ''").filter((v) => this.scans.incomplete(v))].map((r) => r.fileName);
   }
 
+  /** Texte de chaque pièce jointe déjà lue (demande d'accès, D-1432). */
+  *fileTexts(): Generator<{ id: string; itemId: string; fileName: string; text: string }> {
+    for (const r of this.s.db.all<{ id: string; itemId: string; fileName: string; sha256: string }>('SELECT id, item_id AS itemId, file_name AS fileName, sha256 FROM card_files UNION ALL SELECT id, meeting_id, file_name, sha256 FROM meeting_attachments')) {
+      yield { id: r.id, itemId: r.itemId, fileName: r.fileName, text: this.files.text(r.sha256) || this.scans.text(r.sha256) };
+    }
+  }
+
   /** Fin des lectures de pièces jointes en cours (essais). */
   async filesSettled(): Promise<void> {
     await this.files.settled();

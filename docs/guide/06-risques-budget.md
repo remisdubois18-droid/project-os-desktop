@@ -1112,7 +1112,11 @@ Dépliez **Répondre à une personne qui n’est pas dans la liste…**, écrive
 
 - La fiche entière, avec son courriel ou son téléphone, quand la fiche décrit cette personne : invité, inscrit, partie prenante, fournisseur.
 - Tout ce qu’elle a dit dans une transcription, si son nom est donné à sa voix.
-- Ailleurs, le passage qui cite son nom.
+- Ailleurs, le passage qui cite son nom, son courriel ou son téléphone.
+
+**Courriels et téléphones.** Project OS cherche aussi ceux qu’il lit dans les fiches de la personne. Ils sont écrits au-dessus des résultats.
+Pour en ajouter ou en retirer, cliquez sur **Changer les courriels et téléphones…**, puis sur **Chercher de nouveau**. S’il n’y en a pas, le
+bouton est **Chercher aussi un courriel ou un téléphone…** : utile quand la personne vous a écrit.
 
 **À savoir :**
 
@@ -1120,6 +1124,8 @@ Dépliez **Répondre à une personne qui n’est pas dans la liste…**, écrive
   Un homonyme peut l’être à tort.
 - Un nom plus long peut être celui d’une autre personne : « Anne-Marie Martin » pour « Marie Martin ». Seul le passage est montré. Si c’est
   bien elle, ouvrez la fiche pour voir le reste.
+- Deux personnes peuvent partager une adresse ou un numéro : là aussi, seul le passage est montré. L’adresse d’un service, comme
+  « accueil@… », ou un contact écrit aussi sur la fiche d’une autre personne n’est cherché que si vous l’ajoutez. La fenêtre dit lesquels.
 - Le son et les images ne sont pas cherchés. La fenêtre nomme les pièces jointes qu’elle n’a pas pu lire.
 - Les sauvegardes, les fichiers déjà exportés et les documents rangés ailleurs ne sont pas cherchés non plus.
 - Vos notes privées ne vont pas dans l’export. L’écran dit combien de passages n’y sont pas : relisez-les à l’écran.

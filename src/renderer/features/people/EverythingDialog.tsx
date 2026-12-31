@@ -1,12 +1,13 @@
 /**
  * « Tout ce qui la concerne » (FDP-08, option A, D-469) : fenêtre ouverte depuis la fiche d'une personne, ou pour un nom qui n'est pas dans
  * la liste (D-1245), pour répondre à une demande d'accès. Elle montre les données trouvées par famille, dit ce que la recherche par le nom ne voit pas, écrit un export chiffré, et
- * rend la page lisible d'un export déjà fait (en clair, après l'avoir dit). Rien n'est modifié ni effacé.
+ * rend la page lisible d'un export déjà fait (en clair, après l'avoir dit). Rien n'est modifié ni effacé. D-1432 : les courriels et téléphones
+ * de ses fiches sont cherchés d'office ; un bouton permet d'en ajouter ou d'en retirer.
  */
 import { useId, useState, type FormEvent } from 'react';
 import { newPasswordBlocker, WORKSPACE_PASSWORD_MIN } from '../../../core/domain/workspace-password';
 import { portableFileName } from '../../../core/domain/archive-paths';
-import { PERSON_TRACE_LIMITS, PERSON_TRACE_REVIEW, privateNote, traceDay, type PersonTrace } from '../../../core/people/everything';
+import { contactsNote, PERSON_TRACE_LIMITS, PERSON_TRACE_REVIEW, privateNote, traceDay, type PersonTrace } from '../../../core/people/everything';
 import { call, toApiError, type ApiError } from '../../api/client';
 import { useQuery } from '../../api/hooks';
 import { MoreHelp } from '../../components/MoreHelp';
@@ -29,11 +30,14 @@ function Trace({ t }: { t: PersonTrace }) {
 
 /** `id` absent : la personne n'est pas dans la liste, son nom suffit. */
 export function EverythingDialog({ person, onClose }: { person: { id?: string; name: string }; onClose: () => void }) {
-  const wanted = person.id === undefined ? { name: person.name } : { id: person.id };
+  /** Courriels et téléphones choisis à la main ; `null` : ceux de ses fiches. */
+  const [contacts, setContacts] = useState<string[] | null>(null);
+  const [draft, setDraft] = useState<string | null>(null);
+  const wanted = { ...(person.id === undefined ? { name: person.name } : { id: person.id }), ...(contacts === null ? {} : { contacts }) };
   const id = useId();
   const toast = useToast();
   // Lue une fois à l'ouverture : la recherche parcourt tout l'espace, une modification ailleurs ne la relance pas.
-  const found = useQuery(() => call('people.everything', wanted), [person.id, person.name], () => false);
+  const found = useQuery(() => call('people.everything', wanted), [person.id, person.name, JSON.stringify(contacts)], () => false);
   const [pw, setPw] = useState('');
   const [pw2, setPw2] = useState('');
   const [openPw, setOpenPw] = useState('');
@@ -83,6 +87,12 @@ export function EverythingDialog({ person, onClose }: { person: { id?: string; n
     });
   };
 
+  const again = (e: FormEvent) => {
+    e.preventDefault();
+    setContacts((draft ?? '').split(/[;,\n]/).map((x) => x.trim()).filter(Boolean));
+    setDraft(null);
+  };
+
   const r = found.data;
   const kept = r ? privateNote(r.privateCount) : null;
   return (
@@ -102,8 +112,22 @@ export function EverythingDialog({ person, onClose }: { person: { id?: string; n
       {r && (
         <>
           <p role="status" data-people="tout-total">
-            {plural(r.total, 'donnée trouvée', 'données trouvées', 'Aucune donnée trouvée')}. Écritures cherchées : {r.names.join(' ; ')}.
+            {plural(r.total, 'donnée trouvée', 'données trouvées', 'Aucune donnée trouvée')}. Écritures cherchées : {r.names.join(' ; ')}. {contactsNote(r.contacts)}
+            {draft === null && (
+              <Button variant="ghost" onClick={() => setDraft(r.contacts.join(' ; '))}>
+                {r.contacts.length > 0 ? 'Changer les courriels et téléphones…' : 'Chercher aussi un courriel ou un téléphone…'}
+              </Button>
+            )}
           </p>
+          {draft !== null && (
+            <form onSubmit={again} className="people-form" aria-label="Courriels et téléphones à chercher">
+              <div>
+                <label htmlFor={`${id}-contacts`}>Courriels et téléphones, séparés par « ; »</label>
+                <input id={`${id}-contacts`} autoFocus maxLength={2000} value={draft} onChange={(e) => setDraft(e.target.value)} />
+              </div>
+              <Button type="submit">Chercher de nouveau</Button>
+            </form>
+          )}
           {r.missing.map((m) => (
             <p key={m} className="banner banner-warning" data-people="tout-manque">
               {m}

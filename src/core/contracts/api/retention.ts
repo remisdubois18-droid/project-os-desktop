@@ -4,9 +4,13 @@
  *
  * Rien ne s'efface tant que la personne n'a pas choisi une durée (`retention.setRule`, toujours « annoncer seulement » la première fois)
  * **puis** activé l'effacement par un second geste. Chaque réglage exige l'empreinte de l'aperçu qui vient d'être montré.
+ *
+ * D-1431 : dans un projet en cours, `retention.oldData*` montre les données personnelles qui dépassent une durée choisie par famille, réglage de
+ * l'ordinateur. Rien n'y est annoncé ni effacé sans une personne. D-1433 : `retention.exportRegister` écrit la fiche du registre.
  */
 import { z } from 'zod';
 import type { RetentionBlock, RetentionHold, RetentionMode } from '../../retention';
+import { OLD_DATA_KINDS, OLD_DATA_MONTHS, type OldDataKind, type OldDataMonths } from '../../retention/old-data';
 import { RETENTION_RULES } from '../../retention/rules';
 import { idSchema, noParams, type ModuleApi } from './common';
 
@@ -16,6 +20,8 @@ const years = z
   .int('Indiquez une durée en années entières.')
   .min(RETENTION_RULES.minYears, `La durée est d’au moins ${RETENTION_RULES.minYears} an.`)
   .max(RETENTION_RULES.maxYears, `La durée est d’au plus ${RETENTION_RULES.maxYears} ans.`);
+
+const oldKind = z.enum(OLD_DATA_KINDS);
 
 export const retentionParams = {
   /** La règle, les projets clôturés ou archivés et ce qui les attend, le dernier compte rendu non lu. Lecture seule. */
@@ -38,6 +44,16 @@ export const retentionParams = {
   'retention.eraseNow': z.strictObject({ projectId: idSchema, confirmName: z.string().min(1).max(500) }),
   /** Compte rendu lu : il quitte le bandeau. */
   'retention.reportSeen': noParams,
+  /** Durée choisie pour chaque famille, et nombre de données qui la dépassent. Lecture seule. */
+  'retention.oldData': noParams,
+  /** Règle la durée d'une famille sur cet ordinateur ; `null` : aucune. */
+  'retention.setOldData': z.strictObject({ kind: oldKind, months: z.literal(OLD_DATA_MONTHS).nullable() }),
+  /** Les données d'une famille qui dépassent sa durée, les plus anciennes d'abord. Lecture seule. */
+  'retention.oldDataList': z.strictObject({ kind: oldKind }),
+  /** Efface pour de bon les données choisies dans cette liste ; une donnée qui n'y est plus est laissée. */
+  'retention.eraseOldData': z.strictObject({ kind: oldKind, ids: z.array(idSchema).min(1).max(500) }),
+  /** Écrit en Word la fiche du registre des traitements, remplie d'après l'Espace de travail et les réglages de cet ordinateur (D-1433). */
+  'retention.exportRegister': z.strictObject({ targetPath: z.string().min(1).max(4096), overwrite: z.boolean().optional() }),
 };
 
 export interface RetentionProject {
@@ -95,6 +111,35 @@ export interface RetentionPreview {
   firstEraseOn: string | null;
 }
 
+export interface OldDataState {
+  /** `count` : `null` tant qu'aucune durée n'est choisie. */
+  kinds: { kind: OldDataKind; months: OldDataMonths | null; count: number | null }[];
+}
+
+export interface OldDataEntry {
+  id: string;
+  label: string;
+  detail: string;
+  projectId: string | null;
+  projectName: string | null;
+  /** Jour d'où part la durée. */
+  on: string;
+  /** Projet partagé avec l'équipe : l'effacement y vaut pour tous. */
+  shared: boolean;
+}
+
+export interface OldDataList {
+  total: number;
+  /** Les plus anciennes ; `total` dit combien il y en a en tout. */
+  entries: OldDataEntry[];
+}
+
+export interface OldDataErased {
+  erased: number;
+  refused: { label: string; reason: string }[];
+  state: OldDataState;
+}
+
 export interface RetentionResults {
   'retention.state': RetentionState;
   'retention.preview': RetentionPreview;
@@ -105,6 +150,12 @@ export interface RetentionResults {
   'retention.reminderShown': RetentionState;
   'retention.eraseNow': RetentionState;
   'retention.reportSeen': RetentionState;
+  'retention.oldData': OldDataState;
+  'retention.setOldData': OldDataState;
+  'retention.oldDataList': OldDataList;
+  'retention.eraseOldData': OldDataErased;
+  /** `blanks` : passages laissés à la personne. */
+  'retention.exportRegister': { path: string; replaced: boolean; blanks: number };
 }
 
 export type RetentionApi = ModuleApi<typeof retentionParams, RetentionResults>;

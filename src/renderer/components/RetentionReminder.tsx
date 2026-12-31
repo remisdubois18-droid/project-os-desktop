@@ -5,6 +5,7 @@
 import { useEffect } from 'react';
 import type { RetentionState } from '../../core/contracts/api/retention';
 import { announcedSentence, dueSentence } from '../../core/retention';
+import { oldDataSentence } from '../../core/retention/old-data';
 import { call } from '../api/client';
 import { useQuery } from '../api/hooks';
 import { useNavigation } from '../shell/navigation';
@@ -33,12 +34,13 @@ export function retentionSentence(state: RetentionState): string | null {
   return state.rule.mode === 'erase' && dates.length > 0 ? `${announcedSentence(dates)}.` : `${dueSentence(due.length)}.`;
 }
 
-/** Ligne de « Mon travail ». */
+/** Ligne de « Mon travail » : projets clos arrivés à échéance, et données qui dépassent une durée choisie (D-1431). */
 export function RetentionLine() {
   const { data } = useRetentionState();
+  const old = useQuery(() => call('retention.oldData'), [], (n) => n.some((x) => x.entityKind === 'workspace')).data;
   const nav = useNavigation();
-  const text = data ? retentionSentence(data) : null;
-  if (text === null) return null;
+  const text = [data ? retentionSentence(data) : null, old ? oldDataSentence(old.kinds) : null].filter((x) => x !== null).join(' ');
+  if (text === '') return null;
   return (
     <p className="small" role="status" data-testid="my-work-retention">
       {text}{' '}

@@ -102,6 +102,7 @@ function createMeetingsHandlers(ctx: ModuleContext): Handlers<keyof MeetingsApi 
     svc.attachDeps({
       files: ctx.files,
       call: (p) => ctx.app.call('meetings.addAttachment', p),
+      keepsPhotoPlace: () => ctx.app.settings.get().keepPhotoPlace === true,
     });
     return svc;
   };
