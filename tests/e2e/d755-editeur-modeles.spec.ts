@@ -60,7 +60,9 @@ test('composer à la souris un modèle Word, Excel et PowerPoint', async () => {
   await blocs.getByRole('button', { name: 'Tableau' }).dragTo(page.locator('.page-input p').last());
   await page.keyboard.type('Critère');
   const tableau = page.getByTestId('template-table-settings');
-  await tableau.getByRole('radio', { name: 'Violet' }).check({ force: true });
+  // Par son étiquette : le clic attend que le panneau, qui vient de paraître, soit en place.
+  await tableau.locator('label', { has: page.getByRole('radio', { name: 'Violet' }) }).click();
+  await expect(tableau.getByRole('radio', { name: 'Violet' })).toBeChecked();
   await tableau.getByLabel('Largeur de la colonne 1').fill('60');
   await page.keyboard.press('Enter');
   await donnee.dragTo(page.locator('.page-input p', { hasText: 'Premier paragraphe' }).last());
