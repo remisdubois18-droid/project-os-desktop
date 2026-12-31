@@ -6,7 +6,7 @@ import { revealCreated } from '../../components/reveal-created';
 import { SUPERSEDES_LINK_KIND } from '../../../core/decisions/follow-up';
 import { RESERVE_LINK_KIND } from '../../../core/deliverables/follow-up';
 import { DELIVERABLE_LINK_KIND } from '../../../core/documents/deliverable-item';
-import { useContext, useMemo, useRef, useState, type FormEvent, type KeyboardEvent } from 'react';
+import { useContext, useEffect, useMemo, useRef, useState, type FormEvent, type KeyboardEvent } from 'react';
 import { DEROGATE_BUTTON } from './status-texts';
 import { ItemTransitionForm } from './ItemTransitionForm';
 import { SheetJumps, statusButtonLabel } from './SheetJumps';
@@ -30,9 +30,9 @@ import { FieldInput } from '../../components/FieldInput';
 import { SectionFold } from '../../components/SectionFold';
 import { FileOwnerContext } from '../../components/FilesInput';
 import { typingRecord } from '../../components/typing-record';
-import { leaveAnswered, typingWatch } from '../../components/window-typing';
+import { leaveAnswered, leaveField, typingWatch } from '../../components/window-typing';
 import { Badge, Button, ConfirmClose, ErrorBanner, FormField, Modal, formatDateTime } from '../../components/ui';
-import { dirtyGuards, fieldsDiffer, focusField, issueTargetId, useDirtyGuard } from '../../components/leave-guard';
+import { dirtyGuards, fieldsDiffer, focusField, InSheet, issueTargetId, registerSheet, useDirtyGuard } from '../../components/leave-guard';
 import { nextRank } from '../../components/typing-ledger';
 import { ReadFailed } from '../../components/query-state';
 import { CHANGED_ELSEWHERE_TITLE, CONFLICT_INTRO, KEEP_MINE, TAKE_THEIRS, conflictLine, type ItemKey } from './item-merge';
@@ -276,6 +276,8 @@ export function RelatedItemsSection({ item, def, projectId, items, onOpenItem, o
 /** Où la personne écrit dans la fiche : le titre, puis le formulaire. */
 const ITEM_FIELDS = '#item-title, #item-form';
 
+const nothing = () => {};
+
 /** Événements lus pour la section « Historique » ; les séries de modifications y sont regroupées. */
 const ITEM_HISTORY_PAGE = 200;
 
@@ -288,7 +290,7 @@ export function ItemEditor({
   projectId,
   onClose,
   onSaved,
-  onOpenItem: openItem,
+  onOpenItem,
   onShowDecisions,
   onAddField,
   readOnly = null,
@@ -303,11 +305,11 @@ export function ItemEditor({
   projectId: string;
   onClose: () => void;
   onSaved?: (item: Item) => void;
-  /** Ouvre la fiche d'un autre objet du projet (ex. la réunion d'origine). */
+  /** Ouvre la fiche d'un autre objet du projet (ex. la réunion d'origine), à la place de celle-ci : la page la quitte d'abord (`afterLeaveSheet`). */
   onOpenItem?: (id: string) => void;
   /** Ouvre l'historique des décisions (« Étapes et jalons », ou « Fiche projet » pour une clôture) ; absent : décision nommée, sans lien. */
   onShowDecisions?: (closure: boolean) => void;
-  /** Ajoute un champ à cette fiche (D-915) ; absent : le geste n'est pas offert. La fiche est d'abord quittée. */
+  /** Ajoute un champ à cette fiche (D-915) ; absent : le geste n'est pas offert. La page quitte d'abord la fiche. */
   onAddField?: ((typeKey: string, itemId: string) => void) | undefined;
   /**
    * Audit du 2026-12-16, FUN-N28 : phrase dite en tête quand le projet est en lecture (clôturé, archivé, copie rendue) ; la fiche s'ouvre
@@ -455,13 +457,16 @@ export function ItemEditor({
   const otherTyping = () => !!engine && !!sheet.current && typingWatch.get()?.typedIn(sheet.current) === true;
   /** La personne vient d'accepter de perdre ces autres saisies : la même fermeture ne le redemande pas. */
   const othersGivenUp = useRef(false);
-  /** Fait `go`, qui ferme la fiche, seulement si aucune autre saisie n'est perdue ou si la personne l'accepte. */
-  const leaveOthers = (go: () => void) => {
+  /** Fait `go`, qui quitte la fiche, si aucune autre saisie n'est perdue ou si la personne l'accepte ; `stay` si elle préfère continuer. */
+  const leaveOthers = (go: () => void, stay: () => void = nothing) => {
     if (othersGivenUp.current || !otherTyping()) return go();
-    void typingWatch.get()!.leave(otherTyping, go);
+    let gone = false;
+    const accepted = () => {
+      gone = true;
+      go();
+    };
+    void typingWatch.get()!.leave(otherTyping, accepted).finally(() => gone || stay());
   };
-  // Ouvrir un autre élément remplace cette fiche.
-  const onOpenItem = openItem && ((id: string) => leaveOthers(() => openItem(id)));
   /** Ce qui empêche de fermer, puis les autres saisies que la fermeture perdrait aussi. */
   const exitMessage = () =>
     [
@@ -479,12 +484,12 @@ export function ItemEditor({
   const saveAndClose = async () => (engine ? engine.flush() : (await create()) !== null);
   // Fiche existante : seule une saisie que quelque chose empêche d'enregistrer est « à perdre » ; le reste part tout seul. Au verrouillage
   // de l'espace (D-481) : le champ quitté s'enregistre, et ce qui ne peut pas l'être va dans la copie proposée à la réouverture.
-  useDirtyGuard(engine ? () => engine.blocked() : dirty, canSave ? saveAndClose : undefined);
-  // Saisies qu'une section garde jusqu'à son propre bouton (« Dates imposées », commentaire ; planning-11). Ouvertes après la fiche : celles de
-  // l'écran du dessous n'en font pas partie.
+  useDirtyGuard(engine ? () => engine.blocked() : dirty, canSave ? saveAndClose : undefined, 'copy', true);
+  // Saisies qu'une section garde jusqu'à son propre bouton (« Dates imposées », commentaire ; planning-11). Ouvertes après la fiche, dans
+  // son cadre : celles de l'écran du dessous, ou de la page à côté, n'en font pas partie.
   const openedAt = useRef(0);
   openedAt.current ||= nextRank();
-  const sectionDrafts = () => dirtyGuards().filter((g) => (g.since ?? 0) > openedAt.current);
+  const sectionDrafts = () => dirtyGuards().filter((g) => g.inSheet && (g.since ?? 0) > openedAt.current);
   /** « Enregistrer et fermer » : la fiche, puis chaque section ; la première qui refuse garde la fiche ouverte et dit pourquoi. Une saisie
    * qui ne s'enregistre que par son propre bouton (commentaire) est demandée ensuite (`leaveSheet`). */
   const saveAll = async () => {
@@ -498,33 +503,47 @@ export function ItemEditor({
     const key = s?.conflicts[0]?.key ?? (s ? [...s.held.keys()][0] : undefined);
     if (key) focusField(itemControlId(key));
   };
-  const closing = useRef(false);
-  /** Ferme la fiche. Une seule question : celle des textes commencés ou, à défaut, celle des sections remplies par des boutons. */
-  const leaveSheet = (left = () => sectionDrafts().length > 0) => leaveOthers(() => (!othersGivenUp.current && !leaveAnswered() && left() ? setConfirmExit(true) : onClose()));
-  /** Fermeture demandée : la saisie du moment est d'abord enregistrée ; ce qui ne peut pas l'être (ou une création) ouvre le dialogue de sortie. */
-  const requestClose = () => {
-    if (!engine) {
-      if (!dirty) onClose();
-      else setConfirmExit(true);
-      return;
-    }
-    if (leaveAnswered()) othersGivenUp.current = true;
-    // Échap depuis un champ : on le quitte comme à la souris (une date à moitié tapée n'est lue qu'à ce moment).
-    const active = document.activeElement;
-    if (active instanceof HTMLElement && active.closest(ITEM_FIELDS)) active.blur();
-    const now = engine.snapshot();
-    if (!now.dirty && !now.failure) {
-      leaveSheet();
-      return;
-    }
-    if (closing.current) return;
-    closing.current = true;
-    void engine.flush().then((ok) => {
-      closing.current = false;
-      if (ok) leaveSheet();
-      else setConfirmExit(true);
-    });
+  /** Départ en cours : `go` quitte la fiche, `stay` dit qu'elle reste ouverte. Un seul à la fois. */
+  const exit = useRef<{ go: () => void; stay: () => void } | null>(null);
+  const endExit = (how: 'go' | 'stay') => {
+    const asked = exit.current;
+    exit.current = null;
+    othersGivenUp.current = false;
+    asked?.[how]();
   };
+  const goNow = () => endExit('go');
+  const stayHere = () => endExit('stay');
+  /** Quitte la fiche. Une seule question : celle des textes commencés ou, à défaut, celle des sections remplies par des boutons. */
+  const leaveSheet = (left = () => sectionDrafts().length > 0) => leaveOthers(() => (!othersGivenUp.current && !leaveAnswered() && left() ? setConfirmExit(true) : goNow()), stayHere);
+  const newDirtyNow = useRef(newDirty);
+  newDirtyNow.current = newDirty;
+  /**
+   * Fermeture, fiche suivante, autre élément ouvert à sa place, écran quitté : toujours le même chemin (D-1385). La saisie du moment est d'abord
+   * enregistrée ; ce qui ne peut pas l'être (ou une création) ouvre le dialogue de sortie. `given` : la personne vient de renoncer au reste.
+   */
+  const requestLeave = (go: () => void, stay: () => void = nothing, given = false) => {
+    if (exit.current) return stay();
+    exit.current = { go, stay };
+    othersGivenUp.current = given || leaveAnswered();
+    // Au clavier, on est encore dans un champ : on le quitte comme à la souris (une date à moitié tapée n'est lue qu'à ce moment).
+    leaveField(sheet.current ?? document);
+    if (!engine) return newDirtyNow.current ? setConfirmExit(true) : goNow();
+    const now = engine.snapshot();
+    if (!now.dirty && !now.failure) return leaveSheet();
+    void engine.flush().then((ok) => (ok ? leaveSheet() : setConfirmExit(true)));
+  };
+  const requestClose = () => requestLeave(onClose);
+  const latestLeave = useRef(requestLeave);
+  latestLeave.current = requestLeave;
+  useEffect(() => {
+    const release = registerSheet({ leave: (go, stay) => latestLeave.current(go, stay) });
+    return () => {
+      release();
+      // Fiche retirée pendant la question (projet supprimé) : qui attendait la réponse n'attend plus.
+      exit.current?.stay();
+      exit.current = null;
+    };
+  }, []);
 
   // Archiver (T4a) : la carte du tableau Kanban du projet, s'il y en a un.
   const kanbanView = method.definition.views.find((v) => v.kind === 'kanban');
@@ -853,7 +872,8 @@ export function ItemEditor({
 
   // Sortie (UI-02, D-478) : croix, Échap, fond, « Fermer » et « Annuler » passent par `requestClose`.
   return (
-    // V-13 : fiche où l'on écrit ; aucune en création (la fiche peut s'ouvrir par-dessus une réunion ou un document). Sans effet sur la mise en page.
+    <InSheet value={true}>
+    {/* V-13 : fiche où l'on écrit ; aucune en création (la fiche peut s'ouvrir par-dessus une réunion ou un document). Sans effet sur la mise en page. */}
     <div style={{ display: 'contents' }} {...typingRecord('item', target.mode === 'edit' ? target.itemId : null)} ref={sheet}>
     <Modal
       title={heading}
@@ -1080,7 +1100,7 @@ export function ItemEditor({
           <FormSections sections={restSections} hasError={(f) => issues.has(`fields.${f.key}`)} renderField={renderField} />
           {item && onAddField && !readOnly && (
             <p>
-              <button type="button" className="link-button" onClick={() => leaveOthers(() => onAddField(type.key, item.id))}>
+              <button type="button" className="link-button" onClick={() => onAddField(type.key, item.id)}>
                 Ajouter un champ à cette fiche…
               </button>
             </p>
@@ -1129,8 +1149,7 @@ export function ItemEditor({
               // Archiver ferme la fiche : la question vient avant le geste.
               beforeArchive={leaveOthers}
               onArchived={() => {
-                othersGivenUp.current = true;
-                requestClose();
+                requestLeave(onClose, nothing, true);
                 focusBoardFallback();
               }}
             />
@@ -1216,25 +1235,25 @@ export function ItemEditor({
         isLost={aboutFields && (!!readOnly || !!item?.deletedAt)}
         onContinue={() => {
           setConfirmExit(false);
-          othersGivenUp.current = false;
+          stayHere();
           // Une fois la fenêtre de sortie retirée : elle rend d'abord le curseur au bouton.
           if (engine) window.setTimeout(focusBlocked, 0);
         }}
         onDiscard={() => {
           setConfirmExit(false);
           engine?.abandon();
-          onClose();
+          goNow();
         }}
         onSave={
           canSaveAll
             ? () =>
                 void saveAll().then((ok) => {
                   // Échec : la fenêtre de sortie se ferme, la fiche montre l'erreur.
-                  if (!engine && ok) return onClose();
                   setConfirmExit(false);
+                  if (!ok) stayHere();
+                  else if (!engine) goNow();
                   // Ce qui sait s'enregistrer vient de l'être.
-                  if (ok) leaveSheet(() => sectionDrafts().some((g) => !g.save));
-                  else othersGivenUp.current = false;
+                  else leaveSheet(() => sectionDrafts().some((g) => !g.save));
                 })
             : undefined
         }
@@ -1242,6 +1261,7 @@ export function ItemEditor({
       />
     )}
     </div>
+    </InSheet>
   );
 }
 

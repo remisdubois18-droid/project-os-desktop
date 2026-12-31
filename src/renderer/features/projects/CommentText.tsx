@@ -6,7 +6,6 @@
 import { useContext, useMemo, useState } from 'react';
 import { textParts, type TextLink } from '../../../core/domain/text-links';
 import { itemLink } from '../../../core/ui/launch-request';
-import { afterLeaveGuards } from '../../components/leave-guard';
 import { MentionText } from '../../components/mentions';
 import { RichLinkButton } from '../../components/rich-editor/RichLinkButton';
 import { NavigationContext } from '../../shell/navigation';
@@ -20,7 +19,8 @@ function ItemLinkButton({ link }: { link: Extract<TextLink, { kind: 'item' }> })
     const found = await routeOfLink(link);
     if ('why' in found) return setWhy(found.why);
     setWhy(null);
-    afterLeaveGuards(() => navigation?.navigate(found.route));
+    // L'écran quitté, ou la fiche remplacée, pose sa question : la poser ici la ferait venir deux fois.
+    navigation?.navigate(found.route);
   };
   return (
     <>

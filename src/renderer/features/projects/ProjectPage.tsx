@@ -31,7 +31,7 @@ import { useLook } from '../../shell/looks';
 import { ViewChoice } from '../../components/view-choice';
 import { useProjectMenuSlot } from '../../shell/project-menu-slot';
 import { publishProjectNav } from './current-project-nav';
-import { afterLeaveGuards } from '../../components/leave-guard';
+import { afterLeaveGuards, afterLeaveScreen, afterLeaveSheet } from '../../components/leave-guard';
 import { MenuButton } from '../../components/Menu';
 import { analysisRenderer, documentGenerator, projectTabs } from '../registry';
 import { type DocumentGenerator, type GenerateDocumentRequest, type ProjectContext, type TabOpening } from '../types';
@@ -167,6 +167,18 @@ export function ProjectPage({
   const [actionsSlot, setActionsSlot] = useState<HTMLElement | null>(null);
   const [exportSlot, setExportSlot] = useState<HTMLElement | null>(null);
   const [editor, setEditor] = useState<EditorTarget | null>(null);
+  const sheetNow = useRef(editor);
+  sheetNow.current = editor;
+  /** Montre la fiche d'un élément, à la place de celle qui est ouverte ; `leave` la quitte d'abord. Fiche déjà ouverte : rien n'est quitté. */
+  const openSheet = useCallback((id: string, leave: (go: () => void) => void, before?: () => void) => {
+    const show = () => {
+      before?.();
+      setEditor({ mode: 'edit', itemId: id });
+    };
+    const now = sheetNow.current;
+    if (now?.mode === 'edit' && now.itemId === id) show();
+    else leave(show);
+  }, []);
   const [pendingItem, setPendingItem] = useState<string | null>(initialItemId ?? null);
   const [itemNotice, setItemNotice] = useState<string | null>(null);
   // Fenêtre de génération demandée par un onglet (D-274) : l'état vit hors du `useMemo` de `ctx` ; un autre projet la ferme.
@@ -197,9 +209,10 @@ export function ProjectPage({
             items: items.data,
             ...(unreadable?.length ? { unreadable: unreadable.length } : {}),
             moduleData: detail.data.moduleData,
-            // Contexte interne (autre fiche, création, onglet) : la saisie non enregistrée demande d'abord (UI-02).
+            // Contexte interne (autre fiche, création, onglet) : la saisie non enregistrée demande d'abord (UI-02). Une rubrique qui change
+            // laisse la fiche ouverte, avec sa saisie : seule la page est alors quittée (D-1385).
             openItem: (id) => {
-              afterLeaveGuards(() => setEditor({ mode: 'edit', itemId: id }));
+              openSheet(id, afterLeaveScreen);
             },
             // Copie partielle : aucune création n'est proposée ; la commande reste sans effet par sécurité.
             createItem:
@@ -208,7 +221,7 @@ export function ProjectPage({
                 : (typeKey, preset) => {
                     const refused = itemRightNote(detail.data!.project, detail.data!.method.definition, typeKey);
                     if (refused) return setItemNotice(refused);
-                    afterLeaveGuards(() => setEditor({ mode: 'create', typeKey, ...(preset ? { preset } : {}) }));
+                    afterLeaveScreen(() => setEditor({ mode: 'create', typeKey, ...(preset ? { preset } : {}) }));
                   },
             // Onglets propres à l'écran du projet (« Fiche projet », « Historique ») atteints aussi par leur clé (R11).
             // Tranche l3-1b : le paramètre d'ouverture est donné par l'appelant (« Préparer le rapport » : `{ reportId }`) ; un geste
@@ -223,7 +236,7 @@ export function ProjectPage({
             ...(renderAnalysis ? { renderAnalysis } : {}),
           }
         : null,
-    [detail.data, method, items.data, unreadable, generator, renderAnalysis],
+    [detail.data, method, items.data, unreadable, generator, renderAnalysis, openSheet],
   );
   // Contexte remis à l'onglet ouvert avec un paramètre d'ouverture (tranche l3-1b) ; les autres onglets reçoivent `ctx`, sans lui.
   const openedCtx = useMemo(() => (ctx && opening ? { ...ctx, opening: opening.value } : ctx), [ctx, opening]);
@@ -257,10 +270,7 @@ export function ProjectPage({
     // Projet supprimé : l'avis tient lieu de page, ni lecture ni ouverture.
     if (project.deletedAt) return;
     const open = () => {
-      afterLeaveGuards(() => {
-        openedByLink.current = true;
-        setEditor({ mode: 'edit', itemId: id });
-      });
+      openSheet(id, afterLeaveScreen, () => (openedByLink.current = true));
     };
     if (items.data.some((i) => i.id === id)) return open();
     const unavailable = () =>
@@ -276,7 +286,7 @@ export function ProjectPage({
       if (found.some((i) => i.id === id && i.projectId === project.id)) open();
       else unavailable();
     });
-  }, [pendingItem, items.data, detail.data, deletedLoader]);
+  }, [pendingItem, items.data, detail.data, deletedLoader, openSheet]);
   // Projet supprimé pendant qu'une fiche est ouverte : l'avis remplace la page, la fiche est fermée (elle ne se rouvre pas à
   // la restauration du projet) et le focus va à l'avis.
   useEffect(() => {
@@ -315,7 +325,7 @@ export function ProjectPage({
     }, 0);
   };
 
-  const showItem = useCallback((id: string) => afterLeaveGuards(() => setEditor({ mode: 'edit', itemId: id })), []);
+  const showItem = useCallback((id: string) => openSheet(id, afterLeaveSheet), [openSheet]);
   const steps = useSheetSteps({ itemId: editor?.mode === 'edit' ? editor.itemId : null, items: items.data ?? NO_ITEMS, projectId, route, open: showItem, navigate });
 
   // Lien profond arrivé pendant que la page reste montée (autre onglet du même projet) ou changement de
@@ -584,17 +594,15 @@ export function ProjectPage({
               // Créé depuis une vue réglée (D-612) : dit quand elle ne le montre pas.
               if (editor.mode === 'create' && activeView?.typeKeys.includes(saved.typeKey) && !staysInView(ctx, activeView, saved)) toast.info(addedOutsideList(1));
             }}
-            onOpenItem={(id) => {
-              afterLeaveGuards(() => setEditor({ mode: 'edit', itemId: id }));
-            }}
+            onOpenItem={showItem}
             // Tranche suites-libelles, relance 1 (R4) : décision d'une réserve reliée → historique des décisions (« Étapes et jalons »),
             // ou « Fiche projet » pour une décision de clôture (panneau de clôture).
-            onAddField={canAddSpace ? (typeKey, itemId) => afterLeaveGuards(() => {
+            onAddField={canAddSpace ? (typeKey, itemId) => afterLeaveScreen(() => {
               setEditor(null);
               setAddingField({ typeKey, itemId });
             }) : undefined}
             onShowDecisions={(closure) => {
-              afterLeaveGuards(() => {
+              afterLeaveScreen(() => {
                 closeEditor();
                 goTab(closure ? 'sheet' : 'phases');
               });
