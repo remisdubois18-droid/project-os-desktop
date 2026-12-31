@@ -91,6 +91,18 @@ describe('regroupements l’un dans l’autre', () => {
     expect(storedGroups([])).toEqual({ groupBy: 'none' });
     expect(storedGroups(['state', 'due'])).toEqual({ groupBy: 'state', groupThen: ['due'] });
   });
+  it('un champ « lien » sous un autre groupe : dans l’ordre des références, et les noms ne se lisent qu’une fois pour tous les groupes', () => {
+    const linked: MethodDefinition = { ...def, objectTypes: def.objectTypes.map((t) => (t.key === 'action' ? { ...t, fields: [...t.fields, { key: 'attend', label: 'Attend', type: 'references' as const, refType: 'action' }] } : t)) };
+    let reads = 0;
+    const targets = [10, 2, 7].map((n) => Object.defineProperty(item(n), 'title', { get: () => ((reads += 1), `Cible ${n}`) }));
+    const people = Array.from({ length: 40 }, (_, n) => `P${String(n).padStart(2, '0')}`);
+    const rows = people.map((responsable, n) => item(100 + n, { fields: { responsable, attend: n === 0 ? ['i10', 'i2', 'effacé'] : n === 1 ? [] : ['i7'] } }));
+    const groups = groupLevels({ def: linked, view, items: rows, by: ['field:responsable', 'field:attend'], today: TODAY, linkable: targets })!;
+    expect(groups.slice(0, 5).map((g) => [g.depth, g.label, refs(g.items)])).toEqual([[0, 'P00', 'A-100'], [1, 'A-2 — Cible 2', 'A-100'], [1, 'A-10 — Cible 10', 'A-100'], [0, 'P01', 'A-101'], [1, 'Sans attend', 'A-101']]);
+    expect(groups[1]!.preset).toEqual({ fields: { responsable: 'P00', attend: ['i2'] } });
+    expect(groups).toHaveLength(81);
+    expect(reads).toBe(3);
+  });
   it('un choix multiple : l’élément est sous chacun de ses choix, dans l’ordre de la méthode', () => {
     const many = { ...def, objectTypes: def.objectTypes.map((t) => (t.key === 'action' ? { ...t, fields: [...t.fields, { key: 'canaux', label: 'Canaux', type: 'multienum', options: [{ key: 'web', label: 'Site' }, { key: 'tel', label: 'Téléphone' }] }] } : t)) } as MethodDefinition;
     expect(groupChoices(many, view, false)).toContainEqual({ key: 'field:canaux', label: 'Canaux' });

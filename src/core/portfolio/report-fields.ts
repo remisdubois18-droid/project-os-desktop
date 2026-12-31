@@ -178,6 +178,8 @@ export interface ProjectFields {
 export interface ReportFieldsContext {
   choices: readonly ReportFieldChoice[];
   projects: ReadonlyMap<string, ProjectFields>;
+  /** Ce champ est-il encore dans la méthode d'un projet clôturé, que le rapport ne compte pas ? Demandé seulement pour un champ introuvable. */
+  elsewhere?: ProjectFields['has'];
 }
 export const NO_FIELDS: ReportFieldsContext = { choices: [], projects: new Map() };
 

@@ -91,14 +91,21 @@ export interface GroupListInput {
   labelsOf?: (id: string) => readonly GroupLabel[];
   /** Tous les éléments du projet : les noms des groupes d'un champ « lien » (D-733). Absent : `items`. */
   linkable?: readonly Item[] | undefined;
+  /** Garde la lecture des noms d'un champ « lien » d'un groupe à l'autre (`groupLevels`). Absent : lus à chaque appel. */
+  keepNames?: ((key: string, read: () => LinkNames) => LinkNames) | undefined;
 }
+/** Éléments qu'un champ « lien » peut désigner : leur nom, et leur place dans l'ordre des références. */
+type LinkNames = ReadonlyMap<string, { label: string; rank: number }>;
 
 /** Une tâche ajoutée dans un groupe d'un autre groupe reçoit ce que demandent les deux. */
 const bothPresets = (outer: GroupPreset | null, inner: GroupPreset | null): GroupPreset | null => outer && inner && { ...outer, ...inner, ...(outer.fields || inner.fields ? { fields: { ...outer.fields, ...inner.fields } } : {}) };
 
-/** Groupes l'un dans l'autre (D-1386), chaque parent juste avant les siens. */
-export const groupLevels = ({ by, items, ...rest }: Omit<GroupListInput, 'by'> & { by: readonly string[] }): Nested<ListGroup>[] | null =>
-  nestGroups(items, by, (list, one) => groupList({ linkable: items, ...rest, items: list, by: one }), (g) => g.items, (outer, g) => ({ ...g, preset: bothPresets(outer.preset, g.preset) }));
+/** Groupes l'un dans l'autre (D-1386), chaque parent juste avant les siens. Les noms des éléments liés ne se lisent qu'une fois par niveau, jamais par groupe. */
+export function groupLevels({ by, items, ...rest }: Omit<GroupListInput, 'by' | 'keepNames'> & { by: readonly string[] }): Nested<ListGroup>[] | null {
+  const held = new Map<string, LinkNames>();
+  const keepNames = (key: string, read: () => LinkNames) => held.get(key) ?? held.set(key, read()).get(key)!;
+  return nestGroups(items, by, (list, one) => groupList({ linkable: items, ...rest, items: list, by: one, keepNames }), (g) => g.items, (outer, g) => ({ ...g, preset: bothPresets(outer.preset, g.preset) }));
+}
 
 /** Groupes non vides, dans l'ordre de la méthode ; « Sans … » en dernier. `null` : pas de regroupement. */
 export function groupList(a: GroupListInput): ListGroup[] | null {
@@ -151,13 +158,19 @@ export function groupList(a: GroupListInput): ListGroup[] | null {
     if (field && isLinkField(field)) {
       // Lien (D-733) : un groupe par élément désigné, sous chacun s'il y en a plusieurs. Un élément supprimé ne fait pas de groupe.
       const sameKey = fieldsNamed(def, view, key);
-      const names = new Map([...sameKey.values()].filter(isLinkField).flatMap((f) => linkChoices(a.linkable ?? items, f.refType)).map((c): [string, string] => [c.id, c.label]));
-      for (const [id, label] of names) order.push({ key: id, label, preset: { fields: { [key]: field.type === 'references' ? [id] : id } } });
+      const read = (): LinkNames => {
+        const choices = new Map([...sameKey.values()].filter(isLinkField).flatMap((f) => linkChoices(a.linkable ?? items, f.refType)).map((c): [string, string] => [c.id, c.label]));
+        return new Map([...choices].map(([id, label], rank) => [id, { label, rank }]));
+      };
+      const names = a.keepNames ? a.keepNames(key, read) : read();
       keysOf = (i) => {
         const f = sameKey.get(i.typeKey);
         const ids = f && isLinkField(f) ? linkedIds(i.fields[key]).filter((id) => names.has(id)) : [];
         return ids.length > 0 ? ids : [NONE];
       };
+      // Seulement les éléments désignés ici, dans l'ordre des références.
+      const cited = [...new Set(items.flatMap(keysOf))].flatMap((id) => ((n) => (n ? [{ id, ...n }] : []))(names.get(id))).sort((x, y) => x.rank - y.rank);
+      for (const { id, label } of cited) order.push({ key: id, label, preset: { fields: { [key]: field.type === 'references' ? [id] : id } } });
       order.push({ key: NONE, label: withoutField(field.label), preset: {} });
       return grouped(order, items, keysOf);
     }
