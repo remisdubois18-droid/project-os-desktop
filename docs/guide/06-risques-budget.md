@@ -315,8 +315,8 @@ Un registre s’exporte en PDF ou en Excel, pour un comité ou pour vos archives
 **À savoir :**
 
 - Le fichier contient tout le registre, même si l’écran est filtré. Les risques clos y sont donc aussi.
-- Dans le fichier Excel des risques, décisions, changements, livrables et parties prenantes, les montants et les dates sont écrits en texte.
-  Dans les autres, ce sont de vrais nombres et de vraies dates.
+- Dans le fichier Excel, les montants, les nombres et les dates sont de vraies valeurs : ils s’additionnent et se trient. Un retard a sa
+  propre colonne.
 - Une rubrique paraît seulement si la méthode du projet la suit. Voir le [chapitre 5](05-phases-jalons.md).
 
 ## Régler les risques et le RAID dans le Studio

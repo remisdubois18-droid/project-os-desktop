@@ -168,7 +168,7 @@ function pathLengthPhrase(path: unknown, code: unknown, failingPath: unknown): s
 }
 
 /** Convertit une erreur système en erreur explicite (`PosError` inchangées). */
-function explain(e: unknown, action: string, details: Record<string, unknown>): PosError {
+export function explain(e: unknown, action: string, details: Record<string, unknown>): PosError {
   if (PosError.is(e)) return e;
   const failingPath = (e as NodeJS.ErrnoException | undefined)?.path;
   const known = fsErrorMessage(errCode(e));
@@ -1223,6 +1223,78 @@ function makeCopy(staging: string, path: string, manifest: BackupManifest, copy:
   return { id, name };
 }
 
+/** Mots d'une opération qui crée un Espace de travail : restauration, récupération (D-1403). */
+export interface PublishWords {
+  /** Marque du dossier de préparation. */
+  marker: string;
+  never: string;
+  failed: string;
+  /** Ce que contient la préparation, si elle n'a pas pu être retirée. */
+  leftover: string;
+}
+const RESTORE_WORDS: PublishWords = { marker: 'restauration', never: 'Une restauration', failed: 'La restauration a échoué', leftover: 'Le dossier de préparation de la restauration n’a pas pu être supprimé : il contient une copie des données de la sauvegarde' };
+
+/**
+ * Prépare un Espace de travail dans un dossier voisin de `target`, puis le met à sa place d'un seul geste : jamais un dossier à moitié rempli.
+ * `build` écrit tout, manifeste compris sous son nom provisoire ; un échec ou une annulation ne laisse rien.
+ */
+export async function publishWorkspace<T>(target: string, words: PublishWords, build: (staging: string) => Promise<T>): Promise<{ value: T; leftovers: string[] }> {
+  const parent = dirname(target);
+  // Restes d'une restauration interrompue brutalement, retirés avant tout refus : l'endroit déjà occupé les protégeait (D-1282). Vers la même
+  // cible, même sans marque ; vers une autre, marqués seulement.
+  const own = sweepTemps(parent, restoreTempPrefix(target), { legacyWithoutMarker: true });
+  const leftovers = [...new Set([...own.left, ...sweepTemps(parent, RESTORE_TEMP).left])];
+  if (existsSync(target)) {
+    if (!statSync(target).isDirectory()) throw new PosError('WORKSPACE_EXISTS', 'Un fichier porte déjà ce nom : choisissez un dossier vide ou un nouveau dossier.', { directory: target });
+    if (readdirSync(target).length > 0) {
+      throw new PosError(
+        'WORKSPACE_EXISTS',
+        `Le dossier choisi n’est pas vide. ${words.never} n’écrase jamais un Espace de travail ou des fichiers existants : choisissez un dossier vide ou un nouveau dossier.`,
+        { directory: target },
+      );
+    }
+  }
+  let createdRoot: string | undefined;
+  let staging: string | null = null;
+  let marked: string | null = null;
+  try {
+    createdRoot = mkdirSync(parent, { recursive: true });
+    staging = mkdtempSync(join(parent, restoreTempPrefix(target)));
+    writeMarker(staging, words.marker);
+    marked = staging;
+    const value = await build(staging);
+    mkdirSync(join(staging, FILES_DIR), { recursive: true, mode: 0o755 });
+    rmSync(join(staging, MARKER_FILE), { force: true });
+    // Le dossier ne devient un espace qu'à cet instant : le manifeste est écrit en dernier.
+    await renameWithRetry(join(staging, WORKSPACE_MANIFEST_ENTRY + PARTIAL_SUFFIX), join(staging, WORKSPACE_MANIFEST_ENTRY));
+    if (existsSync(target)) rmdirSync(target); // dossier vide vérifié ci-dessus ; rmdir échoue s'il ne l'est plus
+    await renameWithRetry(staging, target);
+    staging = null;
+    // Dite faite seulement une fois le dossier à sa place sur le disque : une coupure dans les secondes d'après l'y faisait disparaître (D-1281).
+    settleRename(parent);
+    if (createdRoot) settleRename(dirname(createdRoot));
+    return { value, leftovers };
+  } catch (e) {
+    // Préparation retirée par le contrat partagé, qui ne lève jamais (constat M1 de l'audit des retraits récursifs) :
+    // après l'extraction, elle contient les contenus du magasin en 0o400. Constaté sous Windows (recette XLSB du
+    // 2026-10-15) : le `rmSync` du processus principal d'Electron a levé EPERM sur un dossier de fichiers en lecture seule (cause déduite des sources, non exécutée : l'attribut lecture seule).
+    // Déduit du code, non exécuté sous Windows : ce `rmSync` levait ici avant `explain`, masquait le refus d'origine
+    // (empreinte, migrations, intégrité, annulation, renommage) et laissait la copie des données à côté de la cible ;
+    // `removeWorkDirectory` (fs.promises.rm, reprises bornées des refus passagers) n'a pas ce défaut d'après les sources
+    // de Node 24.21.0. Vérifié sous Linux en imitant ce refus : tests/integration/backup-restore-lecture-seule.test.ts.
+    const left = staging !== null && !(await removeWorkDirectory(staging)).removed ? staging : null;
+    // Dossiers créés par cet appel : retirés seulement si la préparation l'a été (sinon ils la contiennent), un à un et
+    // seulement vides — la personne a pu y enregistrer un fichier pendant la restauration (`removeCreatedDirectories`).
+    if (createdRoot && left === null) await removeCreatedDirectories(parent, createdRoot);
+    const explained = explain(e, words.failed, { directory: target });
+    const err = explained.code === 'INTERNAL' ? new PosError('INTERNAL', `${explained.message.replace(/\.$/, '')}. Aucun Espace de travail n’a été créé.`, explained.details) : explained;
+    // Préparation retirée : erreur d'origine rendue telle quelle ; restée : expliquée de même, suivie de l'avertissement.
+    throw left === null ? err : withLeftoverNotice(err, left, words.leftover);
+  } finally {
+    if (marked !== null) releaseTemp(marked);
+  }
+}
+
 export async function restoreArchive(
   path: string,
   directoryInput: string,
@@ -1235,29 +1307,7 @@ export async function restoreArchive(
   dbKey?: (file: WorkspaceKeyFile, archived: Uint8Array | undefined) => Uint8Array,
 ): Promise<RestoredArchive> {
   const target = resolve(directoryInput);
-  const parent = dirname(target);
-  // Restes d'une restauration interrompue brutalement, retirés avant tout refus : l'endroit déjà occupé les protégeait (D-1282). Vers la même
-  // cible, même sans marque ; vers une autre, marqués seulement.
-  const own = sweepTemps(parent, restoreTempPrefix(target), { legacyWithoutMarker: true });
-  const left = [...new Set([...own.left, ...sweepTemps(parent, RESTORE_TEMP).left])];
-  if (existsSync(target)) {
-    if (!statSync(target).isDirectory()) throw new PosError('WORKSPACE_EXISTS', 'Un fichier porte déjà ce nom : choisissez un dossier vide ou un nouveau dossier.', { directory: target });
-    if (readdirSync(target).length > 0) {
-      throw new PosError(
-        'WORKSPACE_EXISTS',
-        'Le dossier choisi n’est pas vide. Une restauration n’écrase jamais un Espace de travail ou des fichiers existants : choisissez un dossier vide ou un nouveau dossier.',
-        { directory: target },
-      );
-    }
-  }
-  let createdRoot: string | undefined;
-  let staging: string | null = null;
-  let marked: string | null = null;
-  try {
-    createdRoot = mkdirSync(parent, { recursive: true });
-    staging = mkdtempSync(join(parent, restoreTempPrefix(target)));
-    writeMarker(staging, 'restauration');
-    marked = staging;
+  const { value, leftovers } = await publishWorkspace(target, RESTORE_WORDS, async (staging) => {
     const verified = await verifyArchive(resolve(path), {
       known,
       workDir: staging,
@@ -1296,36 +1346,9 @@ export async function restoreArchive(
       preparedDb.close();
     }
     if (decrypt?.recovery && verified.dbKey) ensureOpensWithSheet(staging, workspace.id, verified.dbKey, decrypt.recovery);
-    mkdirSync(join(staging, FILES_DIR), { recursive: true, mode: 0o755 });
-    rmSync(join(staging, MARKER_FILE), { force: true });
-    // Le dossier ne devient un espace qu'à cet instant : le manifeste est écrit en dernier.
-    await renameWithRetry(join(staging, WORKSPACE_MANIFEST_ENTRY + PARTIAL_SUFFIX), join(staging, WORKSPACE_MANIFEST_ENTRY));
-    if (existsSync(target)) rmdirSync(target); // dossier vide vérifié ci-dessus ; rmdir échoue s'il ne l'est plus
-    await renameWithRetry(staging, target);
-    staging = null;
-    // Dite faite seulement une fois le dossier à sa place sur le disque : une coupure dans les secondes d'après l'y faisait disparaître (D-1281).
-    settleRename(parent);
-    if (createdRoot) settleRename(dirname(createdRoot));
-    return { directory: target, manifest, workspace, ...(left.length > 0 ? { leftovers: left } : {}), copiedFrom: copy ? { id: manifest.workspace.id, name: manifest.workspace.name } : null, documents, ...(verified.dbKey ? { dbKey: verified.dbKey } : {}) };
-  } catch (e) {
-    // Préparation retirée par le contrat partagé, qui ne lève jamais (constat M1 de l'audit des retraits récursifs) :
-    // après l'extraction, elle contient les contenus du magasin en 0o400. Constaté sous Windows (recette XLSB du
-    // 2026-10-15) : le `rmSync` du processus principal d'Electron a levé EPERM sur un dossier de fichiers en lecture seule (cause déduite des sources, non exécutée : l'attribut lecture seule).
-    // Déduit du code, non exécuté sous Windows : ce `rmSync` levait ici avant `explain`, masquait le refus d'origine
-    // (empreinte, migrations, intégrité, annulation, renommage) et laissait la copie des données à côté de la cible ;
-    // `removeWorkDirectory` (fs.promises.rm, reprises bornées des refus passagers) n'a pas ce défaut d'après les sources
-    // de Node 24.21.0. Vérifié sous Linux en imitant ce refus : tests/integration/backup-restore-lecture-seule.test.ts.
-    const left = staging !== null && !(await removeWorkDirectory(staging)).removed ? staging : null;
-    // Dossiers créés par cet appel : retirés seulement si la préparation l'a été (sinon ils la contiennent), un à un et
-    // seulement vides — la personne a pu y enregistrer un fichier pendant la restauration (`removeCreatedDirectories`).
-    if (createdRoot && left === null) await removeCreatedDirectories(parent, createdRoot);
-    const explained = explain(e, 'La restauration a échoué', { directory: target });
-    const err = explained.code === 'INTERNAL' ? new PosError('INTERNAL', `${explained.message}. Aucun Espace de travail n’a été créé.`, explained.details) : explained;
-    // Préparation retirée : erreur d'origine rendue telle quelle ; restée : expliquée de même, suivie de l'avertissement.
-    throw left === null ? err : withLeftoverNotice(err, left);
-  } finally {
-    if (marked !== null) releaseTemp(marked);
-  }
+    return { directory: target, manifest, workspace, copiedFrom: copy ? { id: manifest.workspace.id, name: manifest.workspace.name } : null, documents, ...(verified.dbKey ? { dbKey: verified.dbKey } : {}) };
+  });
+  return { ...value, ...(leftovers.length > 0 ? { leftovers } : {}) };
 }
 
 /**
@@ -1391,9 +1414,9 @@ const NOTHING_KEPT = 'Aucun fichier partiel n’a été conservé.';
  * gardés, message suivi de l'avertissement qui nomme le dossier (copie complète des données de la sauvegarde), chemin en
  * `details.leftoverDirectory`. Une annulation garde `CANCELLED` sans plus affirmer que rien n'a été conservé.
  */
-function withLeftoverNotice(err: PosError, staging: string): PosError {
+function withLeftoverNotice(err: PosError, staging: string, what: string): PosError {
   const message = err.code === 'CANCELLED' ? err.message.replace(NOTHING_KEPT, '').trim() : err.message;
-  const notice = `Le dossier de préparation de la restauration n’a pas pu être supprimé : il contient une copie des données de la sauvegarde, supprimez-le (${staging}).`;
+  const notice = `${what}, supprimez-le (${staging}).`;
   const d = err.details;
   const details = d === undefined ? { leftoverDirectory: staging } : typeof d === 'object' && d !== null && !Array.isArray(d) ? { ...d, leftoverDirectory: staging } : d;
   return new PosError(err.code, `${message} ${notice}`, details);

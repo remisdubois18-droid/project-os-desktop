@@ -136,6 +136,20 @@ gardés, chiffrés, dans l’Espace de travail. À la réouverture, un encadré 
 - Une autre personne voit seulement qu’un texte de votre part attend. Elle peut le lire, puis le supprimer, après une confirmation chaque fois.
   Le Journal note la suppression, sans le texte.
 
+### Après un arrêt brutal
+
+Coupure de courant, panne de Windows : ce que vous écriviez est gardé toutes les 5 secondes environ, chiffré, dans l’Espace de travail. À la
+réouverture, un encadré le propose :
+
+- pour un document, un schéma, une méthode, un commentaire, un formulaire, un sondage, une analyse ou un modèle, **Reprendre** remet tout en place ;
+- pour les autres écrans, **Saisie retrouvée** montre le texte à recopier.
+
+**À savoir :**
+
+- Rien n’est enregistré à votre place. Tant que vous n’avez pas répondu, la dernière version enregistrée reste la bonne.
+- Un mot de passe n’est jamais gardé, ni une réponse à un sondage anonyme.
+- Si vous quittez en choisissant de ne pas enregistrer, la copie est effacée aussi.
+
 ### Une seule personne à la fois
 
 Un Espace de travail s’ouvre sur un seul poste à la fois. S’il est resté ouvert sur un autre poste, l’accueil dit quel compte l’utilise et depuis
@@ -151,6 +165,9 @@ Project OS n’est ouverte, même dans une autre session Windows. Cochez la case
 peut-être encore ouvert** : vérifiez aussi les autres postes.
 
 Chaque reprise est inscrite au Journal.
+
+Si le message nomme un fichier qui ne vient pas de Project OS dans le dossier `.project-os.lock`, fermez Project OS sur tous vos ordinateurs. Sortez
+ensuite ce fichier de ce dossier, puis recommencez.
 
 ### Fichiers à vérifier
 
@@ -202,6 +219,25 @@ Pour un autre fichier, ou si cela échoue :
 
 1. Ne changez rien dans le dossier de l’Espace de travail, et faites-en une copie complète.
 2. À l’accueil, cliquez sur **Restaurer une sauvegarde…** et choisissez la plus récente : voir [Restaurer](#restaurer).
+
+### Récupérer une base abîmée
+
+Aucune sauvegarde, ou une sauvegarde trop ancienne ? Sous le message de l’accueil, cliquez sur **Récupérer ce qui se lit encore…**.
+
+1. Vérifiez le dossier proposé pour le nouvel Espace de travail.
+2. Cliquez sur **Récupérer**. Donnez votre mot de passe, ou votre clé de secours, s’ils sont demandés.
+3. Lisez ce qui manque, puis cliquez sur **Ouvrir l’Espace de travail récupéré**.
+
+L’application relit la base morceau par morceau. Un élément qui ne se lit plus est refait d’après son historique quand c’est possible.
+
+**À savoir :**
+
+- L’Espace de travail abîmé n’est jamais modifié. Gardez-le jusqu’à ce que vous ayez vérifié l’autre.
+- Le compte rendu nomme les projets et les éléments perdus ou refaits. Quand l’application ne peut pas savoir s’il manquait autre chose, elle le dit.
+- Une sauvegarde récente reste préférable : elle rend tout.
+- Les projets qui ont leur propre dossier y restent rangés. Ne vous servez plus de l’ancien Espace de travail.
+- En équipe, l’Espace de travail récupéré ne fait plus partie de l’équipe. Demandez un code d’invitation à un administrateur pour y revenir.
+- Si le tout début du fichier est détruit, rien ne se relit : seule une sauvegarde aide.
 
 ### Mise à jour de l’Espace de travail
 

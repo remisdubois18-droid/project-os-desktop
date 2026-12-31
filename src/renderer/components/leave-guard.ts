@@ -24,6 +24,16 @@ export interface DirtyGuard {
   onLock?: LockChoice | undefined;
   /** Rang d'ouverture du formulaire (`nextRank`) : les frappes suivantes sont à lui. */
   since?: number | undefined;
+  /** Copie que l'éditeur tient pendant l'écriture. */
+  kept?: KeptCopy | undefined;
+}
+
+/** Copie tenue par un éditeur (`useDraftCopy`). */
+export interface KeptCopy {
+  /** Elle vient d'être faite pour le verrouillage, et rien n'a changé depuis : les champs n'ont pas à être copiés. */
+  isSheltered: () => boolean;
+  /** La personne a accepté de quitter sans enregistrer : la copie part. Absent : elle attend dans l'écran. */
+  drop?: () => void;
 }
 
 /**
@@ -46,7 +56,7 @@ const lockOnly = new Set<DirtyGuard>();
 
 /** Saisies à mettre à l'abri avant un verrouillage : les formulaires modifiés, et les saisies déclarées pour lui seul. */
 export function guardsForLock(): DirtyGuard[] {
-  return [...dirtyGuards(), ...[...lockOnly].filter((g) => g.dirty())];
+  return [...dirtyGuards().filter((g) => !g.kept?.isSheltered()), ...[...lockOnly].filter((g) => g.dirty())];
 }
 
 /** Déclare une saisie pour le verrouillage seulement : la sortie de l'écran ne change pas. */
@@ -122,7 +132,11 @@ const askLeaveGuards = (canSave: boolean): Promise<boolean> => askLeaveForm(canS
 export function confirmLeaveGuards(canSave = true): Promise<boolean> {
   if (dirtyGuards().length === 0) return Promise.resolve(true);
   const sending = sendsDone();
-  return sending ? sending.then(() => dirtyGuards().length === 0 || askLeaveGuards(canSave)) : askLeaveGuards(canSave);
+  const answer = sending ? sending.then(() => dirtyGuards().length === 0 || askLeaveGuards(canSave)) : askLeaveGuards(canSave);
+  return answer.then((leaves) => {
+    if (leaves) for (const g of dirtyGuards()) g.kept?.drop?.();
+    return leaves;
+  });
 }
 
 /** Fait `go` seulement si la personne accepte de quitter (ou si rien n'est à perdre) ; sinon l'écran et la saisie restent intacts. */
@@ -149,15 +163,15 @@ export function registerDirtyGuard(guard: DirtyGuard): () => void {
  * (`setLeaveGuard` — chaque déclaration repousse la composition) et retirée au démontage. `dirty` paresseux : relu à
  * chaque consultation — une navigation juste après un enregistrement voit alors « propre » avant le re-rendu.
  */
-export function useDirtyGuard(dirty: boolean | (() => boolean), save?: (() => Promise<boolean>) | undefined, onLock: LockChoice = 'copy'): void {
+export function useDirtyGuard(dirty: boolean | (() => boolean), save?: (() => Promise<boolean>) | undefined, onLock: LockChoice = 'copy', kept?: KeptCopy): void {
   const setLeaveGuard = useContext(NavigationContext)?.setLeaveGuard;
-  const ref = useRef({ dirty, save });
-  ref.current = { dirty, save };
+  const ref = useRef({ dirty, save, kept });
+  ref.current = { dirty, save, kept };
   // Rang gardé tant que le formulaire est affiché : la garde se redéclare à chaque rendu du cadre.
   const since = useRef(0);
   since.current ||= nextRank();
   useEffect(() => {
-    const release = registerDirtyGuard({ onLock, since: since.current, dirty: () => (typeof ref.current.dirty === 'function' ? ref.current.dirty() : ref.current.dirty), get save() { return ref.current.save; } });
+    const release = registerDirtyGuard({ onLock, since: since.current, dirty: () => (typeof ref.current.dirty === 'function' ? ref.current.dirty() : ref.current.dirty), get save() { return ref.current.save; }, get kept() { return ref.current.kept; } });
     setLeaveGuard?.(() => confirmLeaveGuards());
     return () => {
       release();
@@ -277,8 +291,15 @@ export function registerGeneralClosePresenter(ask: () => void): () => void {
   };
 }
 
+/** La fermeture suit sa réponse de peu. Plus tard, la fenêtre s'était seulement cachée (arrière-plan) : un arrêt sans question n'a pas été accepté. */
+const ACCEPTED_FOR_MS = 10_000;
+let acceptedAt: number | null = null;
+/** La personne a accepté la fermeture, ou rien n'était à perdre ; faux si l'application s'arrête d'elle-même (`typing-shelter.ts`). */
+export const closeAccepted = (): boolean => acceptedAt !== null && Date.now() - acceptedAt < ACCEPTED_FOR_MS;
+
 /** Réponse à la fermeture demandée : `true` ferme la fenêtre, `false` la garde. */
 export function answerClose(close: boolean): void {
+  acceptedAt = close ? Date.now() : null;
   closeBridge()?.answer(close);
 }
 

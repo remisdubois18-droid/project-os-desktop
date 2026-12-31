@@ -57,6 +57,8 @@ const DECLARED_EXCEPTIONS = [
   // D-379 (DATA-N07) : l'effacement définitif d'un projet supprimé trouve les lignes du projet par la même classification que le
   // fichier du projet (portées déclarées des modules), sans la recopier.
   { from: 'backend/modules/trash/purge-project.ts', to: 'backend/modules/projectfile/select.ts', names: ['projectRowQueries'] },
+  // D-1403 : le compte rendu d'une récupération nomme ce qui manque avec les mêmes mots que « Tout ce qui la concerne », sans les recopier.
+  { from: 'backend/modules/backup/salvage/salvage.ts', to: 'backend/modules/people/everything-labels.ts', names: ['TABLE_WORDS'] },
   // D-485 : le dossier choisi pour un projet est signalé s'il est synchronisé par un service en ligne, par la même détection que l'Espace de
   // travail et les sauvegardes, sans la recopier.
   { from: 'backend/modules/projectfolder/service.ts', to: 'backend/modules/backup/synced-folder.ts', names: ['detectSyncedFolder'] },

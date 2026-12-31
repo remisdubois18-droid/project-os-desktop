@@ -77,7 +77,7 @@ function Ballot({ survey, onRecorded, onRefused }: { survey: Survey; onRecorded:
   };
 
   return (
-    <form className="survey-urn-form" autoComplete="off" noValidate onSubmit={(e) => void submit(e)} data-survey="bulletin">
+    <form className="survey-urn-form" autoComplete="off" noValidate onSubmit={(e) => void submit(e)} data-survey="bulletin" data-typing-private>
       <AnswerForm idPrefix="urne" questions={survey.questions} layout={survey.layout} values={values} onChange={setValues} issues={issues} disabled={busy} />
       {error && (
         <p className="banner banner-error" role="alert" data-survey="urne-erreur">
@@ -297,7 +297,7 @@ function Urn({ survey, code, nav, onClosed }: { survey: Survey; code: string; na
               Fermer l’urne (organisateur)
             </button>
           ) : (
-            <form className="survey-urn-close" autoComplete="off" onSubmit={tryClose} data-survey="urne-fermeture">
+            <form className="survey-urn-close" autoComplete="off" onSubmit={tryClose} data-survey="urne-fermeture" data-typing-private>
               <label htmlFor="survey-urn-code">Code de l’urne</label>
               <input id="survey-urn-code" ref={codeInput} type="password" autoComplete="off" value={typed} readOnly={locked} aria-disabled={locked || undefined} onChange={(e) => { setTyped(e.target.value); setWrong(false); }} aria-describedby={wrong ? 'survey-urn-code-error' : undefined} aria-invalid={wrong || undefined} />
               <button type="submit" className="btn btn-secondary btn-sm" aria-disabled={locked || undefined}>

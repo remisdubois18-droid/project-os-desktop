@@ -214,13 +214,13 @@ function typedPlacements(doc: PrintDocument, at: number[][], typed: PrintWorkboo
 }
 
 /** Largeur des colonnes selon leur plus long texte, de 10 à 50 signes : sans elle, une vraie date s'affiche « ##### ». */
-function columnWidths(doc: PrintDocument, typed: PrintWorkbookTyped): string {
+export function columnWidths(tables: readonly Pick<PrintTable, 'columns' | 'rows' | 'foot'>[], typed?: PrintWorkbookTyped): string {
   const widths: number[] = [];
   const fit = (i: number, length: number) => (widths[i] = Math.min(50, Math.max(widths[i] ?? 10, length + 2)));
-  doc.tables.forEach((t, ti) => {
+  tables.forEach((t, ti) => {
     for (const r of [t.columns, ...t.rows, ...(t.foot ? [t.foot] : [])]) t.columns.forEach((_, i) => fit(i, (r[i] ?? '').length));
     // Un montant dont la devise n'est écrite que dans son format prend sa place en plus.
-    typed.tables[ti]?.forEach((row, ri) =>
+    typed?.tables[ti]?.forEach((row, ri) =>
       row?.forEach((cell, i) => {
         const text = t.rows[ri]?.[i] ?? '';
         if (cell?.kind === 'amount' && cell.currency && !text.endsWith(cell.currency)) fit(i, text.length + 1 + cell.currency.length);
@@ -267,7 +267,7 @@ export function printWorkbook(doc: PrintDocument, sheetName?: string, typed?: Pr
       .sort((a, b) => a[0] - b[0])
       .map(([li, cols]) => `<row r="${li + 1}">${[...cols.entries()].sort((a, b) => a[0] - b[0]).map(([ci, v]) => `<c r="${columnName(ci)}${li + 1}" s="${v.style}"/>`).join('')}</row>`)
       .join('');
-    start = start.replace('<sheetData/>', `${columnWidths(doc, typed)}<sheetData>${seeded}</sheetData>`);
+    start = start.replace('<sheetData/>', `${columnWidths(doc.tables, typed)}<sheetData>${seeded}</sheetData>`);
   }
   const sheet = editSheetXml(start, { cells: [], appended: rows, cleared: [] }, { dates: typed ? new Set([TYPED_STYLE.date]) : new Set(), date1904: false });
   parts['xl/worksheets/sheet1.xml'] = sheet.xml;

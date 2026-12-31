@@ -1,6 +1,7 @@
 /**
  * Registres d'un projet en document imprimable (D-572 à D-574 ; UC-17, UC-19, UC-09) : risques, décisions, changements, livrables. Mêmes
- * calculs et mêmes mots que les écrans. Le document sert au PDF (`printHtml`) et au classeur (`printWorkbook`). Fonctions pures.
+ * calculs et mêmes mots que les écrans. Le document sert au PDF (`printHtml`) et au classeur (`printWorkbook`), où un montant, un nombre et une
+ * date sont de vraies valeurs (D-1402). Fonctions pures.
  */
 import type { RegisterKey } from '../contracts/api/documents-exports';
 import type { RiskRegister } from '../contracts/api/risks';
@@ -18,6 +19,7 @@ import { plural } from '../domain/text';
 import { formatMoney } from '../finance/format';
 import { NO_VALUE } from './dashboard-print';
 import type { PrintDocument, PrintTable } from './print-html';
+import { build, day, dueCells, dueColumns, type Cell, type ListTable, type ProjectList } from './project-lists-print';
 
 export const REGISTER_TITLES: Record<RegisterKey, string> = {
   risks: 'Registre des risques',
@@ -42,16 +44,19 @@ export const REGISTER_TITLES: Record<RegisterKey, string> = {
 };
 
 const or = (v: string | null | undefined) => (v && v.trim() ? v : NO_VALUE);
-const date = (v: string | null | undefined) => (v ? formatDateFr(v) : NO_VALUE);
-const signed = (n: number, unit: string) => `${n > 0 ? '+' : n < 0 ? '−' : ''}${unit === 'j' ? Math.abs(n) : formatMoney(Math.abs(n))} ${unit}`;
+const int = (n: number, text = String(n)): Cell => ({ text, value: { kind: 'number', value: n } });
+const money = (n: number, currency: string, text = `${formatMoney(n)} ${currency}`): Cell => ({ text, value: { kind: 'amount', value: n, currency } });
+const signed = (n: number, unit: string): Cell => {
+  const text = `${n > 0 ? '+' : n < 0 ? '−' : ''}${unit === 'j' ? Math.abs(n) : formatMoney(Math.abs(n))} ${unit}`;
+  return unit === 'j' ? int(n, text) : money(n, unit, text);
+};
 const lines = (rows: readonly (readonly [string, string | null | undefined])[]) => rows.filter(([, v]) => v && v.trim()).map(([k, v]) => `${k} : ${v}`).join('\n');
 const refs = (list: readonly { ref: string }[]) => list.map((r) => r.ref).join(', ');
 
 /** Une table par type de risque ; une colonne vide pour tous n'est pas écrite. */
-export function risksTables(registers: readonly RiskRegister[], currency: string): PrintTable[] {
+export function risksTables(registers: readonly RiskRegister[], currency: string): ListTable[] {
   return registers.map((r) => {
-    const money = (n: number | null) => (n === null ? NO_VALUE : `${formatMoney(n)} ${currency}`);
-    const columns: { label: string; value: (row: RiskRegister['rows'][number]) => string }[] = [
+    const columns: { label: string; value: (row: RiskRegister['rows'][number]) => Cell }[] = [
       { label: 'Réf.', value: (x) => x.ref },
       { label: 'Risque', value: (x) => (x.opportunity ? `${x.title} (opportunité)` : x.title) },
       { label: 'Statut', value: (x) => or(x.stateLabel) },
@@ -59,8 +64,8 @@ export function risksTables(registers: readonly RiskRegister[], currency: string
       { label: 'Impact', value: (x) => or(x.impact?.label) },
       { label: 'Niveau', value: (x) => or(x.level?.label) },
       { label: r.ownerLabel ?? 'Responsable', value: (x) => or(x.owner) },
-      { label: 'Coût ou gain', value: (x) => money(x.cost) },
-      { label: 'Délai (jours)', value: (x) => (x.delay === null ? NO_VALUE : String(x.delay)) },
+      { label: 'Coût ou gain', value: (x) => (x.cost === null ? NO_VALUE : money(x.cost, currency)) },
+      { label: 'Délai (jours)', value: (x) => (x.delay === null ? NO_VALUE : int(x.delay)) },
       ...r.treatmentColumns.map((c) => ({ label: c.label, value: (x: RiskRegister['rows'][number]) => or(x.treatment.find((t) => t.key === c.key)?.value) })),
     ];
     const kept = columns.filter((c, i) => i < 2 || r.rows.some((x) => c.value(x) !== NO_VALUE));
@@ -69,7 +74,7 @@ export function risksTables(registers: readonly RiskRegister[], currency: string
 }
 
 /** Risques d'un type que la méthode ne cote pas : référence, titre, statut, personne en charge. */
-export function plainRisksTable(def: MethodDefinition, type: ObjectTypeDef, items: readonly Item[]): PrintTable {
+export function plainRisksTable(def: MethodDefinition, type: ObjectTypeDef, items: readonly Item[]): ListTable {
   const owner = roleField(type, 'assignee');
   return {
     heading: `${type.label} (sans niveau : la méthode ne le règle pas)`,
@@ -79,18 +84,18 @@ export function plainRisksTable(def: MethodDefinition, type: ObjectTypeDef, item
 }
 
 /** `projectsOf` : registre de tous les projets, avec leur colonne (D-636). */
-export function decisionsTables(entries: readonly DecisionEntry[], today: string, count: LateCounter = calendarLate, projectsOf?: (e: DecisionEntry) => string): PrintTable[] {
+export function decisionsTables(entries: readonly DecisionEntry[], today: string, count: LateCounter = calendarLate, projectsOf?: (e: DecisionEntry) => string): ProjectList {
   const late = (e: DecisionEntry) => {
     const a = decisionAlert(e, today);
     return a?.kind === 'late' ? ` (${lateBy('en retard', decisionLate(e, today, count))})` : a?.kind === 'review' ? ' (à relire)' : '';
   };
-  return [
+  return build([
     {
       columns: ['Date', ...(projectsOf ? ['Projet'] : []), 'Réf.', 'Décision', 'Issue', 'Décideur', 'Pourquoi et suite'],
       rows: entries.map((e) => {
         const f = e.followUp;
         return [
-          date(e.date),
+          day(e.date),
           ...(projectsOf ? [or(projectsOf(e))] : []),
           or(e.ref),
           e.title,
@@ -112,10 +117,10 @@ export function decisionsTables(entries: readonly DecisionEntry[], today: string
         ];
       }),
     },
-  ];
+  ]);
 }
 
-const impact = (v: ImpactValue, unit: string) => (v.kind === 'unset' ? 'Non réglé' : v.kind === 'empty' ? 'Non chiffré' : signed(v.value, unit));
+const impact = (v: ImpactValue, unit: string): Cell => (v.kind === 'unset' ? 'Non réglé' : v.kind === 'empty' ? 'Non chiffré' : signed(v.value, unit));
 
 export interface ChangesPrintInput {
   def: MethodDefinition;
@@ -126,12 +131,14 @@ export interface ChangesPrintInput {
   currency: string;
   today: string;
   count?: LateCounter | undefined;
+  /** Classeur : un retard a sa colonne. */
+  sheet?: boolean;
 }
 
-const axis = (label: string, a: AxisEffect | null, unit: string): string[][] => (a ? [[label, signed(a.approved, unit), signed(a.pending, unit), signed(a.approved + a.pending, unit), String(a.unrated)]] : []);
+const axis = (label: string, a: AxisEffect | null, unit: string): Cell[][] => (a ? [[label, signed(a.approved, unit), signed(a.pending, unit), signed(a.approved + a.pending, unit), int(a.unrated)]] : []);
 
-export function changesTables({ def, rows, follow, effect, envelope, currency, today, count = calendarLate }: ChangesPrintInput): PrintTable[] {
-  return [
+export function changesTables({ def, rows, follow, effect, envelope, currency, today, count = calendarLate, sheet = false }: ChangesPrintInput): ProjectList {
+  return build([
     {
       heading: 'Effet des demandes',
       columns: ['', 'Accepté', 'En attente', 'Si tout est accepté', 'Demandes non chiffrées'],
@@ -147,16 +154,16 @@ export function changesTables({ def, rows, follow, effect, envelope, currency, t
             heading: 'Enveloppe du projet',
             columns: ['', 'Montant'],
             rows: [
-              ['Enveloppe actuelle', `${formatMoney(envelope.current)} ${currency}`],
+              ['Enveloppe actuelle', money(envelope.current, currency)],
               ['Hausses approuvées, pas encore reportées au budget', signed(envelope.toReport, currency)],
               ['Hausses en attente', signed(envelope.pending, currency)],
-              ['Enveloppe si tout est accepté et reporté', `${formatMoney(envelope.after)} ${currency}`],
+              ['Enveloppe si tout est accepté et reporté', money(envelope.after, currency)],
             ],
           },
         ]),
     {
       heading: 'Demandes',
-      columns: ['Réf.', 'Demande', 'Statut', 'Urgence', 'Réponse avant le', 'Qui décide', 'Coût', 'Délai', 'Actions'],
+      columns: ['Réf.', 'Demande', 'Statut', 'Urgence', ...dueColumns('Réponse avant le', sheet), 'Qui décide', 'Coût', sheet ? 'Délai (jours)' : 'Délai', 'Actions'],
       rows: rows.map((r) => {
         const f = follow.get(r.id);
         const status = changeStatusWords(def, r);
@@ -165,7 +172,7 @@ export function changesTables({ def, rows, follow, effect, envelope, currency, t
           r.title,
           status.note ? `${status.label} (${status.note})` : status.label,
           or(f?.urgency?.label),
-          f?.late ? `${date(f.due)} (${lateBy('en retard', count(f.due!, today, f.owner))})` : date(f?.due),
+          ...dueCells(f?.due, f?.late ? lateBy('en retard', count(f.due!, today, f.owner)) : null, sheet),
           or(f?.decider),
           impact(r.cost, currency),
           impact(r.delay, 'j'),
@@ -173,26 +180,26 @@ export function changesTables({ def, rows, follow, effect, envelope, currency, t
         ];
       }),
     },
-  ];
+  ]);
 }
 
-export function deliverablesTables(rows: readonly DeliverableRow[], today: string, count: LateCounter = calendarLate): PrintTable[] {
-  return [
+export function deliverablesTables(rows: readonly DeliverableRow[], today: string, count: LateCounter = calendarLate, sheet = false): ProjectList {
+  return build([
     {
-      columns: ['Réf.', 'Livrable', 'Produit par', 'Qui valide', 'Échéance', 'Statut', 'Critères de validation', 'Documents', 'Réserves'],
+      columns: ['Réf.', 'Livrable', 'Produit par', 'Qui valide', ...dueColumns('Échéance', sheet), 'Statut', 'Critères de validation', 'Documents', 'Réserves'],
       rows: rows.map((r) => [
         r.ref,
         r.title,
         or(r.owner),
         or(r.acceptor),
-        r.late > 0 ? `${date(r.due)} (${lateBy('en retard', count(r.due!, today, r.owner))})` : date(r.due),
+        ...dueCells(r.due, r.late > 0 ? lateBy('en retard', count(r.due!, today, r.owner)) : null, sheet),
         r.stateLabel,
         or(r.criteria),
         or(refs(r.documents)),
         or(r.reserves.map((x) => `${x.ref} ${x.title} (${x.done ? 'levée' : 'à lever'})`).join('\n')),
       ]),
     },
-  ];
+  ]);
 }
 
 /** Phrase de situation d'un suivi des livrables. */

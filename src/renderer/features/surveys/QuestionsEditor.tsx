@@ -21,6 +21,7 @@ import {
 } from '../../../core/surveys';
 import { Button, formatDateTime } from '../../components/ui';
 import { askConfirm } from '../../components/confirm-dialog';
+import { DraftNotKept, ownCopy, useDraftCopy } from '../../components/draft-copy';
 import { useDirtyGuard } from '../../components/leave-guard';
 import { QuestionList } from '../../components/forms/QuestionList';
 import { SurveyPreview } from '../../components/forms/SurveyPreview';
@@ -120,6 +121,11 @@ function QuestionsEditor({ values, shared, onChange, problems, dirty, busy, undo
   );
 }
 
+export interface ResumedSurvey {
+  id: string;
+  values: SurveyDefinition;
+}
+
 export function DraftPanel({
   survey,
   shared,
@@ -129,6 +135,7 @@ export function DraftPanel({
   onOpen,
   onKeepAsNew,
   onTyping,
+  resumed,
   children,
 }: {
   survey: Survey;
@@ -139,9 +146,12 @@ export function DraftPanel({
   /** Enregistre `values` à la place de `base` ; `null` : refusé, l'écran le dit. */
   onSave: (base: Survey, values: SurveyDefinition) => Promise<Survey | null>;
   onOpen: (survey: Survey) => Promise<unknown>;
-  onKeepAsNew: (values: SurveyDefinition) => Promise<unknown>;
+  /** Vrai : le nouveau sondage est créé. */
+  onKeepAsNew: (values: SurveyDefinition) => Promise<boolean>;
   /** Saisie non enregistrée, ou non : l'écran garde ce panneau même si le sondage cesse d'être un brouillon. */
   onTyping: (typing: boolean) => void;
+  /** Brouillon gardé avant un arrêt, que la personne vient de reprendre. */
+  resumed: ResumedSurvey | null;
   /** Autres gestes, à côté de « Ouvrir le sondage ». */
   children: ReactNode;
 }) {
@@ -151,6 +161,13 @@ export function DraftPanel({
   const [opening, setOpening] = useState(false);
   const [shown, setShown] = useState<Questionnaire | null>(null);
   const { dirty, values, other } = draft;
+  const copy = useDraftCopy({ kind: 'survey', subjectId: survey.id, baseVersion: draft.base.rev, dirty, stamp: values, adopted: resumed?.id, dropOnExit: true, read: () => JSON.stringify(values) });
+  // Pendant le rendu : l'écran qui retient ce panneau ne doit pas le voir un instant sans saisie.
+  const [taken, setTaken] = useState<ResumedSurvey | null>(null);
+  if (resumed && resumed !== taken) {
+    setTaken(resumed);
+    draft.resume(resumed.values);
+  }
   const passed = survey.state !== 'draft';
   const waiting = dirty && (passed || other !== null);
 
@@ -174,7 +191,7 @@ export function DraftPanel({
     if (saved) toast.success('Brouillon enregistré');
     return saved !== null;
   };
-  useDirtyGuard(dirty, save, 'save');
+  useDirtyGuard(dirty, save, 'save', copy);
   useEffect(() => onTyping(dirty), [dirty, onTyping]);
 
   const open = async () => {
@@ -188,7 +205,7 @@ export function DraftPanel({
   const preview = () => setShown(checked()?.questionnaire ?? null);
   const keepAsNew = async () => {
     const ready = checked();
-    if (ready) await onKeepAsNew(ready);
+    if (ready && (await onKeepAsNew(ready))) copy.drop();
   };
 
   return (
@@ -214,9 +231,10 @@ export function DraftPanel({
           </p>
         </div>
       )}
-      <fieldset className="survey-draft" disabled={!writable || opening} aria-label="Questionnaire">
+      <fieldset className="survey-draft" disabled={!writable || opening} aria-label="Questionnaire" {...ownCopy(copy)}>
         <QuestionsEditor values={values} shared={shared} onChange={draft.change} problems={problems} dirty={dirty} busy={busy || waiting} undo={<UndoButtons history={draft.history} onStep={step} disabled={busy || waiting} />} onSave={() => void save()} />
       </fieldset>
+      <DraftNotKept copy={copy} />
       <p className="survey-actions">
         <Button variant="primary" disabled={busy || opening || waiting || !writable} onClick={() => void open()}>
           Ouvrir le sondage
