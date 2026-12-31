@@ -25,6 +25,15 @@ export function sansVraiesFrappes(): string | null {
   return 'vraies frappes : Windows, ou Linux avec xdotool';
 }
 
+/** Relit `vrai` dans la page jusqu'à ce qu'il le soit. `waitForFunction` relirait ce texte depuis la page, dont la politique de sécurité l'interdit. */
+async function devient(page: Page, vrai: string, ms: number): Promise<boolean> {
+  for (const fin = Date.now() + ms; ; ) {
+    if (await page.evaluate(`!!(${vrai})`)) return true;
+    if (Date.now() > fin) return false;
+    await new Promise((r) => setTimeout(r, 50));
+  }
+}
+
 /** Met la fenêtre de l'application au premier plan. */
 async function devant(app: ElectronApplication, page: Page): Promise<void> {
   await app.evaluate(({ app: a, BrowserWindow }) => {
@@ -41,7 +50,7 @@ async function devant(app: ElectronApplication, page: Page): Promise<void> {
     if (ids.length === 0) throw new Error(`Fenêtre de l’application introuvable (${pid})`);
     execFileSync('xdotool', ['windowfocus', '--sync', ids.at(-1)!]);
   }
-  await page.waitForFunction('document.hasFocus()', undefined, { timeout: 10_000 });
+  if (!(await devient(page, 'document.hasFocus()', 10_000))) throw new Error('La fenêtre de l’application ne prend pas le clavier.');
 }
 
 /**
@@ -53,9 +62,8 @@ export async function fenetreActive(app: ElectronApplication, page: Page): Promi
     await devant(app, page);
     await page.evaluate(`window.__maj = false; window.addEventListener('keyup', (e) => { if (e.key === 'Shift') window.__maj = true; }, { capture: true, once: true })`);
     frapper('Shift');
-    const refus = await page.waitForFunction('window.__maj', undefined, { timeout: 5_000 }).then(() => null, (e: Error) => e.message);
-    if (refus === null) return;
-    if (essai === 3) throw new Error(`La fenêtre de l’application ne reçoit pas les vraies frappes : ${refus}`);
+    if (await devient(page, 'window.__maj', 5_000)) return;
+    if (essai === 3) throw new Error('La fenêtre de l’application ne reçoit pas les vraies frappes.');
   }
 }
 
