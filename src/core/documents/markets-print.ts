@@ -14,10 +14,10 @@ export interface MarketsPrintLine {
   contract: MarketRow;
 }
 
-/** Une devise par colonne à part : les montants gardent celle de leur projet, et le classeur les additionne sans se tromper. */
+/** Chaque montant porte la devise de son projet dans son format (D-1414) ; la colonne « Devise » reste, pour filtrer et additionner sans se tromper. */
 export function marketsPrintDocument({ lines, directory, today, footer }: { lines: readonly MarketsPrintLine[]; directory: SupplierDirectory; today: string; footer: string }): { doc: PrintDocument; typed: PrintWorkbookTyped } {
   const amounts = (c: MarketRow) => [c.current, c.ordered, c.invoiced, c.remaining];
-  const amount = (value: number | null): PrintWorkbookCell | null => (value === null ? null : { kind: 'number', value });
+  const amount = (value: number | null, currency: string): PrintWorkbookCell | null => (value === null ? null : { kind: 'amount', value, currency });
   const date = (value: string | null): PrintWorkbookCell | null => (value === null ? null : { kind: 'date', value });
   const totals = marketTotals(lines);
   return {
@@ -52,8 +52,8 @@ export function marketsPrintDocument({ lines, directory, today, footer }: { line
     typed: {
       currency: '',
       tables: [
-        lines.map(({ contract: c }) => [null, null, null, null, null, ...amounts(c).map(amount), null, date(c.end), date(c.noticeDeadline), { kind: 'number', value: c.alerts }]),
-        totals.map((t) => [null, amount(t.current), amount(t.ordered), amount(t.invoiced)]),
+        lines.map(({ contract: c, currency }) => [null, null, null, null, null, ...amounts(c).map((v) => amount(v, currency)), null, date(c.end), date(c.noticeDeadline), { kind: 'number', value: c.alerts }]),
+        totals.map((t) => [null, amount(t.current, t.currency), amount(t.ordered, t.currency), amount(t.invoiced, t.currency)]),
       ],
     },
   };

@@ -3,6 +3,7 @@ import { describe, expect, it } from 'vitest';
 import type { ProcurementSummary } from '../../src/core/contracts/api/procurement';
 import { suppliersParams, type SupplierCard } from '../../src/core/contracts/api/suppliers';
 import { marketsPrintDocument } from '../../src/core/documents/markets-print';
+import { printWorkbook } from '../../src/core/documents/print-workbook';
 import { cleanOtherNames, mergedSupplier, SupplierDirectory, supplierTwins } from '../../src/core/suppliers';
 import { marketTotals, projectMarkets, supplierLines, type MarketProject } from '../../src/core/suppliers/markets';
 
@@ -100,8 +101,18 @@ describe('D-787, marchés et fournisseurs de tous les projets', () => {
     expect(marketTotals(lines).map((t) => [t.currency, t.current])).toEqual([['€', 1000], ['CHF', 1000]]);
     const { doc, typed } = marketsPrintDocument({ lines, directory: new SupplierDirectory([fiche('x', 'NORD')]), today: '2027-01-10', footer: '' });
     expect(doc.tables[0]!.rows[0]).toEqual(['Un', 'MC-1', 'Entretien', 'NORD', 'En cours', '1 000,00', '300,00', '100,00', '700,00', '€', '31/03/2027', '—', '2'].map((v) => (v === '1 000,00' ? expect.stringMatching(/^1\s000,00$/) : v)));
-    expect(typed.tables[0]![0]![5]).toEqual({ kind: 'number', value: 1000 });
+    expect(typed.tables[0]![0]![5]).toEqual({ kind: 'amount', value: 1000, currency: '€' });
+    expect(typed.tables[1]!.map((r) => r![1])).toEqual([{ kind: 'amount', value: 1000, currency: '€' }, { kind: 'amount', value: 1000, currency: 'CHF' }]);
     expect(typed.tables[0]![0]![10]).toEqual({ kind: 'date', value: '2027-03-31' });
     for (const [i, t] of doc.tables.entries()) for (const [j, row] of t.rows.entries()) expect(typed.tables[i]![j]).toHaveLength(row.length);
+  });
+  it('le classeur affiche chaque montant avec sa devise, dans une colonne assez large (D-1414)', () => {
+    const lines = [projet('p1', 'Un', '€ HT'), projet('p2', 'Deux', 'CHF')].flatMap(({ project, markets }) => markets.contracts.map((contract) => ({ project, currency: markets.currency, contract: { ...contract, current: 1234567.5 } })));
+    const { doc, typed } = marketsPrintDocument({ lines, directory: new SupplierDirectory([]), today: '2027-01-10', footer: '' });
+    const part = (name: string) => printWorkbook(doc, undefined, typed).parts.find((x) => x.name === name)!.text;
+    const formats = [...part('xl/styles.xml').matchAll(/<numFmt numFmtId="(\d+)" formatCode="([^"]+)"/g)].map((m) => m[2]);
+    expect(formats).toEqual(expect.arrayContaining(['#,##0.00\\ &quot;€ HT&quot;', '#,##0.00\\ &quot;CHF&quot;']));
+    const width = Number(/<col min="6" max="6" width="([\d.]+)"/.exec(part('xl/worksheets/sheet1.xml'))![1]);
+    expect(width).toBeGreaterThanOrEqual('1 234 567,50 € HT'.length);
   });
 });
