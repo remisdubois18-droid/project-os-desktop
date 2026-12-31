@@ -12,6 +12,8 @@ import { rubrique } from './helpers/espaces';
 const WEEK = 7 * 86_400_000;
 
 test('un rapport se dépose tout seul, un échec se lit dans les rappels', async () => {
+  // Comme accord-envoi : l'application installée ignore les aiguillages d'essai. Sous Windows, ce parcours se joue sur les sources (e2e-sources).
+  test.skip(!!process.env.PROJECT_OS_E2E_EXECUTABLE, 'application installée : l’horloge des essais ne peut pas y être décalée (aiguillage d’essai ignoré)');
   test.setTimeout(180_000);
   const s = sandbox();
   const clock = join(s.root, 'horloge');
