@@ -52,7 +52,7 @@ describe('composition du tableau de bord', () => {
       'Blocages',
       'En retard',
       'À venir',
-      'Décisions attendues',
+      'Décisions à prendre',
       'Prochaine réunion',
       'Prochain jalon',
       'Prochaine action',

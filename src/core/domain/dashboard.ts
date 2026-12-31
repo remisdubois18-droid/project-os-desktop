@@ -18,7 +18,7 @@ export const BUILTIN_CARD_LABELS: Record<DashboardBuiltinCard, string> = {
   retards: 'En retard',
   'a-venir': 'À venir',
   blocages: 'Blocages',
-  decisions: 'Décisions attendues',
+  decisions: 'Décisions à prendre',
   alertes: 'À vérifier',
   propositions: 'Propositions à valider',
   activite: 'Dernières modifications',

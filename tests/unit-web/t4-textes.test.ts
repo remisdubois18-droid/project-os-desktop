@@ -56,7 +56,7 @@ describe('Journal', () => {
   it('chaque action d’archive a un libellé lisible : ni titre, ni code brut', () => {
     for (const action of ['board.cardArchived', 'board.cardRestored']) {
       const text = journalActionText(action, 'board');
-      expect(text).not.toBe(action);
+      expect(text).not.toBe('Autre changement');
       expect(text).not.toMatch(/board\./);
     }
     expect(journalActionText('board.cardArchived', 'board')).toBe('Carte archivée du tableau');

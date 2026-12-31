@@ -23,7 +23,8 @@ function sources(dir: string, out: string[] = []): string[] {
 describe('NOV-02 — fiches fidèles à l’application', () => {
   it('chaque libellé d’écran cité entre « » existe dans l’application (sauf les exemples)', () => {
     const corpus = [...sources('src/renderer'), ...sources('src/core')].join('\n').replace(/[’']/g, '’');
-    const examples = new Set(['Comité de suivi', 'Moi', 'Faire une copie de sécurité']);
+    // « Voir … de plus » : le bouton porte un nombre à la place des points (`tests/unit-web/d1435-chemins-du-guide.test.ts`).
+    const examples = new Set(['Comité de suivi', 'Moi', 'Faire une copie de sécurité', 'Voir … de plus']);
     const missing: string[] = [];
     for (const t of HOW_TO)
       for (const s of t.steps)

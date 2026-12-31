@@ -113,7 +113,7 @@ Quand vous changez d’affichage, vous restez à la même période.
 | Ce que vous voyez | Ce que cela veut dire |
 |---|---|
 | Une pastille | Un élément, au jour de son échéance. Le trait à gauche a la couleur de son type, donnée par la légende en haut. |
-| Une barre sur plusieurs jours | Un élément, de son début à son échéance. La pastille est au bout. |
+| Une barre sur plusieurs jours | Un élément, de son début à son échéance |
 | Le mot **Jalon** | Un jalon, par exemple une mise en production |
 | Du rouge et une main | Un élément bloqué, même s’il est aussi en retard |
 | Du jaune | Un retard, avec son nombre de jours |
@@ -201,7 +201,8 @@ Cliquez alors **Repousser les suivantes** :
 
 Le Gantt montre ce qui s’enchaîne et ce qui décide de la date de fin. Vous y changez les dates, les durées et les liens.
 
-Pour l’ouvrir, cliquez **Gantt**, en haut à droite du Planning. Il s’ouvre sur aujourd’hui.
+Pour l’ouvrir, cliquez **Gantt**, en haut à droite du Planning. Il s’ouvre sur aujourd’hui. Si toutes les tâches sont
+à venir, il commence à la première.
 Un tableau donne une ligne par élément. À droite, des barres montrent les dates.
 
 ![Un Gantt : tâches liées, chemin critique, retard, marges et jalon](images/img-gantt.webp)
@@ -258,8 +259,8 @@ C’est la façon la plus rapide de corriger une date.
 | Les initiales | Vous choisissez la personne en charge. |
 | **Prédécesseurs** | Les tâches attendues changent (voir « Taper les prédécesseurs », plus bas). |
 
-Une colonne manque, par exemple **Durée** ou **%** ? Tirez vers la droite le trait entre le tableau et les barres.
-Au clavier, placez-vous sur ce trait, puis utilisez **←** et **→**.
+Une colonne manque, par exemple **Durée** ou **%** ? Cochez-la dans **Colonnes…**, au-dessus du tableau. Si vous n’avez encore choisi aucune
+colonne, vous pouvez aussi tirer vers la droite le trait entre le tableau et les barres. Au clavier, placez-vous sur ce trait, puis utilisez **←** et **→**.
 
 Cliquez le titre d’une ligne pour ouvrir la fiche.
 
@@ -280,7 +281,8 @@ Le planning se compte en demi-journées. Dans la colonne **Durée**, tapez par e
 | `1,5` ou `12 h` | un jour et demi |
 | `5 h` | un jour : une demi-journée vaut 4 heures, le reste est arrondi au-dessus |
 
-Une tâche qui attend une matinée de travail commence alors l’après-midi du même jour, au lieu du lendemain.
+Une tâche qui attend une matinée de travail peut alors commencer l’après-midi du même jour, au lieu du lendemain. Pour l’avancer, cliquez sur
+**Recalculer le planning…**, puis choisissez **Les avancer aussi** ([plus bas](#recalculer-le-planning)).
 
 - Sur le diagramme, la barre est à moitié vide du côté libre. Dans le tableau, passez la souris sur une date : **Commence l’après-midi** ou **Finit à midi** s’affiche.
 - Pour choisir vous-même, ouvrez la fiche, puis **Imposer une date…** : cochez **Commence l’après-midi** ou **Finit à midi**.
@@ -315,7 +317,7 @@ La quantité de travail reste la même : la fin recule d’autant de jours de tr
 
 - **À la souris** : glissez la barre pour la déplacer. Tirez son bord droit pour l’allonger ou la raccourcir.
 - **Au clavier**, sur un élément de la liste sous le diagramme : **Alt + →** ou **Alt + ←** le déplace d’un jour de travail.
-  **Alt + Maj + →** ou **Alt + Maj + ←** l’allonge ou le raccourcit d’un jour.
+  **Alt + Maj + →** ou **Alt + Maj + ←** l’allonge ou le raccourcit d’un jour. **Alt + ↑** ou **Alt + ↓** monte ou descend sa ligne.
 
 La barre se pose toujours sur un jour de travail de la personne en charge, sinon de l’équipe.
 Une phrase confirme les nouvelles dates. **Annuler**, en bas du diagramme, remet les anciennes. **Rétablir** refait ce que vous venez d’annuler.
@@ -343,7 +345,7 @@ Les lignes du tableau se rangent comme vous voulez. L’ordre est le même pour 
 1. Tirez le nom d’une tâche avec la souris.
 2. Déposez-le entre deux lignes, là où un trait apparaît. Déposé sur une ligne, il en devient un sous-élément.
 
-Sans la souris, cochez la case devant le nom : quatre boutons montent la ligne, la descendent, la mettent sous celle du dessus ou la remontent d’un
+Sans la souris, utilisez **Alt + ↑** et **Alt + ↓** dans la liste sous le diagramme. Ou cochez la case devant le nom : quatre boutons montent la ligne, la descendent, la mettent sous celle du dessus ou la remontent d’un
 niveau. Un parent emmène ses sous-éléments. **Annuler** remet tout en place.
 
 ### Relier deux tâches
@@ -974,7 +976,7 @@ Le sprint en cours est choisi au départ. **Sprint du burndown** permet d’en p
 Pour vos propres méthodes, ce réglage se fait une fois, dans le Studio (voir le [chapitre 3](03-methodes-studio.md)).
 
 1. Ouvrez un brouillon de la méthode, puis **Réglages avancés**.
-2. Dans l’onglet **Types d’éléments**, dépliez **Suivi agile (sprints et points)**.
+2. Dans l’onglet **Types d’éléments**, dépliez en bas **Ajouts prêts à l’emploi et réglages des modules**, puis **Suivi agile (sprints et points)**.
 3. Choisissez le type qui représente le sprint. Il lui faut un début, une fin et des statuts.
 4. Choisissez le type qui porte les points, son champ de points et le champ qui le relie au sprint.
 5. Vérifiez l’unité et le nombre de sprints de la moyenne. Les valeurs proposées sont des exemples.

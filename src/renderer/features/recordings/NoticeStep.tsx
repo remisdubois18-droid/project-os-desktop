@@ -35,7 +35,7 @@ export function NoticeSummary({ notice, duration }: { notice: RecordingNotice; d
       </dl>
       {missing.length > 0 && (
         <p className="small transcription-warning" role="note" data-notice-missing>
-          Cette notice ne dit pas encore : {missing.map((k) => NOTICE_FIELD_LABELS[k].toLowerCase()).join(', ')}. Un texte est proposé dans la rubrique « Enregistrements », « Réglages : notice et conservation ».
+          Cette notice ne dit pas encore : {missing.map((k) => NOTICE_FIELD_LABELS[k].toLowerCase()).join(', ')}. Un texte est proposé dans Portefeuille, Réunions, affichage « Enregistrements », sous « Réglages : notice et conservation ».
         </p>
       )}
     </>

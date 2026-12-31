@@ -76,7 +76,7 @@ export const HOW_TO: readonly HowTo[] = [
     entry: 'shell:projects',
     steps: [
       'Ouvrez la fiche d’une tâche, partie « Temps passé ». « Démarrer le minuteur » compte pour vous, « Ajouter un temps » écrit une durée.',
-      'Pour toute une semaine, ouvrez le projet, volet « Tâches », rubrique « Temps ».',
+      'Pour toute une semaine, ouvrez le projet, volet « Tâches », rubrique « Temps », au besoin sous « Voir … de plus ».',
       'Si la rubrique manque, cliquez « Ajouter une rubrique… », sous le menu du projet, et cochez « Temps et charge ».',
     ],
   },
@@ -89,7 +89,7 @@ export const HOW_TO: readonly HowTo[] = [
       'Ouvrez le projet, volet « Fiche projet », puis cliquez « Clôture », en haut.',
       'Cliquez « Clôturer le projet… » et donnez la décision. Le projet se lit encore, mais ne se modifie plus.',
       'Une fois le projet clôturé, « Archiver » paraît au même endroit : il le retire des listes courantes.',
-      'Pour le supprimer, cliquez « Suppression », en haut de la « Fiche projet », puis « Supprimer le projet… ».',
+      'Pour le supprimer, cliquez « Suppression », à côté de « Aller à », en haut de la « Fiche projet », puis « Supprimer le projet… ».',
     ],
   },
   {
@@ -396,7 +396,7 @@ export const HOW_TO: readonly HowTo[] = [
     words: 'automatisme automatiser automatique automatisation regle declencher modele repeter',
     entry: 'shell:projects',
     steps: [
-      'Ouvrez le projet, volet « Fiche projet », rubrique « Automatismes ».',
+      'Ouvrez le projet, volet « Fiche projet », rubrique « Automatismes », au besoin sous « Voir … de plus ».',
       'Choisissez une phrase sous « Modèles prêts », ou cliquez « Nouvel automatisme ».',
       'Dites quand il agit et ce qu’il fait, puis enregistrez.',
       'Chaque passage est écrit dans la rubrique et dans l’historique de l’élément. Annuler votre geste défait aussi ce que l’automatisme avait fait.',

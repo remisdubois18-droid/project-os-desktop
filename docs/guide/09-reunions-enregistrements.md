@@ -769,8 +769,8 @@ Pour un courriel :
 
 **À savoir :**
 
-- La phrase type se règle pour le projet dans la rubrique **Communications**, sous **Texte d’envoi des comptes rendus**. Pour tout
-  l’Espace de travail, elle se règle dans la page **Connecteurs**.
+- La phrase type se règle pour le projet dans la rubrique **Communications** (au besoin sous **Voir … de plus**), sous **Texte d’envoi des comptes
+  rendus**. Pour tout l’Espace de travail, elle se règle dans la page **Connecteurs**.
 - Les courriels joignent le fichier simple, en page web, en Word ou en PDF, sans modèle de l’organisation.
 - Tout en bas, la liste **Envois** garde la trace des courriels et des invitations. **Reprendre ces destinataires** réutilise la
   même liste.
@@ -976,7 +976,8 @@ Fixez une durée pour le son et pour les transcriptions. Tant que vous n’avez 
 enregistrée. Il est aussi dans **Portefeuille**, **Réunions**, affichage **Enregistrements**. Il ne vous empêche pas d’enregistrer.
 
 1. Choisissez **6 mois après le compte rendu (proposé)**, **Une autre durée** (en jours) ou **Sans limite : rien n’est effacé**.
-2. Si vous fixez une durée, complétez **Pourquoi cette durée (obligatoire)**. Une phrase est proposée pour les 6 mois.
+2. Si vous fixez une durée, complétez **Pourquoi cette durée (obligatoire)**. Une phrase est proposée pour les 6 mois,
+   qui comptent pour 180 jours.
 3. Cochez **Effacer automatiquement ce qui dépasse cette durée (à chaque ouverture de l’Espace de travail)** si vous le voulez.
    Sinon, vous effacerez vous-même.
 4. Cliquez sur **Valider cette durée**.
@@ -1016,7 +1017,7 @@ transcriptions y ont chacun leur règle.
 ### Supprimer un enregistrement, ou en garder une copie
 
 Vous n’avez pas à attendre la fin de la durée choisie. Les deux boutons sont au bas de chaque enregistrement, dans la réunion
-ou dans la rubrique **Enregistrements**.
+ou dans **Portefeuille**, **Réunions**, affichage **Enregistrements**.
 
 Pour supprimer :
 
@@ -1161,7 +1162,7 @@ La transcription d’une longue réunion demande du temps et de la mémoire.
 **À savoir :**
 
 - Project OS ne découpe pas le son à votre place. Pour une longue réunion, arrêtez et redémarrez l’enregistrement à la pause.
-- Un compte rendu reprend le texte d’un seul enregistrement. Ajoutez celui des autres avec **Copier le texte**.
+- Au départ, un compte rendu reprend un seul enregistrement. **Réunir les enregistrements** reprend tous les textes, l’un après l’autre.
 - Au départ, le temps annoncé vaut un peu moins que la durée du son. Avec des mesures, il suit la vitesse de votre poste.
 - La transcription s’arrête après deux fois la durée du son, avec 1 h au moins et 8 h au plus. Les passages reçus sont gardés.
 
@@ -1198,7 +1199,7 @@ Le tableau montre les dix dernières transcriptions. **Copier le résumé** copi
 Un sondage recueille des avis : satisfaction après une réunion, retour d’expérience, choix d’une date, vote. Tout se fait
 dans l’application, sans service en ligne.
 
-Ouvrez le projet, volet **Réunions et communication**, rubrique **Sondages**. Dans un projet ouvert, vous pouvez aussi taper
+Ouvrez le projet, volet **Réunions et communication**, rubrique **Sondages** (au besoin, sous **Voir … de plus**). Dans un projet ouvert, vous pouvez aussi taper
 « sondage » dans la recherche (Ctrl + K), puis choisir **Lancer un sondage**.
 
 Un sondage a trois états : **Brouillon** (vous préparez les questions), **Ouvert** (il reçoit les réponses) et **Clos**
@@ -1293,7 +1294,7 @@ rien : les fichiers passent par votre messagerie, une clé ou un dossier partag�
 
 **Du côté de la personne :**
 
-1. Elle ouvre un de ses projets, rubrique **Sondages**, puis clique sur **Répondre à un questionnaire reçu**.
+1. Elle ouvre un de ses projets, volet **Réunions et communication**, rubrique **Sondages** (au besoin, sous **Voir … de plus**). Elle clique sur **Répondre à un questionnaire reçu**.
 2. Elle clique sur **Ouvrir un fichier de questionnaire**, puis écrit son nom et ses réponses. Un double clic sur le fichier ne
    suffit pas.
 3. **Enregistrer mon fichier de réponse** crée un fichier `.posreponse`, qu’elle vous renvoie. Rien d’autre n’est gardé chez
@@ -1494,7 +1495,7 @@ Le partage par fichier est décrit au [chapitre 16](16-partage-de-projet.md), l�
 ## Formulaires
 
 Un formulaire fait remplir un risque, une action ou un autre élément par quelqu’un qui n’a pas Project OS. Ouvrez le projet, volet
-**Réunions et communication**, rubrique **Formulaires**.
+**Réunions et communication**, rubrique **Formulaires** (au besoin, sous **Voir … de plus**).
 
 1. Cliquez sur **Nouveau formulaire**, puis choisissez ce que **La réponse crée**.
 2. Réglez le titre et les questions. **Où va la réponse** dit quel champ de la fiche elle remplit. **Voir la page** la montre

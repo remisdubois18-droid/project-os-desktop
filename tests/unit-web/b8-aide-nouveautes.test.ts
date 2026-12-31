@@ -20,6 +20,20 @@ describe('Aide › Nouveautés', () => {
     expect(html).toContain(heading!.slice(3).split(' — ')[0]);
   });
 
+  it('D-1519 : la version installée ne se dit jamais « en préparation »', () => {
+    expect(html).not.toMatch(/<h\d[^>]*>[^<]*en préparation/);
+  });
+
+  it('D-1519 : « L’essentiel », quand une version l’a, vient en tête et tient en cinq lignes', () => {
+    for (const version of nouveautes.split(/\n## /).slice(1)) {
+      const parts = version.split(/\n### /).slice(1);
+      const at = parts.findIndex((p: string) => p.startsWith('L’essentiel'));
+      if (at === -1) continue;
+      expect(at, version.split('\n')[0]).toBe(0);
+      expect(parts[0]!.split(/\n- /).length - 1, version.split('\n')[0]).toBeLessThanOrEqual(5);
+    }
+  });
+
   it('chaque ligne de la version courante est affichée', () => {
     const block = nouveautes.split(/\n## /).find((b: string) => b.startsWith(`${pkg.version}`)) ?? '';
     const text = html.replace(/<[^>]+>/g, ' ').replace(/&#x27;/g, "'").replace(/&gt;/g, '>').replace(/\s+/g, ' ');

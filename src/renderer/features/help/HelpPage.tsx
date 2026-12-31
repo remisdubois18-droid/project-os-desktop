@@ -155,6 +155,9 @@ export function HelpPage({ initialPanel, from }: { initialPanel?: Panel; from?: 
   );
 }
 
+/** « ## 0.10.13 — en préparation » : vrai dans le dépôt seulement. Qui lit cette page a la version installée (GA-33, D-1519). */
+const releaseNotes = nouveautes.replace(/^(## \S+) — en préparation$/gm, '$1');
+
 /** OPS-N01 (audit du 2026-12-16, chantier B8) : version installée, construction d'où elle vient, puis `docs/guide/NOUVEAUTES.md`. */
 function ReleaseNotes() {
   const info = useQuery(() => call('app.info'), [], neverChanges);
@@ -165,7 +168,7 @@ function ReleaseNotes() {
           Version installée : <strong>{info.data.version}</strong>. {buildLine(info.data.build)}
         </p>
       )}
-      <Markdown source={nouveautes} />
+      <Markdown source={releaseNotes} />
     </section>
   );
 }

@@ -84,6 +84,8 @@ prêt : elle n’a pas le bouton **Rendre le projet**.
 - Un projet qui a son propre dossier y garde ses documents. Donnez aussi à la personne l’accès à ce dossier : elle les ouvrira avec l’Explorateur.
 - La date de fin va d’aujourd’hui à trois ans.
 - Un projet déjà prêté ou donné ne se donne pas une seconde fois : reprenez d’abord la main.
+- Un projet partagé avec votre équipe ne se prête pas et ne se donne pas par un fichier. Ouvrez-le à la personne depuis **Équipe**
+  ([chapitre 17](17-equipe.md)), ou arrêtez d’abord le partage.
 - Un projet qu’on vous a prêté ne se prête pas à son tour : rendez-le d’abord. Un projet reçu pour de bon peut se donner.
 
 ### Suivre vos prêts
@@ -163,7 +165,7 @@ Dans ce cas :
 | Ce que vous lisez | Que faire |
 |---|---|
 | **Déjà sur ce poste** | Le projet est déjà chez vous. Si c’est un retour ou un nouveau prêt, ouvrez le fichier et cliquez sur **Reprendre** |
-| **Enregistré avec une autre version de Project OS** | Mettez à jour le Project OS le plus ancien, puis refaites le fichier |
+| **Enregistré avec une autre version de Project OS** | Lisez la phrase sous le fichier. Votre Project OS est en retard : mettez-le à jour, puis ouvrez de nouveau le fichier. Le fichier est trop ancien : la personne met son Project OS à jour et refait le fichier |
 | **Plus récent que votre Project OS** | Mettez votre Project OS à jour |
 | **Fichier incomplet** | Attendez la fin de la copie, puis **Actualiser**. Sinon, demandez un nouveau fichier |
 | **Pas un fichier de projet** | Ce fichier n’a rien à faire ici |
@@ -334,7 +336,8 @@ Les actions déjà faites gardent l’ancien nom. **Mes noms** montre le nom con
 ## Limites connues
 
 - **Une seule personne à la fois.** Si le projet a changé des deux côtés, Project OS ne réunit pas les deux versions.
-- **Même version partout.** Les deux ordinateurs doivent avoir la même version de Project OS. Faites les mises à jour avant de rendre un projet.
+- **Versions différentes.** Un fichier fait par une version plus ancienne, à partir de la 0.9.1, se reprend. Un fichier fait par une version plus
+  récente que la vôtre est refusé : mettez votre Project OS à jour, puis ouvrez-le de nouveau.
 - **Horloges à l’heure.** Un fichier est refusé si l’ordinateur qui l’a fait avance de plus d’un jour sur le vôtre.
 - **Retard d’un prêt.** Si la personne qui prête change ses jours après le prêt, les deux postes peuvent dire deux nombres différents.
 - **Sauvegarde plus ancienne qu’un prêt.** Si vous la restaurez, Project OS ne connaît plus ce prêt, et ne demande plus de confirmation.

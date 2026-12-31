@@ -15,14 +15,14 @@ Un schéma est un document du projet. **Chaque enregistrement fait une nouvelle 
 
 ## Créer un schéma
 
-1. Dans le projet, ouvrez le volet **Documents**, puis la rubrique **Schémas**.
+1. Dans le projet, ouvrez le volet **Documents**, puis la rubrique **Schémas**. Elle est au besoin sous **Voir … de plus**.
 2. Cliquez sur **Nouveau schéma**.
 3. Donnez un titre et choisissez la sorte de schéma.
 4. Choisissez un **Point de départ**, s’il est proposé : vide, des sections déjà posées, ou l’un de vos modèles.
 5. Si la méthode en a plusieurs, choisissez le **Type de document**.
 6. Cliquez sur **Créer le schéma** : il s’ouvre aussitôt.
 
-La rubrique **Schémas** apparaît dès que la méthode du projet prévoit des documents.
+La rubrique **Schémas** existe dès que la méthode du projet prévoit des documents.
 
 ### Partir d’un tableau d’étapes
 
@@ -41,6 +41,8 @@ Votre procédure est déjà écrite dans Excel ? Le dessin se fait tout seul.
 | Fin | Aucune flèche. |
 
 Chaque acteur devient un couloir. Une colonne **Forme** peut aussi dire « Document », « Attente », et ainsi de suite.
+
+Au-delà de six étapes, le dessin est disposé tout seul : sur plusieurs rangées s’il a des couloirs, de haut en bas sinon.
 
 ### Partir d’un fichier Visio
 
@@ -64,7 +66,7 @@ Un service d’IA peut dessiner la première version, à partir de quelques phra
 
 ### Retrouver un schéma
 
-La rubrique **Schémas** montre la liste. Cliquez sur une ligne pour ouvrir le schéma.
+La rubrique **Schémas**, au besoin sous **Voir … de plus** dans le volet **Documents**, montre la liste. Cliquez sur une ligne pour ouvrir le schéma.
 
 Vous le trouvez aussi dans la rubrique **Documents**, avec ses versions. De là :
 
@@ -282,7 +284,7 @@ Rien n’est rangé automatiquement : chaque élément reste où vous le posez.
 
 ### Poser et relier des éléments
 
-Choisissez un outil dans la barre, puis cliquez dans le dessin, à l’endroit voulu. Au clavier, Alt + N pose une note sous les autres. Si un
+Choisissez un outil dans la barre, puis cliquez dans le dessin, à l’endroit voulu. Au clavier, Alt + N puis Entrée pose une note sous les autres. Si un
 élément est hors de la vue, cliquez sur **Tout afficher**.
 
 | Outil | Ce qu’il fait |

@@ -157,7 +157,7 @@ export abstract class RecordingServiceBase {
   setupRetention(p: { days: number | null; justification?: string | undefined; auto: boolean }): RetentionSetup {
     const before = { audio: this.rule('audio'), transcript: this.rule('transcript') };
     if (!retentionChoicePending(before)) {
-      throw new PosError('CONFLICT', 'Une durée de conservation a déjà été choisie pour cet Espace de travail : changez-la dans la rubrique « Enregistrements », règle par règle. Rien n’a été modifié.');
+      throw new PosError('CONFLICT', 'Une durée de conservation a déjà été choisie pour cet Espace de travail : changez-la dans Portefeuille, Réunions, affichage « Enregistrements », règle par règle. Rien n’a été modifié.');
     }
     const problems = retentionRuleProblems(p.days, p.justification);
     if (problems.length) throw new PosError('VALIDATION', 'Règle de conservation incomplète.', problems.map((message) => ({ message })));

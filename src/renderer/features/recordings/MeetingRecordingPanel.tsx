@@ -133,7 +133,7 @@ export function MeetingRecordingPanel({ ctx, integrated }: { ctx: MeetingPanelCo
             <Badge tone="neutral">Aucun accord d’enregistrement en vigueur</Badge>{' '}
             {integrated
               ? 'L’accord se donne à votre premier geste, une fois la notice enregistrée et la case d’information cochée.'
-              : 'L’accord se donne après la notice aux participants, dans la section « Enregistrements ».'}
+              : 'L’accord se donne après la notice aux participants, dans Portefeuille, Réunions, affichage « Enregistrements ».'}
           </>
         )}
       </p>

@@ -3,7 +3,7 @@
  * Journal n’affiche jamais le code technique (« communications.created »). Preuve : lecture du source des modules.
  */
 import { describe, expect, it } from 'vitest';
-import { journalActionText } from '../../src/core/journal/action-labels';
+import { journalActionText, UNKNOWN_ACTION_LABEL } from '../../src/core/journal/action-labels';
 
 const MODULES = import.meta.glob('../../src/backend/modules/**/*.ts', { query: '?raw', import: 'default', eager: true }) as Record<string, string>;
 
@@ -13,7 +13,7 @@ describe('AUD-8 — libellés du Journal', () => {
     for (const source of Object.values(MODULES)) {
       for (const m of source.matchAll(/\baction: '([a-z_]+\.[a-z_.]+)'/g)) {
         const code = m[1]!;
-        if (journalActionText(code) === code) bruts.add(code);
+        if (journalActionText(code) === UNKNOWN_ACTION_LABEL) bruts.add(code);
       }
     }
     expect([...bruts].sort()).toEqual([]);

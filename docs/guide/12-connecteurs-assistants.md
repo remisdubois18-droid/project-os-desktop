@@ -22,8 +22,8 @@ Un fichier et un outil sont décrits ci-dessous, les autres plus loin dans ce ch
 
 ![Page Connecteurs : ce qu’on peut relier, et le début d’un nouvel agenda](images/img-connecteurs.webp)
 
-Une fois un projet relié à un fichier, à un outil ou à un agenda, ouvrez son volet **Fiche projet**, rubrique **Connecteurs**. Vous y
-lancez un échange et y lisez son historique.
+Une fois un projet relié à un fichier, à un outil ou à un agenda, ouvrez son volet **Fiche projet**, rubrique **Connecteurs**,
+au besoin sous **Voir … de plus**. Vous y lancez un échange et y lisez son historique.
 
 Microsoft Project Server, Notion, ClickUp et monday n’ont pas de connexion directe. Exportez un fichier depuis ces outils, puis
 importez-le (voir le [chapitre 10](10-import.md)).
@@ -568,13 +568,13 @@ Vous envoyez un compte rendu publié depuis l’écran de la réunion, par la me
 3. Allez à **Envoyer le compte rendu (messagerie du projet)**. Si le projet a plusieurs comptes, choisissez le bon dans **Envoyer par**.
 4. Cliquez sur **Ajouter les participants**. Les adresses connues s’ajoutent aux destinataires, et l’écran nomme les participants
    sans adresse.
-5. Vérifiez l’**Objet**, le **Texte**, le **Compte rendu à joindre** et le **Format de la pièce jointe** (Word ou page web).
+5. Vérifiez l’**Objet**, le **Texte**, le **Compte rendu à joindre** et le **Format de la pièce jointe** (Word, PDF ou page web).
 6. Cliquez sur **Voir le message exact**, cochez l’accord, puis **Envoyer**.
 
 **À savoir :**
 
 - Ce cadre paraît si une messagerie du projet a un serveur d’envoi et, s’il en faut un, son mot de passe.
-- La pièce jointe pèse 2 Mo au plus. Le PDF n’est pas proposé.
+- La pièce jointe pèse 2 Mo au plus.
 - Si vous venez de publier une version, cliquez sur **Relire les versions publiées**.
 - Si le compte rendu est publié de nouveau après l’aperçu, l’envoi est refusé : refaites l’aperçu.
 - Une réunion annulée ne propose aucun envoi de compte rendu.
@@ -846,7 +846,7 @@ redemande aussi.
 
 ### Protéger un projet sensible
 
-Ouvrez la **Fiche projet**, puis la carte **Ce que l’IA peut recevoir**. Chaque choix est enregistré aussitôt.
+Ouvrez la **Fiche projet**. En bas, dépliez **Autres réglages du projet**, puis allez à la carte **Ce que l’IA peut recevoir**. Chaque choix est enregistré aussitôt.
 
 - **Interdire ce projet aux IA en ligne** : l’assistant, la transcription en ligne, Claude et ChatGPT n’en reçoivent plus rien.
   Une IA installée sur ce poste reste possible. Ce qui est déjà parti n’est pas rappelé.
@@ -976,7 +976,8 @@ Votre projet ne change pas.
 
 L’assistant « Réunion — actions » lit un texte et propose les actions à créer. Il relève aussi les décisions, les réserves et les questions
 ouvertes. Tout texte convient : compte rendu, courriel, courrier, notes de visite.
-Il se trouve dans la rubrique **Assistant IA** du projet, volet **Fiche projet**, sous **Tirer des actions d’un texte**. Cette rubrique paraît quand un assistant est activé.
+Il se trouve dans la rubrique **Assistant IA** du projet, volet **Fiche projet**, sous **Tirer des actions d’un texte**, au besoin sous **Voir … de plus**. Cette rubrique existe quand un
+assistant est activé.
 
 1. Au besoin, choisissez une **Réunion source (facultatif)** : ses notes générales remplissent le texte s’il est vide.
 2. Dans **Texte à lire par l’IA**, collez un texte. Ou glissez-y un fichier Word, PDF ou un courriel : son texte remplit la case.
@@ -1019,7 +1020,7 @@ Chaque assistant a son usage et son propre accord. Tous sont facultatifs.
 
 | Assistant | Ce qu’il fait | Où le trouver |
 |---|---|---|
-| **Projet — questions et point** | Répond sur un projet, propose des changements | Rubrique **Assistant IA** du projet, dans le volet **Fiche projet** |
+| **Projet — questions et point** | Répond sur un projet, propose des changements | Rubrique **Assistant IA** du projet, dans le volet **Fiche projet**, au besoin sous **Voir … de plus** |
 | **Tous les projets — questions** | Répond sur l’ensemble de vos projets en cours | **Assistant IA**, dans **Ma journée**, choix **Tous mes projets** |
 | **Réunion — actions** | Tire les actions d’un texte, d’un fichier Word ou PDF | Rubrique **Assistant IA** du projet |
 | **Réunion — résumé** | Rédige un résumé de la transcription | Compte rendu d’une réunion |
@@ -1330,6 +1331,7 @@ Dans un brouillon de méthode, l’assistant écrit la formule d’un champ calc
 - **OpenAI**, par clé ou par compte ChatGPT : la demande porte le paramètre « store: false », dont l’effet est non vérifié.
   Il ne change pas la conservation ordinaire du service et n’est pas une garantie.
 - **Anthropic** : la conservation se règle avec le fournisseur, pour toute l’organisation. Aucun réglage ne part avec la demande.
+- **xAI** : n’envoyez pas de données personnelles sans l’option « zéro conservation » de ce service. La page **Services d’IA** le rappelle.
 - **Les autres services** : aucune demande de ce genre ne part, et l’aperçu le dit.
 
 Un service en ligne peut donc garder vos textes : lisez ses conditions avant de le choisir.
@@ -1548,7 +1550,7 @@ Un canal peut annoncer tout seul les changements de vos éléments. C’est coup
 
 1. Dans **Connecteurs**, sur la carte du canal, cliquez sur **Prévenir automatiquement…**.
 2. Choisissez les changements à annoncer et les éléments à suivre.
-3. Relisez la destination, les informations envoyées et l’exemple.
+3. Cliquez sur **Voir un exemple**, puis relisez la destination, les informations envoyées et l’exemple.
 4. Cochez votre accord, puis cliquez sur **Activer les avis**.
 
 Les changements sont réunis. Un message part 2 minutes après votre dernier geste, 10 minutes au plus après le premier.

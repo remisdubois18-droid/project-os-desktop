@@ -200,6 +200,7 @@ export function DecisionRegisterTable({ register, workspace, onOpen, onOpenProje
                 intro={`${plural(shown.length, 'décision', 'décisions')} de tous vos projets, avec leur raison et leur suite.`}
                 notes={['Les filtres de la page s’appliquent au fichier.', ...(shown.some((e) => e.projectIds.length === 0) ? ['Vos décisions du portefeuille y figurent.'] : [])]}
                 fileStem={`decisions-${today}`}
+                formatDetails={{ xlsx: 'classeur d’une feuille, avec de vraies dates' }}
                 onExport={(format, target) => call('documents.exportSheet', { sheet: { kind: 'decisions', keys: shown.map((e) => e.key) }, today, format, targetPath: target.path, overwrite: target.replaceConfirmed })}
               /></PageExport>
             )}
