@@ -145,6 +145,7 @@ export function useCalendarMove(ctx: CalendarMoveContext, typeKeys: readonly str
   };
   const refOf = (id: string): string => itemById.get(id)?.ref ?? G.OTHER_PROJECT_END;
   const gcall = call as unknown as GanttCall;
+  const atomic = withBatch as unknown as Atomic<GanttCall>;
 
   const teamDays = team.data ? { calendar: team.data.calendar, origin: team.data.origin } : null;
   const daysOf = (item: Item): RowDays => rowDaysOf(dueDays.data ? assigneeOf(def, item) : null, dueDays.data?.of ?? null, teamDays);
@@ -185,7 +186,7 @@ export function useCalendarMove(ctx: CalendarMoveContext, typeKeys: readonly str
     }
     let outcome: UndoOutcome = undefined;
     await run(async () => {
-      const r = await revertGesture(gcall, u, { onSaved: keep });
+      const r = await revertGesture(gcall, u, { onSaved: keep, atomic });
       if (r.again) outcome = 'again';
       // La phrase change ; « Annuler » et « Repousser les suivantes » du geste montré restent.
       if (!r.ok) return G.undoRefused(r.why);
@@ -272,7 +273,7 @@ export function useCalendarMove(ctx: CalendarMoveContext, typeKeys: readonly str
     if (!w.ok) return say(w.why);
     if (w.writes.length === 0) return setMessage({ ...message, text: M.pushedNone, push: null });
     void run(async () => {
-      const r = await writeShift(gcall, w.writes, keep, withBatch as unknown as Atomic<GanttCall>);
+      const r = await writeShift(gcall, w.writes, keep, atomic);
       const steps = [pending.step, ...r.steps];
       const undo: GanttUndo = { kind: 'shift', steps };
       const told = (text: string) => done({ text, undo, push: null }, text, message.gesture);

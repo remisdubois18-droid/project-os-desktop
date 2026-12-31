@@ -21,8 +21,9 @@ const day = z.string().max(10).refine(isIsoDate, 'Date invalide.');
 const dates = z.record(z.string().min(1).max(120), day.nullable());
 const timing = { dependencyType: z.enum(DEPENDENCY_TYPES).optional(), lagDays: z.number().int().min(LAG_MIN).max(LAG_MAX).optional() };
 
-/** Une fiche dans la variante : ses dates essayées, et celles du projet quand elles ont été changées. */
-const variantItem = z.strictObject({ dates, was: dates });
+const halves = z.strictObject({ start: z.boolean(), end: z.boolean() });
+/** Une fiche dans la variante : ses dates et ses demi-journées (D-1368) essayées, et celles du projet quand elles ont été changées. */
+const variantItem = z.strictObject({ dates, was: dates, halves: halves.optional(), halvesWas: halves.optional() });
 export const variantContentSchema = z.strictObject({
   items: z.record(id, variantItem),
   /** Dépendances ajoutées ; `id` propre à la variante. */

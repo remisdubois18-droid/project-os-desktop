@@ -16,6 +16,8 @@ import type { Item, Link, LinkEnd, Project } from '../contracts/entities';
 import type { MethodDefinition } from '../contracts/method';
 import type { DependencyConflict, DependencyConflictKind, DependencyEdge, DependencyEnd } from '../contracts/api/portfolio';
 import { formatDateFr } from '../domain/dates';
+import { halvesOf } from '../domain/day-halves';
+import { plural } from '../domain/text';
 import { dependencyGap, isDefaultTiming, isMilestoneType, succSide, type TimedTask } from '../domain/link-timing';
 import { findState, findType, findWorkflow, roleDate } from '../domain/method-model';
 import { calendarFor } from '../domain/workcal-resolve';
@@ -106,7 +108,8 @@ export function timedTaskOf(item: Item, def: MethodDefinition): TimedTask | null
   const span = planningSpan(def, item);
   if (!span) return null;
   const milestone = isMilestoneType(def, item.typeKey);
-  return { start: milestone ? span.end : span.start, end: span.end, milestone };
+  const halves = halvesOf(item);
+  return { start: milestone ? span.end : span.start, end: span.end, milestone, ...(halves ? { halves } : {}) };
 }
 
 /** Période déduite des seules dates d'une extrémité (lecture sans élément : extrémité rendue, appel direct) : `planningSpan` sur début et échéance. */
@@ -117,7 +120,7 @@ function timedFromEnd(e: DependencyEnd): TimedTask | null {
   return start <= end ? { start, end, milestone: false } : { start: end, end: start, milestone: false };
 }
 
-const workdays = (n: number) => `${n} ${n > 1 ? 'jours' : 'jour'} de travail`;
+const workdays = (n: number) => plural(n, 'jour de travail', 'jours de travail');
 
 /** Conflit de dates par la règle du Gantt (`dependencyGap`), ou `null`. Textes d'avant gardés quand ils restent exacts. */
 function dateConflict(downstream: DependencyEnd, upstream: DependencyEnd, dates: DependencyDates, up: string, down: string): DependencyConflict | null {

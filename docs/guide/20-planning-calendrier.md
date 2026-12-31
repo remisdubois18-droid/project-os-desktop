@@ -240,7 +240,7 @@ C’est la façon la plus rapide de corriger une date.
 |---|---|
 | **Début** | La barre se déplace. Sa durée reste la même. Si l’élément n’a encore qu’une échéance, sa barre commence à la date écrite. |
 | **Fin** | Le début ne bouge pas. La durée change. |
-| **Durée** | Le début ne bouge pas. La fin se déplace, en jours de travail. |
+| **Durée** | Le début ne bouge pas. La fin se déplace, en jours, en demi-journées ou en heures. |
 | **%** | L’avancement réel change (voir « Suivre l’avancement réel », plus bas). |
 | Les initiales | Vous choisissez la personne en charge. |
 
@@ -255,6 +255,26 @@ date limite, dates de la référence, ou un champ de votre méthode. Votre choix
 
 **Ajouter une tâche** : sous le tableau, écrivez un titre sur la ligne qui commence par « + », puis appuyez sur **Entrée**.
 La tâche est placée aujourd’hui, ou au jour de travail suivant.
+
+### Prévoir une demi-journée ou quelques heures
+
+Le planning se compte en demi-journées. Dans la colonne **Durée**, tapez par exemple :
+
+| Vous tapez | La tâche dure |
+|---|---|
+| `0,5` ou `4 h` | une demi-journée |
+| `1,5` ou `12 h` | un jour et demi |
+| `5 h` | un jour : une demi-journée vaut 4 heures, le reste est arrondi au-dessus |
+
+Une tâche qui attend une matinée de travail commence alors l’après-midi du même jour, au lieu du lendemain.
+
+- Sur le diagramme, la barre est à moitié vide du côté libre. Dans le tableau, passez la souris sur une date : **Commence l’après-midi** ou **Finit à midi** s’affiche.
+- Pour choisir vous-même, ouvrez la fiche, puis **Imposer une date…** : cochez **Commence l’après-midi** ou **Finit à midi**.
+- Un jalon est au soir de sa date. Cochez **À midi, et non le soir** pour que la suite commence l’après-midi.
+- Déplacer une barre la déplace de jours entiers : elle garde sa demi-journée.
+- Décochez ces cases pour revenir à des jours entiers.
+- Le décalage d’un lien reste en jours entiers.
+- La charge compte la demi-journée. Le budget, la frise et les références restent en jours.
 
 ### Déplacer une barre
 
@@ -346,7 +366,8 @@ Certains éléments ne bougent pas, et la phrase dit pourquoi :
 
 **À savoir :**
 
-- Un déplacement n’est pas enregistré si les liens forment une boucle, ou si plus de 200 éléments sont à repousser.
+- Un déplacement n’est pas enregistré si les liens forment une boucle.
+- Si un geste change les dates de plus de 200 tâches, Project OS dit combien et vous demande avant. **Annuler** remet toutes les dates.
 - Une date changée dans la fiche, la liste, le Kanban ou « Mon travail » ne repousse rien toute seule.
   Si un lien n’est plus respecté, un message nomme les tâches concernées et propose **Repousser les suivantes**.
 - Le calendrier et l’affichage **Équipe** proposent le bouton **Repousser les suivantes**.
@@ -612,7 +633,8 @@ Vous pouvez envoyer le planning à une personne qui utilise Microsoft Project, p
 | Les tâches qui ont des dates et leurs sous-éléments | Les éléments sans date |
 | Les liens, avec leur type et leur décalage | Les liens vers un autre projet |
 | La personne en charge | Les absences et la charge de chacun |
-| Les jours fériés, les fermetures et les jours de travail de l’équipe | Les demi-journées : comptées entières |
+| Les tâches qui commencent l’après-midi ou finissent à midi | Les heures exactes |
+| Les jours fériés, les fermetures et les jours de travail de l’équipe | Les jours travaillés à moitié : comptés entiers |
 | L’avancement réel, les contraintes et les dates limites | Les coûts |
 | Les dates de la référence choisie | Les autres références |
 

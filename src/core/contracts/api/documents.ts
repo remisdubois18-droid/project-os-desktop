@@ -965,7 +965,7 @@ export interface DocumentsResults extends DocumentsExportsResults, DocumentsOpen
   'documents.viewVersion': { fileName: string; version: number; kind: 'pdf' | 'image'; imageType?: 'image/png' | 'image/jpeg' | 'image/gif' | 'image/webp'; converted: boolean; converter?: string; dataBase64: string; notes?: Array<string | null> };
   /** Fichier écrit, empreinte, taille, numéro de la version exportée ; nombre de tâches et de ressources écrites. */
   'documents.exportProjectXml': { path: string; sha256: string; size: number; version: number; tasks: number; resources: number; replaced: boolean };
-  'documents.exportProjectPlanXml': { path: string; sha256: string; size: number; tasks: number; unplanned: number; links: number; ignoredLinks: number; resources: number; withReference: number; replaced: boolean };
+  'documents.exportProjectPlanXml': { path: string; sha256: string; size: number; tasks: number; unplanned: number; links: number; ignoredLinks: number; resources: number; withReference: number; replaced: boolean; /** Jours de travail illisibles : durées non écrites. */ withoutWorkdays?: true };
   'documents.exportPlanningPdf': { path: string; sha256: string; size: number; version: number; tasks: number; resources: number; replaced: boolean };
   'documents.library': LibraryEntry[];
   'documents.addFromLibrary': TemplateDetail;

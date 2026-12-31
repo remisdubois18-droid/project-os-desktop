@@ -7,6 +7,7 @@ import type { FunctionComponent, ReactNode } from 'react';
 import type { AnalysisRecord } from '../../core/contracts/api/analyses';
 import type { ProcurementEquipmentRow } from '../../core/contracts/api/procurement';
 import type { MeetingHours } from '../../core/contracts/api/meetings';
+import type { WorkcalState } from '../../core/contracts/api/workcal';
 import type { Item, MethodVersionRecord, Project, ProjectBoard } from '../../core/contracts/entities';
 import type { MethodDefinition, ObjectTypeDef, StateCategory, ViewDef } from '../../core/contracts/method';
 import type { ReadyColor } from '../../core/domain/color-rules';
@@ -349,6 +350,14 @@ export interface WorkTemplateEditorProps<C = WorkTemplateContent> {
   onRestored: () => void;
 }
 
+export interface ProjectDaysProps {
+  project: Project;
+  state: WorkcalState;
+  canEdit: boolean;
+  open: boolean;
+  onClose(): void;
+}
+
 export interface FeatureModule {
   id: string;
   sections?: WorkspaceSection[];
@@ -380,6 +389,8 @@ export interface FeatureModule {
   equipmentGesture?: () => (row: ProcurementEquipmentRow) => ReactNode;
   /** D-1070 : salle choisie dans « Planifier une réunion », réservée une fois la réunion créée. Un seul fournisseur. */
   meetingRoom?: MeetingRoomGesture;
+  /** D-1367 : fenêtre des jours de travail propres à un projet, ouverte depuis son Planning. Un seul fournisseur. */
+  projectDays?: (props: ProjectDaysProps) => ReactNode;
   /** D-736 : éditeur d'un modèle de page, fourni par le module des documents à la page des modèles (un seul module le fournit). */
   pageTemplateEditor?: (props: WorkTemplateEditorProps<WorkTemplateOf<'page'>>) => ReactNode;
   /**

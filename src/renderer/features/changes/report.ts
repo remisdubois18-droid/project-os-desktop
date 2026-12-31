@@ -145,7 +145,7 @@ export function reportWrites(
 ): { writes: ReportWrite[]; kept: { ref: string; why: { text: string } }[] } {
   const w = shiftWritesOf(def, steps, itemOf, rowDays, team);
   return {
-    writes: w.writes.map(({ item, fields, before, step }) => ({ item, fields, before, ref: item.ref, title: item.title, days: step.days, direct: step.direct })),
+    writes: w.writes.map(({ item, fields, before, halves, step }) => ({ item, fields, before, ...(halves ? { halves } : {}), ref: item.ref, title: item.title, days: step.days, direct: step.direct })),
     // Jamais l'identifiant interne à l'écran : un élément introuvable se dit « Un élément » avec la phrase existante du Gantt (relance 1).
     kept: w.kept.map((k) => ({ ref: k.item?.ref ?? 'Un élément', why: { text: k.why } })),
   };

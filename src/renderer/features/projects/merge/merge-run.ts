@@ -16,6 +16,7 @@ import type { MethodDefinition } from '../../../../core/contracts/method';
 import { localDay } from '../../../../core/domain/day-plan';
 import { hasTeamRight, itemRightNote, itemWritable, projectReadOnlyReason } from '../../../../core/domain/project-writable';
 import { fileLink, fileLinkId, isLinkField, linkedIds, mapLinked } from '../../../../core/domain/link-fields';
+import { halvesOf, WHOLE_DAYS } from '../../../../core/domain/day-halves';
 import { schedulingOf } from '../../../../core/domain/task-constraint';
 import { planMerge, type MergePick, type MergePlan, type MergeSide } from '../../../../core/merge/item-merge';
 import type { Runsheet } from '../../../../core/runsheets/model';
@@ -177,7 +178,7 @@ function writeMerge(atomic: Atomic<CopyCall>, { projectId, plan, keep, drop, fil
     }
     if (plan.scheduling) {
       await inBatch('items.setScheduling', { id: itemId, ...plan.scheduling });
-      did('items.setScheduling', { id: itemId, ...schedulingOf(keep.item) });
+      did('items.setScheduling', { id: itemId, ...schedulingOf(keep.item), ...(plan.scheduling.halves ? { halves: halvesOf(keep.item) ?? WHOLE_DAYS } : {}) });
     }
     for (const labelId of plan.labelIds) {
       await inBatch('label.attach', { itemId, labelId });

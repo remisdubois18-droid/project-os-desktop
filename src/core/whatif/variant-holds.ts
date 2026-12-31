@@ -29,7 +29,7 @@ export function unheldAfterAdopt(a: {
       const item = here.get(id);
       if (!item || item.deletedAt || stateCategory(a.def, item.typeKey, item.state) === 'cancelled') return null;
       const span = spans.of(item);
-      return span && { ...span, milestone: spans.rolled(item) === null && isMilestoneType(a.def, item.typeKey) };
+      return span && { ...span, milestone: spans.rolled(item) === null && isMilestoneType(a.def, item.typeKey), halves: spans.halves(item) };
     };
   };
   const links = overlayLinks(a.links, taken, a.items[0]?.projectId ?? '').map((l) => ({

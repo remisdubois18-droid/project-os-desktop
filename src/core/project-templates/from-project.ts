@@ -205,7 +205,8 @@ export function templateFromProject(a: FromProjectInput): FromProjectResult {
       const at = c?.date ? toDay(c.date, c.type === 'snet' || c.type === 'mso' ? 'start' : 'end') : null;
       const constraint = c && (c.date === null || at !== null) ? { type: c.type, day: at } : null;
       const deadline = i.scheduling.deadline === null ? null : toDay(i.scheduling.deadline, 'end');
-      if (constraint || deadline !== null) item.scheduling = { constraint, deadline };
+      const { halves } = i.scheduling;
+      if (constraint || deadline !== null || halves) item.scheduling = { constraint, deadline, ...(halves ? { halves } : {}) };
     }
     item.lists = i.lists.map((l) => ({
       title: l.title,

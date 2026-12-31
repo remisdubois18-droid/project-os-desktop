@@ -7,7 +7,7 @@ import { useToast } from '../../../components/toast';
 import { screenOwner } from '../../../components/undo/last-gestures';
 import { ONLY_BY_BUTTON, PUSH, pushedNone, successorsLate, successorsUnplanned } from '../calendar-move/calendar-move-messages';
 import * as G from '../gantt/gantt-messages';
-import { undoChange, type GanttCall } from '../gantt/gantt-write';
+import { undoChange, type Atomic, type GanttCall } from '../gantt/gantt-write';
 import { loadDueDays } from '../views/use-automations';
 import { loadTeamCalendar } from '../views/use-plan-days';
 import { lateSuccessors, pushSuccessors, type LateReads, type Pushed } from './late-successors';
@@ -23,7 +23,7 @@ export function useLateSuccessors(projectId: string, def: MethodDefinition): (id
   const group = `late-successors-${projectId}`;
 
   const undo = ({ steps, refs, text }: Pushed, byKey?: true) =>
-    undoChange(call as unknown as GanttCall, { kind: 'shift', steps }).then((r) => {
+    undoChange(call as unknown as GanttCall, { kind: 'shift', steps }, undefined, withBatch as unknown as Atomic<GanttCall>).then((r) => {
       if (!r.ok) return toast.error(G.undoRefused(r.why));
       return toast.success(r.value ? G.undoReport(r.value.restored, r.value.kept.map((k) => ({ ref: refs.get(k.itemId) ?? '', why: k.why }))) : byKey ? G.undoneWhat(text) : G.announceUndone);
     });

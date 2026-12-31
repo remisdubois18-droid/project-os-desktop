@@ -844,8 +844,8 @@ Les jours employés sont ceux de la personne, sinon ceux de l’équipe, sinon l
 - **Aucune date.** L’élément est listé sous **Charge non planifiée (sans date)**.
 - **Aucun responsable.** La charge est sur la ligne **Sans ressource**.
 - **Élément en retard.** Il est listé sous **En retard, à replanifier**. Le bouton mène à la rubrique **Temps**, qui propose des dates.
-- **Élément commencé.** S’il a des temps passés ou un reste réestimé, seul son reste à faire compte, à partir d’aujourd’hui (voir « Temps
-  passés », plus loin).
+- **Élément commencé.** S’il a des temps passés, un reste réestimé ou un **% achevé**, seul son reste à faire compte, à partir d’aujourd’hui
+  (voir « Temps passés », plus loin). Exemple : une tâche de 10 jours faite à 80 % compte pour 2 jours.
 - **Élément terminé ou annulé.** Il ne compte pas.
 
 En bas de la rubrique, **Comment la charge est calculée** rappelle ces règles et nomme les champs que votre méthode emploie.
@@ -1231,11 +1231,14 @@ Sous la feuille, le tableau **Prévu, réalisé, reste à faire et écart par é
 | **Réalisé** | Les temps de toutes les personnes. Dépliez « par personne » pour le détail |
 | **Dont mes temps** | Vos temps, et votre part du prévu : « 1 sur 6 prévus pour moi » |
 | **Reste à faire** | Prévu moins réalisé, jamais négatif |
-| **Origine du reste** | « calculé », ou bien qui l’a réestimé et quand |
+| **Origine du reste** | « calculé », ou bien qui l’a réestimé et quand. Avec un **% achevé**, ce que la charge en compte |
 | **Écart** | Réalisé + reste à faire − prévu, avec « au-delà du prévu » ou « en deçà du prévu » |
 
 **Corriger le reste à faire.** Le calcul ne sait pas si la tâche avance bien. Écrivez votre estimation sous **Réestimer le reste à faire**, puis
 cliquez sur **Réestimer**. Votre chiffre remplace le calcul. **Revenir au calcul** le retire. Un élément terminé ou annulé ne se réestime pas.
+
+**Avancement noté.** Le tableau mesure le reste d’après les temps notés. La rubrique **Charge** et les dates proposées sous **À replanifier**
+regardent aussi le **% achevé**. Des deux restes, elles prennent le plus petit. Votre chiffre réestimé passe toujours avant.
 
 **Élément partagé.** Chaque personne a sa part du prévu, d’après les affectations de la rubrique **Ressources**. Exemple : 10 jours, Camille
 Martin à 60 % et Hugo Bernard à 40 %, donnent 6 jours et 4 jours. La part non affectée revient au responsable de l’élément.

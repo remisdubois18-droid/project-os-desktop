@@ -9,6 +9,7 @@ import type { MethodDefinition } from '../../../../core/contracts/method';
 import { dueKeyOf, startKeyOf } from '../../../../core/domain/automation-dates';
 import { changeField, isRequiredNow } from '../../../../core/domain/field-rules';
 import { happenedFields, happenedTypes } from '../../../../core/domain/happened-fields';
+import { halvesText } from '../../../../core/domain/day-halves';
 import { isValidLag, LAG_MAX, LAG_MIN } from '../../../../core/domain/link-timing';
 import { findType } from '../../../../core/domain/method-model';
 import { CONSTRAINT_LABELS } from '../../../../core/domain/task-constraint';
@@ -209,8 +210,8 @@ export function TemplateItemDialog({ content, def, single, itemKey, onApply, onR
         {scheduling && (
           <div className="span-2">
             <p className="project-template-imposed">
-              {[scheduling.constraint && `${CONSTRAINT_LABELS[scheduling.constraint.type]}${scheduling.constraint.day === null ? '' : ` : ${dayLabel(scheduling.constraint.day)}`}`, scheduling.deadline !== null && `Date limite : ${dayLabel(scheduling.deadline)}`].filter(Boolean).join('. ')}.
-              <Button size="sm" onClick={() => setScheduling(undefined)}>Retirer ces dates imposées</Button>
+              {[scheduling.constraint && `${CONSTRAINT_LABELS[scheduling.constraint.type]}${scheduling.constraint.day === null ? '' : ` : ${dayLabel(scheduling.constraint.day)}`}`, scheduling.deadline !== null && `Date limite : ${dayLabel(scheduling.deadline)}`, scheduling.halves && `Demi-journées : ${halvesText(scheduling.halves)}`].filter(Boolean).join('. ')}.
+              <Button size="sm" onClick={() => setScheduling(undefined)}>{scheduling.constraint || scheduling.deadline !== null ? 'Retirer ces dates imposées' : 'Compter des journées entières'}</Button>
             </p>
             <p className="small muted">Elles se décalent avec l’élément.</p>
           </div>

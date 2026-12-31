@@ -20,6 +20,7 @@ import type { SharedWorkload, WorkloadScenarioRequest, WorkloadScenarioSlipChang
 import type { Item, Project } from '../contracts/entities';
 import type { MethodDefinition } from '../contracts/method';
 import { formatDateFr, toIsoDate } from '../domain/dates';
+import { sameHalves } from '../domain/day-halves';
 import { dependencyGap, shifted, timingShort, type DependencyType, type TimedTask } from '../domain/link-timing';
 import { stateCategory } from '../domain/method-model';
 import { barSpan, shiftTree } from '../domain/parent-links';
@@ -215,6 +216,7 @@ export function simulateDependencySlip(input: SlipInput): SlipResult {
       started: !!r.item.actualStart,
       mention: d.mention,
       constraint: schedulingOf(r.item).constraint,
+      ...(t?.halves ? { halves: t.halves } : {}),
     });
   }
   const inPlan = new Set(tasks.map((t) => t.id));
@@ -273,7 +275,8 @@ export function simulateDependencySlip(input: SlipInput): SlipResult {
   for (const s of plan.shifts) {
     const r = read.get(s.id)!;
     const before = timed.get(s.id)!;
-    const next: TimedTask = { start: s.start, end: s.end, milestone: before.milestone };
+    const halves = s.halves ?? before.halves;
+    const next: TimedTask = { start: s.start, end: s.end, milestone: before.milestone, ...(halves ? { halves } : {}) };
     after.set(s.id, next);
     write(r, next);
     addMove(r.input.project.id, {
@@ -295,7 +298,7 @@ export function simulateDependencySlip(input: SlipInput): SlipResult {
     const now = barSpan(below, (x) => after.get(x) ?? timed.get(x));
     if (!was || !now) continue;
     timed.set(id, { ...was, milestone: false });
-    if (was.start !== now.start || was.end !== now.end) after.set(id, { ...now, milestone: false });
+    if (was.start !== now.start || was.end !== now.end || !sameHalves(was.halves, now.halves)) after.set(id, { ...now, milestone: false });
   }
 
   /** Raison dite pour un élément gardé : celles du plan, puis (extrémité hors du plan) supprimé, jours non lus ou non lu. */

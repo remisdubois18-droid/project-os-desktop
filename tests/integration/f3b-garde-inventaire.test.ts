@@ -156,6 +156,10 @@ BY_SERVICE.runsheet = [
   'runsheet.startStep', 'runsheet.endStep', 'runsheet.skipStep', 'runsheet.reopenStep', 'runsheet.correctStep', 'runsheet.decide', 'runsheet.goBack', 'runsheet.close', 'runsheet.reopen',
 ];
 
+// D-1367 (ajout seul) : jours de travail propres à un projet, `WorkcalService.setProject`.
+MODULE_DIR.workcal = 'src/backend/modules/workcal';
+BY_SERVICE.workcal = ['workcal.setProject'];
+
 // CORBEILLE-PURGE (D-326, ajout seul) : restauration et suppression définitive depuis la corbeille commune — `trash/purge.ts` passe par
 // `assertWritable` avant toute suppression définitive ; `trash.restore` délègue aux restaurations des modules (`restoreReport`,
 // `restoreSurvey`), qui passent par `assertWritable` (balayages de `reports` et `surveys` ci-dessus).

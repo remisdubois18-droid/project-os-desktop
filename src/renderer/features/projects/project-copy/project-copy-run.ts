@@ -34,9 +34,10 @@ import { findWorkflow } from '../../../../core/domain/method-model';
 import {
   isLentToHere, planProjectCopy, sourceRefusal, type DateChoice, type ProjectCopyInput, type ProjectCopyPlan, type PlanSkipped, type SourceRunsheet,
 } from '../../../../core/domain/project-copy';
-import { calendarFor, calendarsOf } from '../../../../core/domain/workcal-resolve';
+import { calendarsForProject } from '../../../../core/domain/workcal-lent';
+import { calendarFor } from '../../../../core/domain/workcal-resolve';
 import { isWorkday, MAX_DATE, MIN_DATE } from '../../../../core/domain/workdays';
-import type { WorkcalState } from '../../../../core/contracts/api/workcal';
+import type { WorkcalProjectDays, WorkcalState } from '../../../../core/contracts/api/workcal';
 import { planKey } from '../../../../core/domain/rank';
 import { schedulingOf } from '../../../../core/domain/task-constraint';
 import { writeScheduling } from '../views/card-copy-run';
@@ -87,6 +88,8 @@ export interface ProjectCopyResult {
   /** Projet tiré d'un modèle (D-994, D-995) : réunions, une série comptant pour toutes les siennes, et automatismes créés. */
   meetingsDone?: number;
   flowsDone?: number;
+  /** Les jours de travail propres au projet d'origine ne se lisent pas : le projet créé suit ceux de l'équipe (D-1367). */
+  workdaysUnread?: true;
   /** Ce qui n'est pas copié par choix ou par règle (dit avant le clic et au bilan). */
   skipped: PlanSkipped;
   complete: boolean;
@@ -104,6 +107,8 @@ export interface ProjectCopyTarget {
   projectFields: readonly FieldDef[];
   /** Projet qui existe déjà (D-637) : rien n'est créé que les éléments, et ses étiquettes de même nom servent. */
   into?: { project: Project; labels: LabelState['labels'] } | undefined;
+  /** Jours de travail propres au projet copié (D-1367) ; `null` : illisibles. */
+  workdays?: WorkcalProjectDays | null | undefined;
   /** Reçoit l'identifiant neuf de chaque élément d'origine. */
   onMade?: ((sourceId: string, made: Item) => void) | undefined;
 }
@@ -150,6 +155,7 @@ export async function runProjectCopy(call: CopyCall, target: ProjectCopyTarget, 
     runsheetsTotal: plan.runsheets.length,
     runsheetsRefused: 0,
     skipped: plan.skipped,
+    ...(target.workdays === null ? { workdaysUnread: true as const } : {}),
     complete: false,
   };
   const stop = options.shouldStop ?? (() => false);
@@ -170,6 +176,7 @@ export async function runProjectCopy(call: CopyCall, target: ProjectCopyTarget, 
     }, target.projectFields, null, result.peopleLeftOut)) as Project;
     result.project = project;
     const projectId = project.id;
+    if (target.workdays) await call('workcal.setProject', { projectId, ...target.workdays });
 
     stage = 'phases';
     progress();
@@ -465,13 +472,15 @@ export async function performProjectCopy(call: CopyCall, args: PerformArgs, atom
       lentHere,
     });
     if (refusal) return { refusal, result: null };
-    // Jours de travail de l'équipe : seulement pour une nouvelle date de début (D-639).
-    const team = args.dates.mode === 'start' ? calendarFor(null, calendarsOf((await call('workcal.get')) as WorkcalState)).calendar : null;
+    const state = (await call('workcal.get')) as WorkcalState;
+    // Jours de travail du projet, que la copie garde : seulement pour une nouvelle date de début (D-639).
+    const team = args.dates.mode === 'start' ? calendarFor(null, calendarsForProject(state, args.sourceId)).calendar : null;
+    const workdays = state.projects?.find((p) => p.projectId === args.sourceId)?.days;
     const planned = planProjectCopy({ ...source.input, typeKeys: args.typeKeys, dates: args.dates, workday: team ? (iso) => iso >= MIN_DATE && iso <= MAX_DATE && isWorkday(team, iso) : undefined });
     if (!planned.ok) return { refusal: planned.message, result: null };
     const copy = (c: CopyCall) => withExpected(c, method.definition, runProjectCopy(
       c,
-      { name: args.name, methodKey: project.methodKey, methodVersion: project.methodVersion, types: typesForCopy(method.definition), projectFields: projectSheetFields(method.definition) },
+      { name: args.name, methodKey: project.methodKey, methodVersion: project.methodVersion, types: typesForCopy(method.definition), projectFields: projectSheetFields(method.definition), workdays },
       planned.plan,
       {
         ...(args.shouldStop ? { shouldStop: args.shouldStop } : {}),
