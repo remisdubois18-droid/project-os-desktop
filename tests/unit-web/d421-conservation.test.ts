@@ -7,7 +7,6 @@ import { renderToStaticMarkup } from 'react-dom/server';
 import { describe, expect, it } from 'vitest';
 import { erasedCopiesFallback, erasedCopiesSentences } from '../../src/core/backup/erased-copies';
 import { RETENTION_DEFAULT_DAYS, RETENTION_DEFAULT_JUSTIFICATION, dayFr, retentionChoicePending, retentionDueAt, retentionDueSentence, retentionLength, retentionStartOf } from '../../src/core/recordings/retention';
-import { recordingNoticeSentence } from '../../src/core/recordings/retention-notice';
 import { stillClosed } from '../../src/renderer/features/recordings/RetentionNoticeBanner';
 import { RetentionFirstChoiceView, setupDoneSentence } from '../../src/renderer/features/recordings/RetentionFirstChoice';
 
@@ -18,13 +17,16 @@ describe('bandeau « Effacement annoncé » (D-1441)', () => {
   const notice = { sounds: 1, transcripts: 0, meetings: 1, eraseOn: '2027-01-21', lastOn: '2027-01-21', noted: true };
   it('fermé, il ne revient pas pour la même annonce ; une annonce nouvelle, si', () => {
     expect(stillClosed(null, notice)).toBe(false);
-    const closed = recordingNoticeSentence(notice);
-    expect(stillClosed(closed, notice)).toBe(true);
+    expect(stillClosed(notice, notice)).toBe(true);
     // Un gel depuis : moins d'éléments, toujours la même annonce.
-    expect(stillClosed(closed, { ...notice, transcripts: 1 })).toBe(true);
-    expect(stillClosed(closed, { ...notice, sounds: 2, noted: false })).toBe(false);
+    expect(stillClosed(notice, { ...notice, transcripts: 1 })).toBe(true);
+    expect(stillClosed(notice, { ...notice, sounds: 2, noted: false })).toBe(false);
+    // Mot pour mot la même, pour un autre son : montrée.
+    expect(stillClosed(notice, { ...notice, noted: false })).toBe(false);
     // Pas pu être notée : fermée, elle ne revient pas en boucle.
-    expect(stillClosed(closed, { ...notice, noted: false })).toBe(true);
+    const failed = { ...notice, noted: false };
+    expect(stillClosed(failed, failed)).toBe(true);
+    expect(stillClosed(failed, { ...failed, sounds: 2 })).toBe(false);
   });
 });
 

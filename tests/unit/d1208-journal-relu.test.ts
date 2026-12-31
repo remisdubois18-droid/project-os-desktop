@@ -57,6 +57,8 @@ const SANS_EFFET: Readonly<Record<string, number>> = {
   'modules/providers/ai-texts.ts': 1,
   // Import défait, d'après des lignes propres à cet ordinateur.
   'modules/imports/service-base.ts': 1,
+  // Avancement saisi depuis un import (D-1442) : une ligne de trop ne fait que l'annoncer, si l'élément en porte un.
+  'modules/imports/added-since.ts': 1,
   // Accords, versions de méthode, fiches : lignes sans projet, qui ne voyagent pas.
   'modules/core/migrations.ts': 1, 'modules/extensions/service.ts': 1, 'modules/people/fiches.ts': 1,
   // Reprise d'un fichier de projet : la suite entière est comparée ou recopiée, sans croire une action.

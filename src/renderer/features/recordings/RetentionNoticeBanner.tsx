@@ -10,34 +10,43 @@ import { useQuery } from '../../api/hooks';
 import { Button } from '../../components/ui';
 import { NavigationContext } from '../../shell/navigation';
 
-/** Fermée, une annonce ne revient pas ; une nouvelle, ou la même qui n'a pas pu être notée et qui change, si. */
-export const stillClosed = (closed: string | null, notice: RetentionNoticeToShow): boolean => closed !== null && (notice.noted || closed === recordingNoticeSentence(notice));
+/**
+ * Fermée, une annonce notée ne revient pas ; tout ce qui reste à annoncer rouvre le bandeau, même mot pour mot. Celle qui n'a pas pu être notée
+ * ne revient que si elle change.
+ */
+export const stillClosed = (closed: RetentionNoticeToShow | null, notice: RetentionNoticeToShow): boolean =>
+  closed !== null && (notice.noted || (!closed.noted && recordingNoticeSentence(closed) === recordingNoticeSentence(notice)));
 
 export function RetentionNoticeBanner() {
   const nav = useContext(NavigationContext);
   // Un gel, un dégel ou une date de réunion changent aussi ce qui part.
   const query = useQuery(() => call('recordings.retentionNotice'), [], (n) => n.some((x) => x.entityKind.startsWith('recording') || x.entityKind === 'workspace' || x.entityKind === 'meeting'));
   const notice = query.data ?? null;
-  const [closed, setClosed] = useState<string | null>(null);
+  const [closed, setClosed] = useState<RetentionNoticeToShow | null>(null);
   const [failed, setFailed] = useState(false);
   const { reload } = query;
 
   useEffect(() => {
-    if (!notice || notice.noted) return;
-    setClosed((was) => (stillClosed(was, notice) ? was : null));
+    // Rien n'est noté tant que le bandeau est caché.
+    if (!notice || notice.noted || stillClosed(closed, notice)) return;
+    if (closed !== null) {
+      setClosed(null);
+      return;
+    }
     const shown = () => {
       if (document.visibilityState !== 'visible') return;
       void call('recordings.retentionNoticeShown')
-        .then(() => {
+        .then((said) => {
           setFailed(false);
-          reload();
+          // `null` : un autre geste est en cours, rien n'est noté ; la prochaine lecture recommence.
+          if (said) reload();
         })
         .catch(() => setFailed(true));
     };
     shown();
     document.addEventListener('visibilitychange', shown);
     return () => document.removeEventListener('visibilitychange', shown);
-  }, [notice, reload]);
+  }, [notice, closed, reload]);
 
   if (!notice || stillClosed(closed, notice)) return null;
   return (
@@ -50,7 +59,7 @@ export function RetentionNoticeBanner() {
         <Button size="sm" onClick={() => nav?.navigate({ kind: 'section', key: 'recordings' })}>
           Voir les enregistrements
         </Button>
-        <Button size="sm" variant="ghost" onClick={() => setClosed(recordingNoticeSentence(notice))}>
+        <Button size="sm" variant="ghost" onClick={() => setClosed(notice)}>
           Fermer
         </Button>
       </div>

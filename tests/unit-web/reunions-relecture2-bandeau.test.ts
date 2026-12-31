@@ -53,7 +53,7 @@ const banner = (v: LiveCaptureView, over: { writable?: boolean; seconds?: number
 
 describe('bandeau « Enregistrement en cours »', () => {
   it('le module le pose en tête de tout écran de l’Espace de travail', () => {
-    expect(recordingsFeature.moduleBanners?.map((b) => b.key)).toEqual(['recording-live', 'recording-cut']);
+    expect(recordingsFeature.moduleBanners?.map((b) => b.key)).toEqual(['recording-live', 'recording-cut', 'recording-retention']);
   });
 
   it('en cours : durée, réunion, pause, arrêt et retour à la réunion', () => {
