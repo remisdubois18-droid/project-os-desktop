@@ -388,6 +388,8 @@ Ouvrez **Rappels**, puis cliquez **Réglages**, en haut du panneau : il descend 
 - La notification donne seulement des nombres, comme « 1 élément en retard, 1 échéance proche ». Les titres se lisent dans l’application.
 - S’il n’y a rien à signaler, aucune notification ne s’affiche. Aucun courriel n’est envoyé.
 - Ces réglages valent pour cet ordinateur.
+- Vous pouvez aussi couper le lancement à l’ouverture de session dans Windows : **Paramètres**, **Applications**, **Démarrage**. Project OS
+  respecte ce choix.
 
 ### Vos étapes de déroulé
 

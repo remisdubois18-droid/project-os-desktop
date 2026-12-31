@@ -88,13 +88,14 @@ describe('flux de fabrication de l’installateur (EFC-01)', () => {
 });
 
 describe('contrôle de l’étiquette d’une remise (P2)', () => {
-  const ok = { tag: 'v0.9.1', version: '0.9.1', changelog: '# Nouveautés\n\n## 0.9.1 — en préparation\n', inMain: true };
+  // Un numéro qui ne sera jamais remis : la 0.9.1, prise jusque-là, l'a été (D-1454).
+  const ok = { tag: 'v99.0.1', version: '99.0.1', changelog: '# Nouveautés\n\n## 99.0.1 — en préparation\n', inMain: true };
   it('étiquette conforme : rien à redire', () => {
     expect(problemesEtiquette(ok)).toEqual([]);
   });
   it('refus nommés : étiquette autre que la version, nouveautés sans entrée, version déjà remise, commit hors de main', () => {
-    expect(problemesEtiquette({ ...ok, tag: 'v0.9.2' })).toEqual(['Étiquette « v0.9.2 » différente de la version de package.json (v0.9.1) : rien n\'est fabriqué.']);
-    expect(problemesEtiquette({ ...ok, changelog: '## 0.9.0\n' })[0]).toContain('n\'a pas d\'entrée « ## 0.9.1 »');
+    expect(problemesEtiquette({ ...ok, tag: 'v99.0.2' })).toEqual(['Étiquette « v99.0.2 » différente de la version de package.json (v99.0.1) : rien n\'est fabriqué.']);
+    expect(problemesEtiquette({ ...ok, changelog: '## 0.9.0\n' })[0]).toContain('n\'a pas d\'entrée « ## 99.0.1 »');
     expect(problemesEtiquette({ ...ok, tag: 'v0.9.0', version: '0.9.0', changelog: '## 0.9.0\n' })).toEqual(['Version 0.9.0 déjà remise : montez la version avant d\'étiqueter.']);
     expect(problemesEtiquette({ ...ok, inMain: false })).toEqual(['Le commit étiqueté n\'est pas dans main : un installateur remis se fabrique depuis main.']);
     expect(problemesEtiquette({ ...ok, version: 'x' })[0]).toContain('Version de package.json invalide');

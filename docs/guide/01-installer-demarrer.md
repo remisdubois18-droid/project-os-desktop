@@ -16,6 +16,13 @@ travail en équipe sont facultatifs.
 **Pourquoi cette alerte ?** Windows avertit pour tout programme qui n’est pas signé par un éditeur reconnu, comme celui-ci.
 Installez seulement un fichier remis par une personne de confiance.
 
+**Windows bloque le fichier sans proposer de continuer ?** C’est sans doute le **Contrôle intelligent des applications** de Windows 11.
+Il refuse les programmes non signés, sans exception possible pour un seul. Pour savoir s’il est activé, ouvrez **Sécurité Windows**,
+puis **Contrôle des applications et du navigateur**. Le désactiver retire une protection à tout l’ordinateur : au travail, demandez à
+votre service informatique.
+
+**Il faut** Windows 10 ou 11, en version 64 bits, et environ 1,6 Go libres le temps de l’installation.
+
 **Votre fichier est en plusieurs morceaux ?** Rangez dans un même dossier les morceaux (`.part1`, `.part2`…) et le fichier
 `assembler-installateur.cmd`. Double-cliquez sur ce fichier : il reconstitue l’installateur et vérifie qu’il est intact.
 
@@ -25,6 +32,8 @@ Installez seulement un fichier remis par une personne de confiance.
 2. Quittez Project OS : menu **Fichier**, puis **Quitter**. La croix ne suffit pas (voir [Fermer Project OS](#fermer-project-os)).
 3. Lancez le nouvel installateur et acceptez de continuer. Il remplace l’installation et garde vos données.
 4. Relancez Project OS : il rouvre le dernier Espace de travail utilisé, et le met à jour si besoin.
+
+Si l’installation est interrompue, l’ancienne version reste en place : relancez l’installateur.
 
 **À savoir :**
 

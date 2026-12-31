@@ -18,6 +18,6 @@ LangString perMachineInstall 1036 "Installé pour tous les comptes : "
 LangString reinstallUpgrade 1036 "Cette installation sera remplacée."
 LangString uninstall 1036 "Cette installation sera retirée."
 LangString loginWithAdminAccount 1036 "Il faut un compte administrateur pour continuer."
-; Affichée pour l'application restée ouverte, mais aussi pour un fichier tenu par un autre logiciel ou un disque plein.
-LangString appCannotBeClosed 1036 "${PRODUCT_NAME} n'a pas pu être remplacé : un de ses fichiers est encore utilisé, ou la place manque sur le disque.$\r$\n$\r$\nFermez ${PRODUCT_NAME} et les logiciels qui lisent ses fichiers, puis cliquez sur Réessayer."
+; Affichée quand la copie de la nouvelle version échoue : l'application est déjà fermée, et la version en place n'est pas encore touchée.
+LangString appCannotBeClosed 1036 "La nouvelle version n'a pas pu être copiée : la place manque sur le disque, ou un antivirus la retient.$\r$\n$\r$\nLibérez de la place, puis cliquez sur Réessayer. Avec Annuler, rien ne change sur cet ordinateur."
 !pragma warning pop
