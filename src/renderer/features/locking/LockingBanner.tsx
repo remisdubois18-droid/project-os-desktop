@@ -4,7 +4,7 @@ import { newFormProject, type DraftKind, type UnsavedAbout, type UnsavedCopy, ty
 import { call } from '../../api/client';
 import { useQuery } from '../../api/hooks';
 import { askConfirm } from '../../components/confirm-dialog';
-import { afterLeaveGuards, confirmLeaveGuards } from '../../components/leave-guard';
+import { afterLeaveGuards, confirmLeaveScreen } from '../../components/leave-guard';
 import { onOldNoteRemoved, removeOldNote, takeOldNotes, type OldNote } from '../../components/old-meeting-notes';
 import { confirmDropDraft, dropWaitingDraft, useWaitingDrafts } from '../../components/draft-copy';
 import { keptCommentText, readKeptComment } from '../../components/kept-comment';
@@ -98,7 +98,7 @@ function Recovered({ copy, person, old, onGone }: { copy: UnsavedCopy; person?: 
       go();
       // L'écran quitté pose sa question : cette demande-ci reçoit la même réponse. Refusée, la fiche n'est plus à ouvrir plus tard.
       const projectId = target?.kind === 'project' ? target.projectId : null;
-      if (projectId !== null) void confirmLeaveGuards().then((left) => void (left || (takeRequestedMeeting(projectId), takeRequestedDocument(projectId))));
+      if (projectId !== null) void confirmLeaveScreen().then((left) => void (left || (takeRequestedMeeting(projectId), takeRequestedDocument(projectId))));
     }
   };
   const discard = async () => {

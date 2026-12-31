@@ -27,6 +27,7 @@ export function LaunchHost({ onSearch }: { onSearch: () => void }) {
       const m = parseLaunchRequest(raw);
       if (m?.kind === 'day') show({ kind: 'my-work' }, '« Mon travail »');
       else if (m?.kind === 'search' && !otherDialogOpen()) latest.current.onSearch();
+      else if (m?.kind === 'project') show({ kind: 'project', projectId: m.projectId, tab: m.tab }, 'le projet');
       else if (m?.kind === 'item') void routeOfLink(m).then((r) => ('why' in r ? latest.current.toast.error('Le lien n’a rien ouvert', [r.why]) : show(r.route, 'la fiche')));
     });
   }, []);

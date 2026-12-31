@@ -11,6 +11,9 @@
  * Rien n'est calculé d'après l'état du poste qui rejoue : le texte est une valeur absolue reçue.
  *
  * Un commentaire ne change ni `rev`, ni `updated_at`, ni `updated_by` de la carte (comme le rang de D1A, les étiquettes de D2a).
+ *
+ * D-1390 : une réponse se range sous le commentaire qui commence le fil. Un fil réglé ne change aucun commentaire ; toute personne qui peut
+ * commenter le règle et le rouvre. Supprimer un commentaire laisse ses réponses : elles sont d'autres personnes, et restent sous sa ligne.
  */
 import { PosError } from '../../../core/contracts/errors';
 import type { CommentCounts, CommentPlace, CommentPlaceView, CommentRecord, CommentThread } from '../../../core/contracts/api/comments';
@@ -23,12 +26,24 @@ import {
   COMMENT_PLACE_IMAGE_MESSAGE,
   COMMENT_PLACE_KIND_MESSAGE,
   COMMENT_PLACE_VERSION_MESSAGE,
+  REPLY_DELETED_MESSAGE,
+  REPLY_ELSEWHERE_MESSAGE,
+  REPLY_PLACE_MESSAGE,
+  THREAD_EMPTY_MESSAGE,
+  type ThreadMember,
+  type ThreadView,
   canChangeComment,
   commentLimitMessage,
   commentPlaceText,
+  livingIds,
+  settledIds,
+  threadChangedMessage,
+  threadRoots,
+  threadSettled,
   validateCommentText,
 } from '../../../core/domain/card-notes';
 import { viewKindOf } from '../../../core/documents/view-formats';
+import { pushTo } from '../../../core/domain/grouping';
 import { versionCitedBy } from '../../workspace/document-contents';
 import type { WorkspaceSession } from '../../workspace/session';
 
@@ -47,6 +62,14 @@ interface Row {
   place_page: number | null;
   place_x: number | null;
   place_y: number | null;
+  parent_id: string | null;
+}
+
+interface ThreadRow {
+  comment_id: string;
+  settled_ids: string | null;
+  updated_at: string;
+  updated_by: string;
 }
 
 /**
@@ -94,9 +117,28 @@ export class CommentService {
     return { ...place, version: v.version, kind };
   }
 
+  /** Commentaires de l'élément, rangés par fil : racine de chacun, membres de chaque fil. */
+  private filed(rows: readonly Row[]): { rootOf: Map<string, string>; members: Map<string, ThreadMember[]> } {
+    const all = rows.map((r): ThreadMember => ({ id: r.id, parentId: r.parent_id, deletedAt: r.deleted_at }));
+    const rootOf = threadRoots(all);
+    const members = new Map<string, ThreadMember[]>();
+    for (const m of all) pushTo(members, rootOf.get(m.id)!, m);
+    return { rootOf, members };
+  }
+
   private thread(itemId: string): CommentThread {
     const me = this.s.actor.id;
-    const comments = this.rows(itemId).map(
+    const rows = this.rows(itemId);
+    const { rootOf, members } = this.filed(rows);
+    const states = new Map(this.s.db.all<ThreadRow>('SELECT comment_id, settled_ids, updated_at, updated_by FROM card_comment_threads WHERE item_id = ?', itemId).map((t) => [t.comment_id, t] as const));
+    /** Ce que la ligne dit de son fil : sous quel commentaire elle se range, ou par qui il est réglé. */
+    const filing = (id: string): Pick<CommentRecord, 'replyTo' | 'settled'> => {
+      const root = rootOf.get(id)!;
+      if (root !== id) return { replyTo: root };
+      const state = states.get(id);
+      return state && threadSettled(members.get(id)!, settledIds(state.settled_ids)) ? { settled: { at: state.updated_at, by: state.updated_by } } : {};
+    };
+    const comments = rows.map(
       (r): CommentRecord => ({
         id: r.id,
         itemId: r.item_id,
@@ -108,6 +150,7 @@ export class CommentService {
         deletedAt: r.deleted_at,
         deletedBy: r.deleted_by,
         ...this.placeOf(r),
+        ...filing(r.id),
       }),
     );
     return { itemId, comments, count: comments.filter((c) => !c.deletedAt).length };
@@ -133,7 +176,7 @@ export class CommentService {
     throw new PosError('FORBIDDEN', COMMENT_NOT_AUTHOR_MESSAGE);
   }
 
-  private record(c: { item: Item; project: Project }, action: string, summary: string, commentId: string, before: string | null, after: string | null, place?: CommentPlaceView): void {
+  private record(c: { item: Item; project: Project }, action: string, summary: string, commentId: string, before: string | null, after: string | null, more: { place?: CommentPlaceView; replyTo?: Row; alsoReplied?: readonly string[] } = {}): void {
     this.s.record({
       projectId: c.project.id,
       entityKind: 'comment',
@@ -144,7 +187,11 @@ export class CommentService {
         title: c.item.title,
         summary,
         commentId,
-        ...(place ? { [PLACE]: commentPlaceText(place) } : {}),
+        // La réponse nomme le commentaire, son auteur et les autres qui y ont répondu : « Pour vous » les prévient même si leurs commentaires sont
+        // plus vieux que ce qu'il lit.
+        ...(more.replyTo ? { replyTo: more.replyTo.id, replyToAuthor: more.replyTo.author_id } : {}),
+        ...(more.alsoReplied?.length ? { alsoReplied: more.alsoReplied } : {}),
+        ...(more.place ? { [PLACE]: commentPlaceText(more.place) } : {}),
         ...(before === null ? {} : { [TEXT_BEFORE]: before }),
         ...(after === null ? {} : { [TEXT_AFTER]: after }),
       },
@@ -165,15 +212,28 @@ export class CommentService {
     return { projectId, counts: Object.fromEntries(rows.map((r) => [r.item_id, Number(r.n)])) };
   }
 
-  add(itemId: string, raw: string, place?: CommentPlace): CommentThread {
+  add(itemId: string, raw: string, place?: CommentPlace, replyTo?: string): CommentThread {
     return this.s.tx(() => {
-      this.write(itemId, raw, place);
+      this.write(itemId, raw, place, replyTo);
       return this.thread(itemId);
     });
   }
 
+  /** Commentaire qui commence le fil de celui auquel on répond, ses autres auteurs, et s'il était réglé. */
+  private replied(itemId: string, id: string): { root: Row; alsoReplied: string[]; wasSettled: boolean } {
+    const target = this.row(id);
+    const refuse = (message: string) => new PosError('VALIDATION', message, [{ path: 'replyTo', message }]);
+    if (target.item_id !== itemId) throw refuse(REPLY_ELSEWHERE_MESSAGE);
+    if (target.deleted_at) throw refuse(REPLY_DELETED_MESSAGE);
+    const rows = this.rows(itemId);
+    const { rootOf, members } = this.filed(rows);
+    const root = this.row(rootOf.get(id)!);
+    const others = rows.filter((r) => r.deleted_at === null && rootOf.get(r.id) === root.id).map((r) => r.author_id);
+    return { root, alsoReplied: [...new Set(others)].filter((a) => a !== root.author_id && a !== this.s.actor.id), wasSettled: threadSettled(members.get(root.id)!, this.knownIn(root.id)) };
+  }
+
   /** Rend l'identifiant du commentaire écrit. */
-  write(itemId: string, raw: string, asked?: CommentPlace): string {
+  write(itemId: string, raw: string, asked?: CommentPlace, replyTo?: string): string {
     return this.s.tx(() => {
       const c = this.writable(itemId);
       let text = raw;
@@ -182,17 +242,56 @@ export class CommentService {
       text = checked.text;
       const count = Number(this.s.db.get<{ n: number }>('SELECT COUNT(*) AS n FROM card_comments WHERE item_id = ?', itemId)?.n ?? 0);
       if (count >= COMMENT_MAX_PER_ITEM) throw new PosError('VALIDATION', commentLimitMessage());
+      if (asked && replyTo !== undefined) throw new PosError('VALIDATION', REPLY_PLACE_MESSAGE, [{ path: 'place', message: REPLY_PLACE_MESSAGE }]);
       const place = asked && this.checkedPlace(itemId, asked);
+      const { root, alsoReplied, wasSettled } = replyTo === undefined ? {} : this.replied(itemId, replyTo);
       const id = this.s.newEntityId();
       const now = this.s.now();
       const who = this.s.actor.name;
       this.s.db.run(
-        `INSERT INTO card_comments (id, item_id, project_id, author_id, text, edited_at, deleted_at, deleted_by, created_at, created_by, updated_at, updated_by, version_id, place_page, place_x, place_y)
-         VALUES (?, ?, ?, ?, ?, NULL, NULL, NULL, ?, ?, ?, ?, ?, ?, ?, ?)`,
-        id, itemId, c.project.id, this.s.actor.id, text, now, who, now, who, place?.versionId ?? null, place?.page ?? null, place?.x ?? null, place?.y ?? null,
+        `INSERT INTO card_comments (id, item_id, project_id, author_id, text, edited_at, deleted_at, deleted_by, created_at, created_by, updated_at, updated_by, version_id, place_page, place_x, place_y, parent_id)
+         VALUES (?, ?, ?, ?, ?, NULL, NULL, NULL, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
+        id, itemId, c.project.id, this.s.actor.id, text, now, who, now, who, place?.versionId ?? null, place?.page ?? null, place?.x ?? null, place?.y ?? null, root?.id ?? null,
       );
-      this.record(c, 'added', `Commentaire ajouté sur ${c.item.ref}`, id, null, text, place);
+      if (root) this.setState(c, root.id, null);
+      const summary = root ? `Réponse ajoutée sur ${c.item.ref}${wasSettled ? ' : le commentaire réglé est rouvert' : ''}` : `Commentaire ajouté sur ${c.item.ref}`;
+      this.record(c, 'added', summary, id, null, text, { ...(place ? { place } : {}), ...(root ? { replyTo: root, alsoReplied } : {}) });
       return id;
+    });
+  }
+
+  /** Commentaires que lisait la personne qui a réglé ce fil ; `null` : il est ouvert. */
+  private knownIn(rootId: string): string[] | null {
+    return settledIds(this.s.db.get<{ settled_ids: string | null }>('SELECT settled_ids FROM card_comment_threads WHERE comment_id = ?', rootId)?.settled_ids ?? null);
+  }
+
+  /** Écrit l'état du fil. Déjà ouvert, il n'a rien à écrire. */
+  private setState(c: { item: Item; project: Project }, rootId: string, ids: readonly string[] | null): void {
+    if (ids === null && this.knownIn(rootId) === null) return;
+    this.s.db.run(
+      `INSERT INTO card_comment_threads (comment_id, item_id, project_id, settled_ids, updated_at, updated_by) VALUES (?, ?, ?, ?, ?, ?)
+       ON CONFLICT (comment_id) DO UPDATE SET settled_ids = excluded.settled_ids, updated_at = excluded.updated_at, updated_by = excluded.updated_by`,
+      rootId, c.item.id, c.project.id, ids && JSON.stringify(ids), this.s.now(), this.s.actor.name,
+    );
+  }
+
+  /** `from` : le fil tel que la personne le lisait. */
+  settle(id: string, settled: boolean, from?: ThreadView): CommentThread {
+    return this.s.tx(() => {
+      const row = this.row(id);
+      const c = this.writable(row.item_id);
+      const { rootOf, members } = this.filed(this.rows(row.item_id));
+      const rootId = rootOf.get(id)!;
+      const own = members.get(rootId)!;
+      const ids = livingIds(own);
+      if (settled && ids.length === 0) throw new PosError('IMMUTABLE', THREAD_EMPTY_MESSAGE);
+      const kept = this.s.db.get<ThreadRow>('SELECT comment_id, settled_ids, updated_at, updated_by FROM card_comment_threads WHERE comment_id = ?', rootId);
+      const isSettled = threadSettled(own, settledIds(kept?.settled_ids ?? null));
+      if (isSettled === settled) return this.thread(row.item_id);
+      if (from && ((isSettled ? kept!.updated_at : null) !== from.settledAt || ids.join() !== [...from.ids].sort().join())) throw new PosError('CONFLICT', threadChangedMessage(settled));
+      this.setState(c, rootId, settled ? ids : null);
+      this.record(c, settled ? 'settled' : 'reopened', settled ? `Commentaire réglé sur ${c.item.ref}` : `Commentaire rouvert sur ${c.item.ref}`, rootId, null, null);
+      return this.thread(row.item_id);
     });
   }
 

@@ -1,6 +1,8 @@
 /* Calendrier (D-557) : barres sur plusieurs jours, jours non travaillés, absences, ajout dans une case, liste du mois. */
 @layer apparence {
 .calendar-grid td.is-off { background: var(--surface-2); }
+/* Jours touchés par la souris, puis pendant la saisie du titre (D-1387). */
+.calendar-grid td[data-range] { background: color-mix(in srgb, var(--primary) 14%, var(--surface)); }
 .calendar-title { text-transform: none; }
 .calendar-title::first-letter { text-transform: uppercase; }
 .calendar-day-head { display: flex; align-items: center; gap: 6px; min-height: 24px; }
@@ -38,7 +40,7 @@
 .calendar-absent + .calendar-add { margin-left: 0; }
 .calendar-grid td:hover .calendar-add, .calendar-add:focus-visible { opacity: 1; }
 .calendar-add:hover { background: var(--sidebar-active); }
-.calendar-wrap:has(.calendar-add-form) { overflow: visible; }
+.calendar-wrap:has(.calendar-add-form), .calendar-grid:has(.calendar-add-form) { overflow: visible; }
 .calendar-grid td:has(> .calendar-add-form) { position: relative; }
 /* Posé par-dessus la case : les barres de la semaine ne bougent pas pendant la saisie. */
 .calendar-add-form { position: absolute; top: 30px; left: 2px; z-index: 5; display: grid; gap: 6px; width: 260px; padding: 10px; border: 1px solid var(--line); border-radius: 10px; background: var(--surface); box-shadow: var(--shadow-pop); }

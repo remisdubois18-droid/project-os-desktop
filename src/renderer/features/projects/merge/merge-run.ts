@@ -190,12 +190,17 @@ function writeMerge(atomic: Atomic<CopyCall>, { projectId, plan, keep, drop, fil
       did('resources.assign', { projectId, itemId, parts: [] });
     }
     const known = new Set(keep.comments.map((c) => c.id));
-    for (const text of plan.comments) {
-      const thread = (await inBatch('comment.add', { itemId, text })) as CommentThread;
-      for (const c of thread.comments.filter((x) => !known.has(x.id))) {
-        known.add(c.id);
-        did('comment.remove', { id: c.id });
+    for (const { texts, settled } of plan.comments) {
+      let first: string | undefined;
+      for (const text of texts) {
+        const thread = (await inBatch('comment.add', { itemId, text, ...(first === undefined ? {} : { replyTo: first }) })) as CommentThread;
+        for (const c of thread.comments.filter((x) => !known.has(x.id))) {
+          known.add(c.id);
+          first ??= c.id;
+          did('comment.remove', { id: c.id });
+        }
       }
+      if (settled && first !== undefined) await inBatch('comment.settle', { id: first, settled });
     }
     let linksRefused = 0;
     for (const link of plan.links) {

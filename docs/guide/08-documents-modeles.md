@@ -1121,6 +1121,7 @@ Sous Windows, Word, Excel et PowerPoint conviennent aussi, sauf pour les dessins
 
 Cliquez sur un repère pour retrouver son texte, ou sur **Repère 2** à côté du texte pour retrouver l’endroit.
 Le commentaire est aussi dans **Commentaires**, avec le reste de l’échange. **Voir l’endroit** y rouvre la bonne version, à la bonne page.
+**Répondre** et **Réglé** marchent comme sur une carte ([chapitre 19](19-kanban.md)). Le repère d’un commentaire réglé reste, en plus pâle.
 
 **À savoir :**
 

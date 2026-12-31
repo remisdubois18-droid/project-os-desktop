@@ -5,12 +5,13 @@
  */
 import { useEffect } from 'react';
 import { touchRecent } from '../../../core/domain/project-marks';
+import { besideBridge } from '../../api/beside';
 import { projectMarksQueue } from './use-project-marks';
 
 /** `opened` : la page a lu le projet (il existe, n'est pas supprimé). */
 export function useRecordRecent(projectId: string, opened: boolean): void {
   useEffect(() => {
-    if (!opened) return;
+    if (!opened || besideBridge()) return; // un projet regardé à côté (D-1393) n'est pas le dernier ouvert
     void projectMarksQueue.update((cur) => {
       const recent = touchRecent(cur.recent, projectId);
       return recent === cur.recent ? cur : { ...cur, recent };

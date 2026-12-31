@@ -10,5 +10,10 @@ export const isBigMove = (count: number): boolean => count > SHIFT_MAX;
 
 /** Pose la question ; `go` n'est appelé que sur un « oui », et relit le planning à ce moment-là. */
 export function askBigMove(count: number, say: (text: string) => void, go: () => void): void {
-  void askConfirm(bigMoveQuestion(count)).then((yes) => (yes ? go() : say(BIG_MOVE_LEFT)));
+  void agreesBigMove(count, say).then((yes) => yes && go());
 }
+export const agreesBigMove = (count: number, say: (text: string) => void): Promise<boolean> =>
+  askConfirm(bigMoveQuestion(count)).then((yes) => {
+    if (!yes) say(BIG_MOVE_LEFT);
+    return yes;
+  });

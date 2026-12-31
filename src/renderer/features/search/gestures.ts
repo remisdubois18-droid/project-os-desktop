@@ -39,7 +39,7 @@ export interface Gesture {
 }
 
 /** Gestes du cadre, sans page à eux : la fenêtre des favoris, le verrouillage, la fermeture de l'Espace de travail (D-1288). */
-export type FrameAct = 'favorites' | 'lock' | 'leave';
+export type FrameAct = 'favorites' | 'beside' | 'back' | 'lock' | 'leave';
 
 /** Bouton de la page ouverte (`page-acts.ts`) ; « Ajouter une rubrique » du projet affiché, une rubrique déjà cochée ou non ; réglages du panneau « Rappels » ; nouveautés de l'Aide. */
 export type GestureAction = { kind: 'add-space'; space?: string } | { kind: 'reminder-settings' } | { kind: 'news' } | { kind: 'functions' } | { kind: 'frame'; act: FrameAct } | { kind: 'page'; name: string };
@@ -188,7 +188,12 @@ export const PROJECT_GESTURES: readonly ProjectGesture[] = [
   { label: 'Garder une vue enregistrée de la liste', words: 'vue enregistree enregistrer garder affichage colonne tri filtre retrouver', tab: firstIn('taches') },
   { label: 'Colorer les lignes selon une condition', words: 'couleur colorer condition ligne carte barre surligner mise forme', tab: firstIn('taches') },
   { label: 'Faire le total d’une colonne', words: 'total somme moyenne colonne nombre additionner', tab: firstIn('taches') },
+  { label: 'Ranger ou élargir les colonnes d’une liste', words: 'colonne largeur elargir etroite ordre deplacer ranger titre tete souris', tab: firstIn('taches'), since: '0.10.12' },
+  { label: 'Trier ou regrouper une liste sur plusieurs colonnes', words: 'tri trier regrouper regroupement groupe plusieurs niveau puis par responsable statut echeance', tab: firstIn('taches'), since: '0.10.12' },
   { label: 'Coller un tableau d’Excel dans la liste', words: 'coller copier excel tableau bloc case recopier vers bas', tab: firstIn('taches') },
+  { label: 'Agir sur une tâche d’un clic droit', words: 'clic droit menu contextuel souris terminer statut responsable echeance corbeille ligne barre calendrier', tab: firstIn('taches'), since: '0.10.12' },
+  { label: 'Ranger les lignes de l’arbre à la souris', words: 'arbre decoupage glisser ordre ligne sous element parent wbs ranger', tab: firstIn('taches'), since: '0.10.12' },
+  { label: 'Passer à la fiche suivante, ou garder la fiche à côté de la liste', words: 'fiche suivante precedente cote droite panneau lateral liste ouverte enchainer', tab: firstIn('taches'), since: '0.10.12' },
   { label: 'Suivre une fiche ou copier son lien', words: 'suivre abonner prevenir changement fiche lien copier adresse cloche', tab: firstIn('taches') },
   { label: 'Mettre des étiquettes sur les tâches', words: 'etiquette tag couleur carte kanban classer', tab: (groups) => groups.find((g) => g.key === 'taches')?.tabs.find((t) => searchFold(t.label).includes('kanban'))?.key },
   { label: 'Préparer un sprint, suivre une version', words: 'sprint iteration version backlog velocite burndown agile', tab: hasTab('tab:agile') },
@@ -213,6 +218,9 @@ export const PROJECT_GESTURES: readonly ProjectGesture[] = [
   { label: 'Accueillir des invités avec un téléphone', words: 'accueil accueillir telephone mobile invite arrivee cocher porte accompagnant evenement', tab: hasTab('tab:guests'), space: 'guests', since: '0.10.12' },
   { label: 'Réunir plusieurs enregistrements d’une réunion', words: 'reunir enregistrement son transcription texte parle compte rendu plusieurs partie', tab: hasTab('tab:meetings'), space: 'meetings', since: '0.10.12' },
   { label: 'Écrire un compte rendu en PDF', words: 'compte rendu pdf reunion exporter enregistrer envoyer', tab: hasTab('tab:meetings'), space: 'meetings', since: '0.10.12' },
+  { label: 'Répondre à un commentaire, ou le marquer comme réglé', words: 'commentaire repondre reponse regler regle rouvrir fil discussion adresse lien', tab: firstIn('taches'), since: '0.10.12' },
+  { label: 'Allonger ou créer une tâche à la souris dans le calendrier', words: 'calendrier barre bord tirer glisser etirer jour vide duree ajouter element', tab: firstIn('taches'), since: '0.10.12' },
+  { label: 'Taper les prédécesseurs dans le Gantt', words: 'predecesseur colonne dependance lien ms project fin debut 14fd saisir', tab: viewIn('planning'), since: '0.10.12' },
 ];
 
 /** Geste d'un projet qui ouvre une fenêtre et non une rubrique : seulement dans le projet affiché, quand la personne peut changer sa méthode. */
@@ -221,6 +229,8 @@ const ADD_SPACE = { label: 'Ajouter une rubrique au projet', words: 'rubrique on
 /** Gestes du cadre (D-1288) : dans cet ordre, ceux que `acts` permet. */
 const FRAME_GESTURES: readonly { act: FrameAct; label: string; words: string; where: string }[] = [
   { act: 'favorites', label: 'Choisir mes favoris', words: 'favori epingler etoile raccourci rubrique menu marque page projet', where: 'Menu de gauche' },
+  { act: 'beside', label: 'Regarder deux projets côte à côte', words: 'comparer deuxieme second fenetre ecran split partage simultane autre projet cote', where: 'Menu du projet' },
+  { act: 'back', label: 'Revenir à la page précédente', words: 'retour arriere precedent avant historique navigation derniere page fleche', where: 'En haut du menu' },
   { act: 'lock', label: 'Verrouiller l’Espace de travail', words: 'verrouiller verrou bloquer mot passe absence session proteger', where: 'Menu de gauche' },
   { act: 'leave', label: 'Fermer ou changer d’Espace de travail', words: 'quitter fermer changer sortir deconnecter espace travail autre', where: 'Menu de gauche' },
 ];
@@ -239,6 +249,7 @@ export const APP_GESTURES: readonly AppGesture[] = [
   { label: 'Créer un projet', words: 'creer nouveau projet demarrer', entry: 'shell:projects' },
   { label: 'Dupliquer un projet', words: 'dupliquer copier recopier modele projet', entry: 'shell:projects' },
   { label: 'Voir ce qui est en retard ou bloqué', words: 'retard tache bloque depasse urgent echeance aujourd hui', entry: 'shell:my-work' },
+  { label: 'Placer mes tâches du jour heure par heure', words: 'heure horaire plan jour journee creneau agenda grille quatorze midi poser', entry: 'shell:my-work', since: '0.10.12' },
   { label: 'Chercher parmi les tâches de tous les projets', words: 'toute tache action tous projet kanban calendrier planning filtrer retard bloque', entry: 'all-tasks' },
   { label: 'Voir les risques de tous les projets', words: 'risque probleme tous projet', entry: 'all-risks' },
   { label: 'Voir les décisions de tous les projets', words: 'decision registre arbitrage tous projet', entry: 'decisions' },
@@ -277,6 +288,7 @@ export const APP_GESTURES: readonly AppGesture[] = [
   { label: 'Suivre un programme ou un objectif', words: 'programme objectif gain direction strategie okr', entry: 'portfolio-programs' },
   { label: 'Choisir les projets à lancer selon le budget', words: 'choix budget argent selection retenir lancer portefeuille essai', entry: 'portfolio-selection' },
   { label: 'Enregistrer un arbitrage entre projets', words: 'arbitrage arbitrer comite decision portefeuille', entry: 'portfolio-arbitrations' },
+  { label: 'Compter un champ ou le temps passé dans un rapport', words: 'rapport encart somme moyenne total champ temps passe service lot ranger graphique', entry: 'reports', since: '0.10.12' },
   { label: 'Voir qui fait quoi (rapport)', words: 'qui fait quoi responsable repartition personne rapport', entry: 'reports' },
   { label: 'Changer le mot de passe de l’Espace de travail', words: 'changer mot passe modifier chiffrement cle secours', entry: 'vault' },
   { label: 'Retrouver ou refaire la clé de secours', words: 'cle secours feuille recuperation oublie perdu mot passe imprimer', entry: 'vault' },

@@ -23,8 +23,8 @@ import { MERGE_ENTRY, MergeDialog } from '../merge/MergeDialog';
 import { TRANSFER_ENTRY, TransferDialog } from '../transfer/TransferDialog';
 import type { TaskGestures } from './use-task-gestures';
 
-type Kind = 'state' | 'assignee' | 'due' | 'label' | 'field' | 'phase' | 'parent' | 'delete';
-const TITLES: Record<Kind, string> = { state: 'Changer le statut', assignee: 'Changer le responsable', due: 'Changer l’échéance', label: 'Étiqueter', field: 'Changer une autre information', phase: 'Changer l’étape', parent: 'Ranger sous un autre élément', delete: 'Mettre à la corbeille' };
+export type BulkKind = 'state' | 'assignee' | 'due' | 'label' | 'field' | 'phase' | 'parent' | 'delete';
+const TITLES: Record<BulkKind, string> = { state: 'Changer le statut', assignee: 'Changer le responsable', due: 'Changer l’échéance', label: 'Étiqueter', field: 'Changer une autre information', phase: 'Changer l’étape', parent: 'Ranger sous un autre élément', delete: 'Mettre à la corbeille' };
 
 export interface ListBulkBarProps {
   def: MethodDefinition;
@@ -43,14 +43,14 @@ const publishBar = publishBarHeight('--barre-choix');
 
 export function ListBulkBar(p: ListBulkBarProps) {
   const { def, items } = p;
-  const [kind, setKind] = useState<Kind | null>(null);
+  const [kind, setKind] = useState<BulkKind | null>(null);
   const [leaving, setLeaving] = useState(false);
   const [merging, setMerging] = useState(false);
   const [one, two] = items;
   const mergeable = p.canDelete && items.length === 2 && one!.typeKey === two!.typeKey && mergeableType(def, one!.typeKey);
   const types = [...new Set(items.map((i) => i.typeKey))].flatMap((k) => findType(def, k) ?? []);
   const has = (role: 'assignee' | 'due') => types.some((t) => roleKey(def, t.key, role));
-  const go = (k: Kind) => () => setKind(k);
+  const go = (k: BulkKind) => () => setKind(k);
   const more: MenuEntry[] = [
     ...(p.labels.length > 0 ? [{ key: 'label', label: 'Étiqueter…', onSelect: go('label') }] : []),
     { key: 'field', label: 'Autre information…', onSelect: go('field') },
@@ -89,7 +89,8 @@ export function ListBulkBar(p: ListBulkBarProps) {
   );
 }
 
-function BulkDialog({ kind, def, items, all, labels, gestures, onClear, onClose }: ListBulkBarProps & { kind: Kind; onClose: () => void }) {
+/** `named` : le geste vient d'un seul élément, nommé au lieu d'être compté (clic droit, D-1389). */
+export function BulkDialog({ kind, named = false, def, items, all, labels, gestures, onClear, onClose }: ListBulkBarProps & { kind: BulkKind; named?: boolean; onClose: () => void }) {
   const [value, setValue] = useState<FieldValue>(null);
   const [days, setDays] = useState('1');
   const fields = sharedFields(def, items);
@@ -181,7 +182,9 @@ function BulkDialog({ kind, def, items, all, labels, gestures, onClear, onClose 
       {kind === 'delete' && projectId && <RepeatNotice projectId={projectId} itemIds={items.map((i) => i.id)} />}
       {kind === 'delete' && projectId && <BookingNotice projectId={projectId} itemIds={items.map((i) => i.id)} />}
       <form id="list-bulk-form" className="list-bulk-form" onSubmit={submit}>
-        <p className="muted">{plural(items.length, 'ligne choisie', 'lignes choisies')} : {items.slice(0, 5).map((i) => i.ref).join(', ')}{items.length > 5 ? '…' : '.'}</p>
+        <p className="muted">
+          {named ? `${items[0]!.ref} « ${items[0]!.title} »` : `${plural(items.length, 'ligne choisie', 'lignes choisies')} : ${items.slice(0, 5).map((i) => i.ref).join(', ')}${items.length > 5 ? '…' : '.'}`}
+        </p>
         {kind === 'state' && select('Nouveau statut', states.map((s) => ({ value: s, label: s })), null)}
         {kind === 'phase' && select('Nouvelle étape', def.phases.map((x) => ({ value: x.key, label: x.label })), 'Sans étape')}
         {kind === 'parent' && select('Ranger sous', all.filter((i) => !i.deletedAt && !inside(i)).map((i) => ({ value: i.id, label: `${i.ref} ${i.title}` })), 'Aucun : à la racine')}

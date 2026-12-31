@@ -1,5 +1,6 @@
 /** Ce que montre « Ma journée à emporter » (D-1130) : les mêmes lignes que « Mon plan du jour » et « Le point sur la semaine ». Sans React. */
 import { DAY_ENTRIES_MAX, type DayPage, type DayPageMeeting, type DayPageTask, type MyDay } from '../../../core/contracts/api/myday';
+import { spanText } from '../../../core/domain/day-hours';
 import { dayView } from '../../../core/domain/day-plan';
 import { foldText } from '../../../core/domain/text';
 import { minutesText } from '../../../core/domain/quick-add';
@@ -36,16 +37,18 @@ export function placeOf(written: string, rooms: readonly string[]): string {
 export function dayPageOf(work: MyWork, d: MyDay, week: boolean, more: ReadonlyMap<string, MeetingMore>): DayPage {
   const { today } = work;
   const review = weekReview(work, work, d);
-  const minutes = new Map<string, number | null>([...d.entries.map((e) => [e.id, e.minutes] as const), ...d.tasks.map((t) => [t.id, t.minutes] as const)]);
+  const places = new Map<string, { start: string | null; minutes: number | null }>([...d.entries.map((e) => [e.id, e] as const), ...d.tasks.map((t) => [t.id, t] as const)]);
   let left = 0;
   const kept = <T,>(rows: T[], max = DAY_ENTRIES_MAX): T[] => {
     left += Math.max(0, rows.length - max);
     return rows.slice(0, max);
   };
   const task = (l: Pick<ReviewLine, 'id' | 'title' | 'ref' | 'projectName' | 'dueOn' | 'dateLabel'>): DayPageTask => {
-    const time = minutes.get(l.id) ?? null;
+    const { start = null, minutes: time = null } = places.get(l.id) ?? {};
+    // L'heure choisie se lit en premier ; avec une durée, elle dit aussi la fin (D-1391).
+    const length = start !== null ? spanText(start, time) : time === null ? null : minutesText(time);
     // Sans code, la référence porte déjà le nom du projet.
-    const notes = [l.projectName && l.ref?.startsWith(l.projectName) ? null : l.projectName, time === null ? null : minutesText(time), l.dueOn ? (l.dateLabel ? `${l.dateLabel} : ${nearDay(l.dueOn, today)}` : l.dueOn === today ? 'à rendre aujourd’hui' : `échéance ${nearDay(l.dueOn, today)}`) : null];
+    const notes = [start === null ? null : length, l.projectName && l.ref?.startsWith(l.projectName) ? null : l.projectName, start === null ? length : null, l.dueOn ? (l.dateLabel ? `${l.dateLabel} : ${nearDay(l.dueOn, today)}` : l.dueOn === today ? 'à rendre aujourd’hui' : `échéance ${nearDay(l.dueOn, today)}`) : null];
     return { title: words(l.title, 500), ref: l.ref && words(l.ref, 100), notes: words(notes.filter(Boolean).join(' · '), 1000), late: !l.dateLabel && l.dueOn !== null && l.dueOn < today };
   };
   const plan = dayView(d, today).today.filter((l) => !l.done).map((l) => ({ id: l.id, title: l.title, ref: l.item ? qualifiedRef({ code: l.item.projectCode }, l.item.ref) : null, projectName: l.item?.projectName ?? null, dueOn: l.dueOn }));

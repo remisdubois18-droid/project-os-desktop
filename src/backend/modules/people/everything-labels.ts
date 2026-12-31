@@ -57,6 +57,7 @@ export const TABLE_WORDS: Readonly<Record<string, readonly [PersonTraceGroup, st
   board_extra: ['elements', 'Tableau ajouté au projet'],
   board_views: ['elements', 'Affichage gardé du tableau'],
   card_comments: ['commentaires', 'Commentaire'],
+  card_comment_threads: ['commentaires', 'Commentaire réglé'],
   checklist_items: ['commentaires', 'Case d’une liste'],
   checklist_lists: ['commentaires', 'Liste de contrôle'],
   meeting_details: ['reunions', 'Notes de réunion'],

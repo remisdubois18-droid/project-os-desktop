@@ -192,7 +192,7 @@ Le plan du jour est la liste de ce que vous choisissez de faire aujourd’hui, d
 
 ### Ajouter une tâche en une phrase
 
-Écrivez comme vous parlez, par exemple « appeler Paul demain 30 min #projet ».
+Écrivez comme vous parlez, par exemple « appeler Paul demain à 14 h #projet ».
 
 1. Écrivez votre phrase dans **Ajouter une tâche**.
 2. Relisez ce qui est compris, juste sous le champ. Une date ou un nom est mal compris ? Cliquez dessus : ces mots restent dans le titre.
@@ -200,8 +200,12 @@ Le plan du jour est la liste de ce que vous choisissez de faire aujourd’hui, d
 
 | Vous écrivez | L’application comprend |
 |---|---|
-| « demain », « lundi », « le 12 janvier », « dans 3 jours », « fin du mois » | L’échéance |
+| « demain », « lundi », « le 12 janvier », « 15/1/27 », « dans 3 jours », « fin du mois » | L’échéance |
+| « vendredi prochain » | Le vendredi de la semaine suivante |
+| « à 14 h », « 14h30 », « à midi et demi », « dans une heure » | L’heure, dans votre journée |
+| « de 14 h à 15 h 30 » | L’heure et la durée |
 | « 30 min », « 1h30 » | La durée prévue |
+| « tous les lundis », « tous les trimestres », « le 1er lundi du mois » | Une tâche qui se répète |
 | « # » puis le nom ou le code d’un projet | Le projet |
 | « @ » puis un nom de la **Liste des personnes** | Le responsable |
 | « !haute » | La priorité haute |
@@ -216,7 +220,10 @@ Où va la tâche ?
 **À savoir :**
 
 - Le début d’un nom suffit s’il désigne un seul projet ou une seule personne. Sinon, l’écran vous demande de préciser.
-- Une heure de rendez-vous, comme « à 14 h », reste dans le titre : ce n’est pas une durée.
+- Une heure sans date est celle d’aujourd’hui. Elle est déjà passée ? L’écran le dit : ajoutez « demain » si c’est pour demain.
+- « à 3 h » peut vouloir dire deux choses. Écrivez « 15 h », ou « 3 h du matin ».
+- « avant 18 h », « à 18 h au plus tard » ou « passer la réunion à 16 h » restent dans le titre : ce n’est pas l’heure de votre tâche.
+- L’heure ne prévient pas. Pour être prévenu, posez un rappel ([voir plus bas](#me-le-rappeler)).
 - Une tâche avec « @ » demande aussi un projet.
 - Si la méthode du projet exige d’autres informations, rien n’est ajouté. Créez alors la tâche dans le projet.
 
@@ -261,6 +268,26 @@ Pour changer ces touches ou couper le raccourci, ouvrez **Paramètres**, groupe 
 - Ce qui n’est pas fait est encore là le lendemain, avec la mention « prévu hier ».
 - Un élément se prévoit un seul jour à la fois.
 - Prévoir un élément ne change pas son échéance. Une fois dans le plan, il n’est plus répété sous **À faire aujourd’hui**.
+
+### Voir sa journée en heures
+
+Au-dessus de votre plan, cliquez sur **Heures**. Vos tâches se placent dans la journée, à côté de vos réunions et de vos étapes de déroulé.
+**Liste** ramène l’affichage de départ. Votre choix est gardé.
+
+- **Donner une heure** : prenez une tâche sous **Sans heure** et glissez-la à son heure.
+- **Déplacer** : glissez-la ailleurs. Lâchée sous **Sans heure**, elle perd son heure.
+- **Allonger ou raccourcir** : tirez le bas de la tâche.
+- **Sans la souris** : sur le titre, les flèches haut et bas déplacent d’un quart d’heure. Avec **Maj**, elles changent la durée.
+- **À l’heure exacte** : dans le menu « … », prenez **Choisir l’heure…**. Ce choix existe aussi dans la liste.
+- **Se tromper** : cliquez sur **Annuler**, ou faites **Ctrl + Z**.
+
+**À savoir :**
+
+- Une réunion ou une étape de déroulé ne se déplace pas d’ici. Cliquez dessus pour l’ouvrir.
+- Deux lignes se chevauchent ? Elles sont marquées, et une phrase au-dessus le dit.
+- Une tâche pas faite garde son heure le lendemain. **Faire demain** la garde aussi. **Retirer du plan** l’efface.
+- Les heures hors de votre travail sont grisées. Pour les changer, cliquez sur celles qui sont écrites après **Vos heures**.
+- Vos heures restent sur ce poste. Vos collègues ne les voient pas.
 
 ## Tâches personnelles
 
@@ -431,6 +458,8 @@ La section **Pour vous**, dans le panneau **Rappels**, montre ce que d’autres 
 | Ce qui s’est passé | Ce que dit la ligne |
 |---|---|
 | Un commentaire vous mentionne | « Nadia Leroy vous a mentionné » |
+| Quelqu’un répond à votre commentaire | « Nadia Leroy a répondu à votre commentaire » |
+| Quelqu’un répond là où vous avez aussi répondu | « Nadia Leroy a répondu à un commentaire auquel vous avez aussi répondu » |
 | Une action a été mise à votre nom | « Nadia Leroy vous a désigné » |
 | Une action à votre nom a reçu un commentaire | « Nadia Leroy a commenté un élément qui vous désigne » |
 | Un visa est posé ou changé sur un document que vous avez fait relire ([chapitre 8](08-documents-modeles.md)) | « Nadia Leroy a posé son visa sur la version 2 : Favorable » |

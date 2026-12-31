@@ -6,9 +6,11 @@ export interface KeptComment {
   topic: string | null;
   place: CommentPlace | null;
   edit: { id: string; text: string } | null;
+  /** Réponse commencée sous un commentaire (D-1390) ; absente d'une copie plus ancienne. */
+  reply?: { to: string; text: string };
 }
 
 export const readKeptComment = (content: string): KeptComment => JSON.parse(content) as KeptComment;
 
 /** Ce que la personne avait écrit, pour le relire et le copier. */
-export const keptCommentText = (k: KeptComment): string => [k.text, k.edit?.text ?? ''].filter((t) => t.trim() !== '').join('\n\n');
+export const keptCommentText = (k: KeptComment): string => [k.text, k.edit?.text ?? '', k.reply?.text ?? ''].filter((t) => t.trim() !== '').join('\n\n');

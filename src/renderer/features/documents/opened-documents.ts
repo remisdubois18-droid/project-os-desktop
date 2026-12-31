@@ -2,6 +2,7 @@
 import { useEffect, useMemo } from 'react';
 import type { OpenedDocument } from '../../../core/contracts/api/documents-open';
 import type { Project } from '../../../core/contracts/entities';
+import { isShared } from '../../../core/domain/project-writable';
 import { call } from '../../api/client';
 import { useQuery } from '../../api/hooks';
 
@@ -9,7 +10,7 @@ const EVERY_MS = 15_000;
 
 export function useOpenedDocuments(project: Pick<Project, 'id' | 'teamRights'>): ReadonlyMap<string, OpenedDocument> {
   const { id } = project;
-  const shared = project.teamRights !== undefined;
+  const shared = isShared(project);
   // Un avis en retard ne vaut pas un message d'erreur : le passage suivant le relit.
   const { data, reload } = useQuery(() => (shared ? call('documents.opened', { projectId: id }).catch(() => []) : Promise.resolve([])), [id, shared], () => false);
   useEffect(() => {

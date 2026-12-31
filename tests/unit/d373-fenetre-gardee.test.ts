@@ -98,4 +98,17 @@ describe('fenêtre principale : état gardé (D-373)', () => {
       vi.useRealTimers();
     }
   });
+
+  it('rangée à côté d’une seconde fenêtre (D-1393) : la place d’avant est gardée, puis la sienne', () => {
+    const sub = mkdtempSync(join(dir, 'a-cote-'));
+    const avant = { bounds: { x: 40, y: 30, width: 1400, height: 900 }, maximized: true };
+    let rangee = true;
+    const w = Object.assign(new EventEmitter(), { isDestroyed: () => false, isVisible: () => true, isMaximized: () => false, isMinimized: () => false, isFullScreen: () => false, getNormalBounds: () => ({ x: 0, y: 0, width: 960, height: 1040 }) });
+    const now = trackWindowState(w, sub, 500, undefined, () => (rangee ? avant : null));
+    now();
+    expect(loadWindowState(sub)).toEqual(avant);
+    rangee = false;
+    now();
+    expect(loadWindowState(sub)).toEqual({ bounds: { x: 0, y: 0, width: 960, height: 1040 }, maximized: false });
+  });
 });

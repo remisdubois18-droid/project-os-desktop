@@ -25,6 +25,8 @@ const ITEMS: Record<string, [string, string]> = { t1: ['task', P], t2: ['task', 
 const ROWS: Record<string, Record<string, TeamValue>> = {
   'card_comments/mine': { project_id: P, item_id: 't1', author_id: ME },
   'card_comments/theirs': { project_id: P, item_id: 't1', author_id: 'membre-2' },
+  'card_comments/sur-r1': { project_id: P, item_id: 'r1', author_id: 'membre-2' },
+  'card_comment_threads/theirs': { project_id: P, item_id: 't1' },
   'labels/l1': { project_id: P },
   'label_assignments/r1,l1': { project_id: P },
   'automation_due_occurrences/o1': { project_id: P, card: 't1', next_card: 't2' },
@@ -68,6 +70,7 @@ const facts: RightsFacts = {
   madeByOther: (id) => id.startsWith('ailleurs'),
   ownDevice: (id) => id === 'poste-1',
   known: (table, key) => (table === 'items' ? Object.hasOwn(ITEMS, String(key[0])) : Object.hasOwn(ROWS, `${table}/${key.join(',')}`)),
+  onlyRefused: () => false,
   writer: (table, key) => (`${table}/${key.join(',')}` === 'card_comments/mine' ? ME : 'membre-2'),
   value: (table, key, column) => {
     if (table === 'items') return column === 'project_id' ? (ITEMS[String(key[0])]?.[1] ?? null) : (ITEMS[String(key[0])]?.[0] ?? null);
@@ -207,6 +210,48 @@ describe('rubrique et droit d’une ligne', () => {
     it('garde le commentaire d’un autre, et la suppression définitive', () => {
       expect(judge(lit, change('theirs', { text: 'Refait' }), trace())).toEqual({ code: 'notYours' });
       expect(judge(lit, row('delete', 'card_comments', ['mine']), trace())).toMatchObject({ code: 'right' });
+    });
+    it('laisse répondre, et régler ou rouvrir le fil d’un autre, sous son nom (D-1390)', () => {
+      const reponse = (parent: string) => row('insert', 'card_comments', ['n'], { id: 'n', project_id: P, item_id: 't1', author_id: ME, created_by: 'Camille Martin', text: 'Vu', parent_id: parent });
+      expect(judge(lit, reponse('theirs'), trace())).toBeNull();
+      expect(judge(lit, row('update', 'card_comments', ['mine'], { parent_id: 'theirs' }), trace())).toEqual({ code: 'unexpected', table: 'card_comments' });
+      const change = (cells: Record<string, TeamValue>) => row('update', 'card_comment_threads', ['theirs'], cells);
+      expect(judge(lit, change({ settled_ids: '[]', updated_at: 'd', updated_by: 'Camille Martin' }), trace())).toBeNull();
+      expect(judge(lit, change({ settled_ids: null, updated_at: 'd', updated_by: 'Camille Martin' }), trace())).toBeNull();
+      expect(judge(lit, change({ settled_ids: '[]', updated_at: 'd', updated_by: 'Alex Petit' }), trace())).toEqual({ code: 'otherName' });
+      expect(judge(lit, change({ settled_ids: '[]', updated_at: 'd' }), trace())).toEqual({ code: 'otherName' });
+      expect(judge(lit, row('delete', 'card_comment_threads', ['theirs']), trace())).toMatchObject({ code: 'right' });
+    });
+    it('garde un fil réglé sur l’élément de son commentaire (D-1390)', () => {
+      const regle = (comment: string, item: string) => row('insert', 'card_comment_threads', [comment], { comment_id: comment, project_id: P, item_id: item, settled_ids: '[]', updated_at: 'd', updated_by: 'Camille Martin' });
+      for (const qui of [lit, edits, owner]) {
+        expect(judge(qui, regle('mine', 't1'), trace())).toBeNull();
+        expect(judge(qui, regle('sur-r1', 'r1'), trace('r1'))).toBeNull();
+        expect(judge(qui, regle('sur-r1', 't1'), trace())).toEqual({ code: 'unexpected', table: 'card_comment_threads' });
+        expect(judge(qui, regle('inconnu', 't1'), trace())).toEqual({ code: 'unknown', table: 'card_comment_threads' });
+      }
+    });
+    it('un réglage refusé n’empêche pas le suivant (D-1390)', () => {
+      const regle = row('insert', 'card_comment_threads', ['mine'], { comment_id: 'mine', project_id: P, item_id: 't1', settled_ids: '["mine"]', updated_at: 'd', updated_by: 'Camille Martin' });
+      const apres = (onlyRefused: boolean): RightsFacts => {
+        const refused = (table: string) => table === 'card_comment_threads';
+        return { ...facts, onlyRefused: (t) => onlyRefused && refused(t), known: (t, k) => refused(t) || facts.known(t, k), value: (t, k, c) => (refused(t) ? (c === 'item_id' ? 'r1' : P) : facts.value(t, k, c)) };
+      };
+      const suivant = (onlyRefused: boolean) => judgeLot({ scope: { kind: 'project', id: P, by: BY }, rows: [regle, trace()] }, lit, apres(onlyRefused));
+      expect(suivant(true)).toBeNull();
+      expect(suivant(false)).toEqual({ code: 'unexpected', table: 'card_comment_threads' });
+    });
+    it('une création refusée ne dispense la suivante d’aucun contrôle', () => {
+      const deja: RightsFacts = { ...facts, onlyRefused: () => true, known: () => true, made: () => false, value: (t, k, c) => (k[0] === 'n' ? null : facts.value(t, k, c)) };
+      const pose = () => row('insert', 'checklist_items', ['n'], { id: 'n', project_id: P, item_id: 't1', label: 'Vu' });
+      const suivant = (qui: LotAuthor, faits: RightsFacts, ...rows: TeamRow[]) => judgeLot({ scope: { kind: 'project', id: P, by: BY }, rows }, qui, faits);
+      const [redige, avant] = [author({ taches: 'delete' }), author({ taches: 'delete' }, { edition: 2 })];
+      expect(suivant(redige, deja, pose())).toEqual({ code: 'unexpected', table: 'checklist_items' });
+      expect(suivant(redige, { ...deja, made: () => true }, pose())).toBeNull();
+      // La règle d'avant reste celle de ce qui a été jugé avec elle.
+      expect(suivant(avant, deja, pose())).toBeNull();
+      // Ce qui était livré garde sa règle : un élément refusé ne se recrée pas sous le même identifiant.
+      expect(suivant(edits, { ...deja, made: () => true }, newItem('n', 'task'))).toEqual({ code: 'unexpected', table: 'items' });
     });
     it('ne laisse rien passer d’autre avec lui', () => {
       expect(judge(lit, ecrit(), trace(), row('update', 'items', ['t1'], { title: 'x' }))).toMatchObject({ code: 'right' });

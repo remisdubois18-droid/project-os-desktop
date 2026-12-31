@@ -7,6 +7,7 @@
  * tableau (échéance du noyau, plus l'échéance dépassée d'une carte sans étapes de TL1), la marque « Terminé » n'est lue que si elle
  * est lisible (sinon « terminé » ne masque rien), la personne de l'écran vient de `use-current-person.ts`.
  */
+import { keyForWindow } from '../../../components/covering-window';
 import { useEffect, useRef, useState, type KeyboardEvent } from 'react';
 import type { Item } from '../../../../core/contracts/entities';
 import type { MethodDefinition, ViewDef } from '../../../../core/contracts/method';
@@ -167,7 +168,7 @@ export function useFilterKeys(active: boolean, what: FilterNoun): { frameProps: 
     const action = shortcutAction(
       { key: e.key, ctrlKey: e.ctrlKey, altKey: e.altKey, metaKey: e.metaKey, repeat: e.repeat, isComposing: e.nativeEvent.isComposing, target: e.target as HTMLElement },
       setting.enabled,
-      document.querySelector('[role="dialog"]') !== null,
+      keyForWindow(e.target),
     );
     if (!action) return;
     const frame = e.currentTarget;
@@ -229,6 +230,13 @@ export interface ViewFilter {
   colors: ItemColors;
 }
 
+/** Le même tableau tant qu'il a les mêmes éléments dans le même ordre : ce que la vue en calcule (tri, groupes) ne se refait pas à chaque rendu. */
+function useSameRows(rows: Item[]): Item[] {
+  const held = useRef(rows);
+  if (held.current.length !== rows.length || rows.some((i, at) => i !== held.current[at])) held.current = rows;
+  return held.current;
+}
+
 /**
  * Le filtre commun dans la Liste, le Calendrier et le Planning (TL3). Il ne fait que cacher des éléments sur cet écran : aucune
  * écriture, aucun événement, aucun nombre du projet. `items` : les éléments de la vue, avant tout filtre.
@@ -266,7 +274,7 @@ export function useViewFilter(ctx: ProjectContext, view: ViewDef, items: readonl
   const { frameProps, keys } = useFilterKeys(shared.active, 'éléments');
   if (condition.onlyIf) env.onlyIf = condition.onlyIf;
   env.holds = rules.holds;
-  const kept = applyToItems(unarchived, shared.filter, env);
+  const kept = useSameRows(applyToItems(unarchived, shared.filter, env));
   const hidden = hiddenCount(unarchived, shared.filter, env);
   const allowed = condition.onlyIf ? unarchived.filter(condition.onlyIf) : unarchived;
   const boxes = reads.done ? unarchived.filter((i) => cardHasDoneBox(def, i.typeKey)).length : 0;

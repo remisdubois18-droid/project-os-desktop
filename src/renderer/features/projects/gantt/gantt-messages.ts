@@ -220,6 +220,7 @@ export const undoReport = (restored: number, kept: readonly { ref: string; why: 
 };
 export const CHANGED_BY_HAND = 'changé à la main depuis';
 export const LINK_CHANGED_SINCE = 'le lien a été changé depuis';
+export const LINKS_CHANGED_SINCE = 'les prédécesseurs ont été changés depuis';
 
 /* Suites de la relecture de BAO-3 (point 4). */
 export const BUSY = 'Un changement est en cours : réessayez dans un instant.';

@@ -679,6 +679,16 @@ copier-coller au lieu de diffuser ; accès à ses projets depuis n'importe quel 
 | D-1382 | Dans une liste, les choix multiples et les personnes se modifient sur place, sur une ligne ou sur plusieurs | Audit du 30/12, choix de la session, réversible. [détail](decisions/D-1382.md) |
 | D-1383 | « Fait depuis le dernier point » dit aussi ce qui commence, ce qui est rouvert et ce qui a quitté le projet | Audit du 30/12, choix de la session, réversible. [détail](decisions/D-1383.md) |
 | D-1384 | Deux choses se disent avant ou pendant le geste : une réservation qui reste après une suppression, et une décision déjà prise avec une date à venir | Audit du 30/12, choix de la session, réversible. [détail](decisions/D-1384.md) |
+| D-1385 | Depuis une fiche, on passe à la suivante sans revenir à la liste ; et la fiche peut se poser à côté de la page | Audit du 30/12, choix de la session, réversible. [détail](decisions/D-1385.md) |
+| D-1386 | Dans une liste, les colonnes se rangent et s’élargissent à la souris ; tri et groupes sur plusieurs colonnes | Audit du 30/12, choix de la session, réversible. [détail](decisions/D-1386.md) |
+| D-1387 | Dans les calendriers, une barre se prend par tous ses jours, se tire par ses bords ou se crée en glissant | Audit du 30/12, choix de la session, réversible. [détail](decisions/D-1387.md) |
+| D-1388 | Un encart range par un champ de la méthode, et compte un champ « nombre » ou le temps passé | Audit du 30/12, choix de la session, réversible. [détail](decisions/D-1388.md) |
+| D-1389 | Un clic droit ouvre le même menu partout ; l’Arbre se range à la souris, dans l’ordre du Gantt | Audit du 30/12, choix de la session, réversible. [détail](decisions/D-1389.md) |
+| D-1390 | On répond à un commentaire, on le marque comme réglé, et une adresse s’ouvre d’un clic, sur confirmation | Audit du 30/12, choix de la session, réversible. [détail](decisions/D-1390.md) |
+| D-1391 | L’heure s’écrit dans la phrase d’ajout, et « Ma journée » se montre aussi en heures | Audit du 30/12, choix de la session, réversible. [détail](decisions/D-1391.md) |
+| D-1392 | Les prédécesseurs se tapent dans le tableau du Gantt | Audit du 30/12, choix de la session, réversible. [détail](decisions/D-1392.md) |
+| D-1393 | On revient à la page précédente, et un second projet se regarde à côté du premier, en lecture | Audit du 30/12, choix de la session, réversible. [détail](decisions/D-1393.md) |
+| D-1394 | « Jalons qui glissent » marche sans référence, d’après l’historique | Audit du 30/12, choix de la session, réversible. [détail](decisions/D-1394.md) |
 | D-1395 | La réponse d’une IA de ce poste, ou d’un compte ChatGPT, se lit pendant qu’elle s’écrit | Audit du 30/12, choix de la session, réversible. [détail](decisions/D-1395.md) |
 | D-1396 | Project OS compte lui-même les éléments d’un projet et donne ces nombres à l’IA | Audit du 30/12, choix de la session, réversible. [détail](decisions/D-1396.md) |
 | D-1397 | Project OS conseille un modèle selon la mémoire du poste et mesure le temps de réponse d’une IA locale | Audit du 30/12, choix de la session, réversible. [détail](decisions/D-1397.md) |

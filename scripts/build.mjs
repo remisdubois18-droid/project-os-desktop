@@ -63,6 +63,8 @@ writeFileSync(`dist/main/${PINS_FILE}`, `${JSON.stringify(sourcePins(resolve('.'
 net.checkMetafile((await build({ ...common, entryPoints: ['src/preload/preload.ts'], outfile: 'dist/preload/preload.js' })).metafile);
 // Préload de la fenêtre « Écran public » (SCR-E4) : ne contient que `onState`, aucun appel vers le backend.
 net.checkMetafile((await build({ ...common, entryPoints: ['src/preload/preload-public.ts'], outfile: 'dist/preload/preload-public.js' })).metafile);
+// Préload de la fenêtre « à côté » (D-1393) : lectures seulement, par son propre canal.
+net.checkMetafile((await build({ ...common, entryPoints: ['src/preload/preload-beside.ts'], outfile: 'dist/preload/preload-beside.js' })).metafile);
 // Préload de la petite fenêtre d'ajout (D-747) : des messages vers le processus principal, aucun appel vers le backend.
 net.checkMetafile((await build({ ...common, entryPoints: ['src/preload/preload-quick-add.ts'], outfile: 'dist/preload/preload-quick-add.js' })).metafile);
 // Lecture du texte des PDF (recherche plein texte, audit FUN-09) : processus séparé, pdf.js regroupé dedans. Copié hors de

@@ -67,6 +67,19 @@ async function richPair() {
 }
 
 describe('fusionner', () => {
+  it('un fil recopié garde ses réponses et reste réglé ; « Annuler » le retire en entier (D-1390)', async () => {
+    const [keep, drop] = [await make('Gardé'), await make('Doublon')];
+    const premier = (await app.call('comment.add', { itemId: drop.id, text: 'Quel modèle ?' })).comments[0]!;
+    await app.call('comment.add', { itemId: drop.id, text: 'Le petit', replyTo: premier.id });
+    await app.call('comment.settle', { id: premier.id, settled: true });
+    const done = await merge(keep, drop);
+    const fil = (await app.call('comment.list', { itemId: keep.id })).comments;
+    expect(fil.map((c) => [c.text.split('\n')[1], c.replyTo ?? null, c.settled !== undefined])).toEqual([['Quel modèle ?', null, true], ['Le petit', fil[0]!.id, false]]);
+    await undoMerge(call, atomic, done);
+    expect((await app.call('comment.list', { itemId: keep.id })).comments.every((c) => c.deletedAt !== null && !c.settled)).toBe(true);
+    expect((await app.call('comment.list', { itemId: drop.id })).count).toBe(2);
+  });
+
   it('réunit tout sur l’élément gardé ; « Annuler » remet chacun comme avant', async () => {
     const { keep, drop, child, before } = await richPair();
     const all = [keep, drop, child, before];

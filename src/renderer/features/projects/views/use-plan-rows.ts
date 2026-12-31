@@ -3,13 +3,13 @@ import { useMemo, useRef } from 'react';
 import type { Item } from '../../../../core/contracts/entities';
 import type { GanttRow } from '../gantt/gantt-model';
 import { writePlaces, type Atomic, type GanttCall, type GanttUndo, type Outcome } from '../gantt/gantt-write';
-import { planRowDrop, planRowMove, topPicked, type RowMove, type RowPlan, type RowSide, type RowsInput } from './plan-rows';
+import { planRowDrop, planRowMove, shownAbove, topPicked, type RowMove, type RowPlan, type RowSide, type RowsInput } from './plan-rows';
 
 export interface PlanRowsProps {
   /** Éléments du projet ; un tableau neuf dit qu'ils ont été relus. */
   projectItems: readonly Item[];
   viewItems: readonly Item[];
-  rows: readonly GanttRow[];
+  rows: readonly Pick<GanttRow, 'id' | 'phase'>[];
   picked: ReadonlySet<string>;
   /** Ce qui empêche de ranger, sinon `null`. */
   refusal: (id: string) => string | null;
@@ -41,6 +41,7 @@ export function usePlanRows(p: PlanRowsProps) {
   return {
     /** Place remise par « Annuler » ou « Rétablir ». */
     placed: placedNow,
+    above: (id: string): string | null => shownAbove(input(), id),
     /** Range les lignes choisies (ou `id` seule, si elle n'est pas choisie). */
     move: (how: RowMove, id?: string) => {
       const ids = id === undefined || top.includes(id) ? top : [id];

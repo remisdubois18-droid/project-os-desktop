@@ -6,7 +6,7 @@ const NOW = Date.parse('2026-12-29T19:00:00.000Z');
 const at = (min: number) => new Date(NOW + min * 60_000).toISOString();
 const etape = (min: number, plus: Partial<UpcomingStep> = {}): UpcomingStep => ({
   projectId: 'p', projectName: 'Essai', projectCode: null, sheetId: 'r', sheetTitle: 'Bascule', stepId: `s${min}`, title: `Étape ${min}`, kind: 'step', assignee: 'Camille Roy',
-  at: at(min), planned: at(min), running: false, live: false, ...plus,
+  at: at(min), planned: at(min), until: at(min + 30), running: false, live: false, ...plus,
 });
 
 describe('étapes à annoncer', () => {

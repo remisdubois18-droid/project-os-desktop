@@ -4,6 +4,7 @@ import { renderToStaticMarkup } from 'react-dom/server';
 import { describe, expect, it } from 'vitest';
 import { ListLabelsCell } from '../../src/renderer/features/projects/views/ListLabelsCell';
 import listSource from '../../src/renderer/features/projects/views/ListView.tsx?raw';
+import headSource from '../../src/renderer/features/projects/tasks/ListHead.tsx?raw';
 
 const labels = (n: number) => Array.from({ length: n }, (_, k) => ({ id: `l${k}`, name: `Étiquette ${k}`, color: k % 2 ? 'vert' : 'bleu' }));
 const cell = (n: number) => renderToStaticMarkup(createElement('table', null, createElement('tbody', null, createElement('tr', null, createElement(ListLabelsCell, { labels: labels(n) })))));
@@ -26,7 +27,8 @@ describe('cellule « Étiquettes »', () => {
 
 describe('câblage de la Liste (sources)', () => {
   it('l’en-tête n’est pas un bouton de tri ; les colonnes de la méthode viennent toujours de la règle du noyau', () => {
-    expect(listSource).toMatch(/<th scope="col">\{LIST_LABELS_HEADER\}<\/th>/);
+    expect(listSource).toContain('extra: showLabels ? { key: LABELS_WIDTH, label: LIST_LABELS_HEADER } : undefined');
+    expect(headSource).toMatch(/\{extra && \(\s*<th scope="col">\s*\{extra\.label\}/);
     expect(listSource).toContain('viewColumnKeys(def, view, chosen)');
     expect(listSource).toContain('viewRows(def, view, ctx.items, options, cells)');
   });

@@ -9,7 +9,9 @@ import { askLeaveForm } from '../../components/leave-guard';
 import { ViewerContentView, type ViewerContent } from '../../components/viewer/DocumentViewer';
 import { PlaceLayer, type Spot } from '../../components/viewer/PlaceLayer';
 import { useLook } from '../../shell/looks';
+import { commentGroups } from '../../../core/domain/card-notes';
 import { CommentEntry, CommentWriting, useCardComments } from '../projects/CardComments';
+import { commentExcerpt, repliesCount } from '../projects/card-notes-text';
 
 /** Demande de quitter la visionneuse : `false` si la personne garde son commentaire commencé. */
 export type LeaveViewer = RefObject<(() => Promise<boolean>) | null>;
@@ -22,27 +24,32 @@ export interface PlacedCommentsAsk {
   show?: { commentId: string; turn: number } | null;
 }
 
-type Placed = CommentRecord & { place: CommentPlaceView; number: number };
+type Placed = CommentRecord & { place: CommentPlaceView; number: number; replies: CommentRecord[] };
 
 /**
- * Commentaires posés sur cette version, numérotés dans l'ordre du fil. Un commentaire supprimé garde son numéro. En équipe, un commentaire
- * plus ancien qui arrive après coup prend sa place dans l'ordre : les numéros suivants avancent.
+ * Commentaires posés sur cette version, numérotés dans l'ordre du fil, avec leurs réponses. Un commentaire supprimé garde son numéro, et son
+ * repère tant qu'une réponse reste. En équipe, un commentaire plus ancien qui arrive après coup prend sa place dans l'ordre : les numéros
+ * suivants avancent.
  */
 export function placedOn(versionId: string, comments: readonly CommentRecord[]): Placed[] {
-  return comments
-    .filter((c): c is CommentRecord & { place: CommentPlaceView } => c.place?.versionId === versionId)
-    .map((c, i) => ({ ...c, number: i + 1 }))
-    .filter((c) => !c.deletedAt);
+  return commentGroups(comments)
+    .filter((g): g is { root: CommentRecord & { place: CommentPlaceView }; replies: CommentRecord[] } => g.root.place?.versionId === versionId)
+    .map(({ root, replies }, i) => ({ ...root, replies, number: i + 1 }))
+    .filter((c) => !c.deletedAt || c.replies.some((r) => !r.deletedAt));
 }
 
 /** Dans l'ordre des pages, puis du fil. */
 export const byPage = (placed: readonly Placed[]): Placed[] => [...placed].sort((a, b) => a.place.page - b.place.page || a.number - b.number);
 
-const EXCERPT = 80;
-const excerpt = (text: string): string => {
-  const signs = [...text.replace(/\s+/g, ' ')];
-  return signs.length > EXCERPT ? `${signs.slice(0, EXCERPT).join('')}…` : signs.join('');
-};
+/** Ce que dit un repère : qui, le début du texte, puis ses réponses. */
+export function pinLabel(c: Placed): string {
+  const replies = c.replies.filter((r) => !r.deletedAt).length;
+  return [
+    c.deletedAt ? `Commentaire ${c.number}, supprimé` : `Commentaire ${c.number}, de ${c.authorName} : ${commentExcerpt(c.text)}`,
+    ...(replies > 0 ? [repliesCount(replies)] : []),
+    ...(c.settled ? ['réglé'] : []),
+  ].join(', ');
+}
 
 export function PlacedComments({
   documentId,
@@ -97,18 +104,24 @@ export function PlacedComments({
     if (draft) fieldRef.current?.focus();
   }, [draft, fieldRef]);
 
-  const show = (c: Placed) => {
-    setActive(c.id);
+  /** Un repère choisi montre tout son fil, même réglé. */
+  const { fold } = actions;
+  const choose = useCallback((id: string) => {
+    setActive(id);
+    fold?.(id, true);
+  }, [fold]);
+  const show = useCallback((c: Placed) => {
+    choose(c.id);
     setReveal(c.id);
     setJump((j) => ({ page: c.place.page, turn: (j?.turn ?? 0) + 1 }));
-  };
+  }, [choose]);
   const asked = ask.show ? placed.find((c) => c.id === ask.show!.commentId) : undefined;
   const shownTurn = useRef(0);
   useEffect(() => {
     if (!asked || shownTurn.current === ask.show!.turn) return;
     shownTurn.current = ask.show!.turn;
     show(asked);
-  }, [asked, ask.show]);
+  }, [asked, ask.show, show]);
 
   useEffect(() => {
     if (active) list.current?.querySelector(`[data-comment-id="${active}"]`)?.scrollIntoView({ block: 'nearest' });
@@ -132,8 +145,9 @@ export function PlacedComments({
     setDraft({ versionId, page, ...spot });
   };
   const inBubble = useLook('comments') === 'bubble';
-  const opened = inBubble ? placed.find((c) => c.id === (model.editing?.id ?? active)) : undefined;
-  /** Une correction commencée garde sa bulle, même si l'on touche un autre repère. */
+  const inHand = model.editing?.id ?? model.replying?.to ?? active;
+  const opened = inBubble ? placed.find((c) => c.id === inHand || c.replies.some((r) => r.id === inHand)) : undefined;
+  /** Une correction ou une réponse commencée garde sa bulle, même si l'on touche un autre repère. */
   const shownPin = opened?.id ?? active;
   const bubble = useRef<HTMLDivElement>(null);
   const openedId = opened?.id;
@@ -186,7 +200,7 @@ export function PlacedComments({
       {inBubble && pages.length > 0 && (
         <div className="viewer-places-all" role="group" aria-label={isImage ? 'Commentaires posés sur l’image' : 'Commentaires posés sur les pages'}>
           {pages.map((c) => (
-            <Button key={c.id} size="sm" aria-pressed={c.id === shownPin} title={excerpt(c.text)} onClick={() => show(c)}>
+            <Button key={c.id} size="sm" aria-pressed={c.id === shownPin} title={commentExcerpt(c.text)} onClick={() => show(c)}>
               Repère {c.number}
               {!isImage && `, page ${c.place.page}`}
             </Button>
@@ -203,14 +217,14 @@ export function PlacedComments({
           jump={jump}
           layer={(page) => (
             <PlaceLayer
-              pins={placed.filter((c) => c.place.page === page).map((c) => ({ id: c.id, number: c.number, x: c.place.x, y: c.place.y, label: `Commentaire ${c.number}, de ${c.authorName} : ${excerpt(c.text)}` }))}
+              pins={placed.filter((c) => c.place.page === page).map((c) => ({ id: c.id, number: c.number, x: c.place.x, y: c.place.y, label: pinLabel(c), settled: c.settled !== undefined }))}
               active={shownPin}
               draft={draft?.page === page ? draft : null}
               chosen={draft !== null}
               placing={choosing}
               reveal={reveal}
               onRevealed={onRevealed}
-              onSelect={setActive}
+              onSelect={choose}
               onPick={pick(page)}
               onCancel={() => drop(true)}
             />
@@ -226,6 +240,7 @@ export function PlacedComments({
                   <CommentEntry
                     model={model}
                     comment={c}
+                    replies={c.replies}
                     active={c.id === active}
                     place={
                       <div>
@@ -252,7 +267,7 @@ export function PlacedComments({
           data-comments-scope="endroits"
           data-testid="place-bubble"
           onKeyDown={(e) => {
-            if (e.key !== 'Escape' || writing || model.editing) return;
+            if (e.key !== 'Escape' || writing || model.editing || model.replying) return;
             e.stopPropagation();
             closeBubble();
           }}
@@ -262,9 +277,9 @@ export function PlacedComments({
           {opened && (
             <>
               <ol className="card-comments-list">
-                <CommentEntry model={model} comment={opened} />
+                <CommentEntry model={model} comment={opened} replies={opened.replies} />
               </ol>
-              {!model.editing && (
+              {!model.editing && !model.replying && (
                 <Button size="sm" variant="ghost" onClick={closeBubble}>
                   Fermer
                 </Button>

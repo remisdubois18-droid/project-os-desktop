@@ -44,4 +44,28 @@ export const commentsMigrations: Migration[] = [
       `);
     },
   },
+  {
+    id: 'comments.0003_fils',
+    description: 'Réponses à un commentaire, et fil marqué réglé (D-1390)',
+    up(db) {
+      db.exec(`
+        -- Commentaire auquel celui-ci répond, écrit une fois à la création ; NULL : il commence un fil. Ce n'est pas une clé étrangère : le
+        -- commentaire peut arriver après sa réponse.
+        ALTER TABLE card_comments ADD COLUMN parent_id TEXT;
+        -- État d'un fil, à part du commentaire : seul l'auteur change sa ligne, alors que toute personne qui commente règle un fil.
+        -- settled_ids : les commentaires que lisait la personne qui l'a réglé (liste JSON d'identifiants) ; un autre qui arrive le rouvre. NULL
+        -- quand le fil est rouvert. updated_by est la personne qui l'a réglé ou rouvert, updated_at le moment.
+        CREATE TABLE card_comment_threads (
+          comment_id TEXT PRIMARY KEY REFERENCES card_comments (id),
+          item_id TEXT NOT NULL REFERENCES items (id),
+          project_id TEXT NOT NULL REFERENCES projects (id),
+          settled_ids TEXT,
+          updated_at TEXT NOT NULL,
+          updated_by TEXT NOT NULL
+        );
+        CREATE INDEX card_comment_threads_item ON card_comment_threads (item_id);
+        CREATE INDEX card_comment_threads_project ON card_comment_threads (project_id);
+      `);
+    },
+  },
 ];

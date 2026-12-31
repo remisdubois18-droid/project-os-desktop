@@ -145,15 +145,27 @@ L’ajout se fait en **Mois** ou en **Semaine**.
 L’élément est créé à cette date. **Annuler**, sous le calendrier, le met à la corbeille.
 Avant **Entrée**, la touche **Échap** referme sans rien créer. Au clavier, **Tab** mène au bouton « + » du jour courant.
 
+Pour un élément de plusieurs jours, glissez la souris sur des jours vides, du premier au dernier.
+Le début et la fin sont remplis. Il reste à taper le titre.
+
 Pour remplir toute la fiche dès le départ, utilisez plutôt les boutons en haut à droite, comme **+ Action** et **Autre élément…**.
 
 ## Glisser une date dans le calendrier
 
 En **Mois** et en **Semaine**, vous changez une date sans ouvrir la fiche.
 
-- **À la souris** : glissez la pastille sur un autre jour. Pour une barre, prenez la pastille au bout.
+- **À la souris** : glissez l’élément sur un autre jour. Une barre se prend par n’importe quel jour, et ce jour suit la souris.
+  Prise avant son dernier jour, une barre qui finissait un samedi ou un dimanche finit ensuite un jour de travail.
 - **Au clavier** : placez-vous sur la pastille. **Alt + ←** ou **Alt + →** la déplace d’un jour.
   **Alt + ↑** ou **Alt + ↓** la déplace d’une semaine.
+
+Pour changer la durée :
+
+- **À la souris** : tirez le bord de début ou le bord de fin de la barre. **Échap** abandonne.
+- **Au clavier**, sur la pastille : **Alt + Maj + →** ou **Alt + Maj + ←** déplace la fin d’un jour.
+  **Alt + Maj + ↓** ou **Alt + Maj + ↑** la déplace d’une semaine.
+
+Une barre coupée par la fin de la semaine se prend par chacun de ses morceaux.
 
 Une phrase confirme la nouvelle date, sous le calendrier. **Annuler** remet l’ancienne. **Ctrl + Z** aussi, puis il défait les gestes d’avant, dix au plus.
 Au clavier, si la pastille sort de la période affichée, la phrase le dit aussi.
@@ -172,7 +184,8 @@ Cliquez alors **Repousser les suivantes** :
 
 **À savoir :**
 
-- Une barre ne s’allonge pas ici. Changez la durée dans le Gantt ou dans la fiche.
+- Une réunion et un jalon ne s’allongent pas. Un parent suit ses sous-éléments. Une phrase le dit.
+- Au clavier, pour changer le début : allongez l’élément, puis déplacez-le.
 - **Annuler** ne touche pas à une date que quelqu’un a changée entre-temps, et le dit.
 - Chaque changement figure dans l’historique du projet.
 - Dans un projet clôturé ou archivé, ou sans le droit de modifier, rien ne se glisse ni ne s’ajoute. Une phrase le dit sous le calendrier.
@@ -243,15 +256,16 @@ C’est la façon la plus rapide de corriger une date.
 | **Durée** | Le début ne bouge pas. La fin se déplace, en jours, en demi-journées ou en heures. |
 | **%** | L’avancement réel change (voir « Suivre l’avancement réel », plus bas). |
 | Les initiales | Vous choisissez la personne en charge. |
+| **Prédécesseurs** | Les tâches attendues changent (voir « Taper les prédécesseurs », plus bas). |
 
 Une colonne manque, par exemple **Durée** ou **%** ? Tirez vers la droite le trait entre le tableau et les barres.
 Au clavier, placez-vous sur ce trait, puis utilisez **←** et **→**.
 
 Cliquez le titre d’une ligne pour ouvrir la fiche.
 
-**Choisir ses colonnes** : cliquez **Colonnes…**, au-dessus du tableau, puis cochez ce que vous voulez voir : marges, tâches attendues,
+**Choisir ses colonnes** : cliquez **Colonnes…**, au-dessus du tableau, puis cochez ce que vous voulez voir : marges, prédécesseurs,
 date limite, dates de la référence, ou un champ de votre méthode. Votre choix est gardé pour ce projet, pour vous seulement.
-**Revenir aux colonnes de départ** l’efface. Les colonnes ajoutées se lisent ; leur valeur se change dans la fiche.
+**Revenir aux colonnes de départ** l’efface. Les colonnes ajoutées se lisent, sauf **Prédécesseurs**, qui se tape.
 
 **Ajouter une tâche** : sous le tableau, écrivez un titre sur la ligne qui commence par « + », puis appuyez sur **Entrée**.
 La tâche est placée aujourd’hui, ou au jour de travail suivant.
@@ -303,7 +317,7 @@ Chaque tâche garde sa durée. Une tâche commencée, terminée ou annulée ne b
 
 ### Ranger les lignes
 
-Les lignes du tableau se rangent comme vous voulez. L’ordre est le même pour tout le projet, et il ne dépend pas du Kanban.
+Les lignes du tableau se rangent comme vous voulez. L’ordre est le même pour tout le projet, aussi dans l’affichage **Arbre** d’une liste. Il ne dépend pas du Kanban.
 
 1. Tirez le nom d’une tâche avec la souris.
 2. Déposez-le entre deux lignes, là où un trait apparaît. Déposé sur une ligne, il en devient un sous-élément.
@@ -341,11 +355,33 @@ La colonne **Prédécesseurs** de la liste donne les tâches attendues. Pour cha
 
 Le bouton « × » retire le lien.
 
-**À savoir :**
+### Taper les prédécesseurs
+
+Le tableau du Gantt peut montrer une colonne **Prédécesseurs**. Cochez-la dans **Colonnes…**. Vous y tapez les liens comme dans Microsoft Project.
+
+| Vous tapez | Ce que cela veut dire |
+|---|---|
+| **14** | La tâche attend la fin de la tâche 14. |
+| **14FD+3** | Elle attend la fin de la 14, puis trois jours de travail. |
+| **12;15DD** | Elle attend la fin de la 12, et le début de la 15. |
+| **18FF-1** | Elle ne finit pas plus d’un jour avant la fin de la 18. |
+
+- Les types sont **FD** (fin → début), **DD** (début → début), **FF** (fin → fin) et **DF** (début → fin).
+  Les sigles anglais **FS**, **SS**, **FF** et **SF** sont compris aussi.
+- Le nombre est celui de la **référence**, écrite à côté du titre : 14 pour A-14. Ce n’est pas un numéro de ligne, qui change quand on trie ou replie.
+- Si deux tâches portent ce nombre, écrivez la référence entière : **A-14FD+3**.
+- Videz la case pour retirer les liens.
+
+**Entrée** enregistre toute la case, et un seul **Annuler** remet tout. En cas d’erreur, rien n’est écrit : une phrase dit ce qui ne va pas.
+Votre saisie reste dans la case. Corrigez-la, ou appuyez de nouveau sur **Entrée** pour la renvoyer.
+Un lien vers une tâche qui n’est pas affichée se lit en gris. Il reste en place, même si vous videz la case.
+
+### À savoir sur les liens
 
 - Le décalage se compte sur les jours de la personne qui attend, sinon de l’équipe. Il est écrit dans la liste, pas sur la flèche.
-- Deux éléments n’ont qu’un lien entre eux. Pour en changer le type, utilisez **Changer…**.
+- Deux éléments n’ont qu’un lien entre eux. Pour en changer le type, utilisez **Changer…** ou la colonne **Prédécesseurs**.
 - Des dépendances en boucle sont refusées.
+- La colonne **Prédécesseurs** refuse aussi qu’une tâche attende son parent ou un de ses sous-éléments : ce lien ne changerait aucune date.
 - Le type et le décalage ne se règlent qu’entre deux éléments du même projet.
 - La rubrique **Dépendances** ne compare pas les dates d’un lien réglé ainsi : elle renvoie au Gantt.
   Elle signale toujours un élément attendu qui est supprimé, annulé ou en retard.
@@ -550,7 +586,9 @@ Une courbe qui monte est un jalon qui recule. Le tableau donne toutes les dates.
 
 ![Deux jalons qui ont reculé, un jalon tenu](images/d1053-jalons.webp)
 
-- Enregistrez une référence à chaque point d’étape : sans référence, il n’y a rien à comparer.
+- Sans référence, la fenêtre relit l’historique du projet. Elle donne la première date prévue, le glissement, le nombre de reports et le jour du premier changement.
+- Une date changée puis remise le même jour ne compte pas. Dans un projet copié ou importé, l’historique d’un jalon commence à la copie ou à l’import.
+- Enregistrez une référence à chaque point d’étape pour suivre aussi la fin du planning. Les références passent alors devant : l’historique ne sert plus que pour un jalon qu’aucune ne contient, et c’est écrit.
 - Les douze références les plus récentes sont lues. La courbe montre la fin du planning et les quatre jalons qui ont le plus bougé.
 
 ## Essayer une variante du planning

@@ -89,7 +89,7 @@ describe('prendre celle de l’équipe', () => {
     const { classes } = classifyTables(bo.app.modules, schema);
     const garnies = planProject(bo.s.db, bo.app.modules, projet).tables.filter((t) => bo.s.db.get(`SELECT 1 AS x FROM ${t.from}`, ...t.params)).map((t) => t.name);
     // L'essai ne vaut que par ce qu'il met dans le projet.
-    for (const t of ['items', 'links', 'card_comments', 'project_baselines', 'document_versions', 'card_files', 'meeting_minutes', 'import_rows', 'label_assignments', 'trash_purges', 'progress_reports', 'form_defs', 'form_receipts']) expect(garnies).toContain(t);
+    for (const t of ['items', 'links', 'card_comments', 'card_comment_threads', 'project_baselines', 'document_versions', 'card_files', 'meeting_minutes', 'import_rows', 'label_assignments', 'trash_purges', 'progress_reports', 'form_defs', 'form_receipts']) expect(garnies).toContain(t);
     for (const t of ['timesheets_entries', 'resources_assignments', 'recordings', 'connector_mail_accounts']) expect(bo.s.db.get(`SELECT 1 AS x FROM ${t} WHERE project_id = ?`, projet), t).toBeDefined();
     const [avant, journal, disque] = [contenu(bo), evenements(bo, projet), fichiers(bo)];
     const chezAna = contenu(ana);

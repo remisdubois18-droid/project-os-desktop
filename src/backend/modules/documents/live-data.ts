@@ -5,7 +5,7 @@
 import type { ApiParams, ApiResult } from '../../../core/contracts/api';
 import type { LiveData, LiveResult, LiveSource } from '../../../core/contracts/api/documents-live';
 import { LIVE_LIMITS } from '../../../core/contracts/api/documents-live';
-import { REPORT_DIM_LABELS, REPORT_MEASURE_DEFS, type ProjectChart, type ProjectChartsRun } from '../../../core/contracts/api/portfolio-reports';
+import { dimLabel, type ProjectChart, type ProjectChartsRun } from '../../../core/contracts/api/portfolio-reports';
 import { PosError } from '../../../core/contracts/errors';
 import type { MethodDefinition } from '../../../core/contracts/method';
 import { toIsoDate } from '../../../core/domain/dates';
@@ -14,7 +14,7 @@ import { widgetTables } from '../../../core/documents/report-print';
 import type { LiveWrite } from '../../../core/documents/wordml-native';
 import { liveColumns, shownLiveColumns } from '../../../core/documents/live-list';
 import { cleanLive } from '../../../core/documents/wordml-live';
-import { groupTones, isAcross, isStacked, seriesTones, unitText } from '../../../core/portfolio/chart-look';
+import { groupTones, isAcross, isStacked, seriesText, seriesTones, unitOfSeries } from '../../../core/portfolio/chart-look';
 import { filterLabel, widgetNotes } from '../../../core/portfolio/reporting';
 import type { ModuleContext } from '../types';
 import { projectDefinition, readViewTable, viewOf } from './view-data';
@@ -40,10 +40,10 @@ async function readList(ctx: ModuleContext, projectId: string, def: MethodDefini
 
 function readChart(w: ProjectChart, run: ProjectChartsRun, at: number): Read {
   const r = run.widgets[at]!;
-  const unit = REPORT_MEASURE_DEFS[w.measures[0]!].unit;
-  const notes = [...w.filters.map((f) => `${REPORT_DIM_LABELS[f.dim]} : ${f.keys.map((k) => filterLabel(run, f.dim, k)).join(', ')}.`), ...widgetNotes(r)];
+  const { unit, text } = unitOfSeries(r.series[0]!, run.currency);
+  const notes = [...w.filters.map((f) => `${dimLabel(f.dim, r.fields)} : ${f.keys.map((k) => filterLabel(run, f.dim, k)).join(', ')}.`), ...widgetNotes(r)];
   const head = { title: r.title, notes };
-  if (w.kind === 'number') return { ...head, body: { kind: 'number', text: unitText(r.totals[0], unit, run.currency) } };
+  if (w.kind === 'number') return { ...head, body: { kind: 'number', text: seriesText(r.totals[0], r.series[0]!, run.currency) } };
   if (r.groups.length === 0) return { ...head, body: { kind: 'empty', text: 'Rien à montrer pour l’instant.' } };
   if (w.kind === 'table') {
     const { columns, rows } = widgetTables(w, r, run.currency)[0]!;
@@ -59,12 +59,13 @@ function readChart(w: ProjectChart, run: ProjectChartsRun, at: number): Read {
         form: w.kind === 'line' ? 'line' : 'bar',
         across: isAcross(w),
         stacked: isStacked(w),
-        header: REPORT_DIM_LABELS[w.group!],
+        // Nom gardé avec le graphique : celui que la relecture de la page retrouve.
+        header: dimLabel(w.group!, w.fields),
         names: r.groups.map((g) => g.label),
         series: r.series.map((s, i) => ({ label: s.label, tone: tones[i]!, values: r.groups.map((g) => g.values[i] ?? null) })),
         ...(byGroup ? { tones: byGroup } : {}),
         unit,
-        currency: run.currency,
+        currency: text,
       },
     },
   };

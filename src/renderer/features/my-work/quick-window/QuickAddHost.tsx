@@ -3,6 +3,7 @@
  * de travail est ouvert, il n'affiche rien. Une phrase commencée est gardée dans la base chiffrée si l'Espace de travail se verrouille.
  */
 import { useContext, useEffect, useRef, useState } from 'react';
+import { clockLabel } from '../../../../core/contracts/api/meetings';
 import { toIsoDate } from '../../../../core/domain/dates';
 import { parseQuickAdd } from '../../../../core/domain/quick-add';
 import { quickKeysText, settledShortcut, type FromQuickHost, type QuickDone, type ToQuickHost } from '../../../../core/ui/quick-window';
@@ -14,7 +15,7 @@ import { useLockGuard } from '../../../components/leave-guard';
 import { useToast } from '../../../components/toast';
 import { NavigationContext } from '../../../shell/navigation';
 import { getTextSize } from '../../../shell/text-size';
-import { addPhrase, dateOf } from '../add-phrase';
+import { addPhrase, dateOf, partOf } from '../add-phrase';
 
 export const QUICK_ADD_SECTION_KEY = 'quick-add';
 
@@ -40,7 +41,7 @@ export async function addFromWindow({ id, text, refused }: Extract<ToQuickHost, 
   try {
     const today = toIsoDate(new Date());
     const [names, me] = await Promise.all([known(), currentPerson()]);
-    const read = parseQuickAdd(text, { today, refused, ...names });
+    const read = parseQuickAdd(text, { today, refused, now: Date.now(), ...names });
     if (!read.title) return { id, ok: false, why: 'Écrivez ce qu’il y a à faire.' };
     const done = await addPhrase(read, {
       today,
@@ -49,8 +50,10 @@ export async function addFromWindow({ id, text, refused }: Extract<ToQuickHost, 
       create: (p) => callQuietly('items.create', p),
     });
     if (!done.ok) return { id, ok: false, why: done.why };
-    const date = dateOf(read);
-    const where = done.item ? `${done.item.ref} ajouté dans « ${done.item.projectName} ».` : date && date > today ? `Ajouté à « Ma journée », pour ${dayInWords(date)}.` : 'Ajouté à votre plan du jour.';
+    const time = partOf(read, 'time');
+    const date = dateOf(read) ?? time?.day;
+    const at = time && !done.missed.includes('l’heure') ? `, à ${clockLabel(time.time)}` : '';
+    const where = done.item ? `${done.item.ref} ajouté dans « ${done.item.projectName} »${at}.` : date && date > today ? `Ajouté à « Ma journée », pour ${dayInWords(date)}${at}.` : `Ajouté à votre plan du jour${at}.`;
     return { id, ok: true, text: where, missed: done.missed };
   } catch (e) {
     const err = toApiError(e);

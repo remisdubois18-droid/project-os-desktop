@@ -10,9 +10,9 @@
  * transitions, phases, références, propositions). La liste des objets et l'historique restent des lectures.
  */
 import { missingRaidParts } from '../../../core/raid/config';
-import { Fragment, useEffect, useMemo, useRef, useState } from 'react';
+import { Fragment, useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { createPortal } from 'react-dom';
-import type { ChangeNotice } from '../../../core/contracts/entities';
+import type { ChangeNotice, Item } from '../../../core/contracts/entities';
 import type { ViewDef } from '../../../core/contracts/method';
 import { call } from '../../api/client';
 import { useQuery } from '../../api/hooks';
@@ -32,7 +32,7 @@ import { ViewChoice } from '../../components/view-choice';
 import { useProjectMenuSlot } from '../../shell/project-menu-slot';
 import { canBeFavorite, useFavoriteTab } from '../../shell/menu/project-favorites';
 import { publishProjectNav } from './current-project-nav';
-import { afterLeaveGuards } from '../../components/leave-guard';
+import { afterLeaveGuards, afterLeaveScreen, afterLeaveSheet } from '../../components/leave-guard';
 import { MenuButton } from '../../components/Menu';
 import { analysisRenderer, documentGenerator, projectSharing, projectTabs } from '../registry';
 import { type DocumentGenerator, type GenerateDocumentRequest, type ProjectContext, type TabOpening } from '../types';
@@ -44,6 +44,7 @@ import { copyScopeCount, isCopy, methodHeaderLabel, methodHeaderTitle } from './
 import { canAddSpaceTo } from './recent-projects';
 import { PhaseStepper, PhasesTab } from './PhasesTab';
 import { ItemEditor, type EditorTarget } from './ItemEditor';
+import { useSheetSteps } from './sheet-order';
 import { ModulePanels } from './module-panels';
 import { ProjectHistory } from './ProjectHistory';
 import { StatusRepeatWatcher } from './status-repeat/StatusRepeatWatcher';
@@ -61,13 +62,14 @@ import { staysInView, viewStartFields } from './views/use-view-condition';
 import { itemNames } from '../../../core/domain/fields';
 import { withProjectBoards } from '../../../core/domain/project-boards';
 import { DEFAULT_VIEW_TABLE_OPTIONS } from '../../../core/domain/view-table';
+import { ItemMenu } from './item-menu/ItemMenu';
 import { UnreadableItems } from './UnreadableItems';
 import { TrashedProjectNotice } from './TrashedProjectNotice';
 import { createDeletedItemsLoader } from './deleted-items';
 import { useRecordRecent } from './use-record-recent';
 import { plural } from '../../components/text';
 import { followupReadOnlyReason } from '../../../core/followups/config';
-import { closedNote, hasItemRight, itemReadOnlyReason, itemRightNote, projectWritable } from '../../../core/domain/project-writable';
+import { closedNote, hasItemRight, isBeside, isShared, itemReadOnlyReason, itemRightNote, projectWritable } from '../../../core/domain/project-writable';
 import { teamTabNote } from '../../../core/domain/team-tabs';
 import { absorbingModule } from '../../../core/ui/register-views';
 import { groupedCreateTypes, primaryCreateType } from './create-menu';
@@ -106,6 +108,8 @@ function renderView(view: ViewDef, ctx: ProjectContext) {
       return <GalleryView key={`${ctx.project.id}\u0000${view.key}`} view={view} ctx={ctx} />;
   }
 }
+
+const NO_ITEMS: readonly Item[] = [];
 
 export function ProjectPage({
   projectId,
@@ -166,6 +170,18 @@ export function ProjectPage({
   const [actionsSlot, setActionsSlot] = useState<HTMLElement | null>(null);
   const [exportSlot, setExportSlot] = useState<HTMLElement | null>(null);
   const [editor, setEditor] = useState<EditorTarget | null>(null);
+  const sheetNow = useRef(editor);
+  sheetNow.current = editor;
+  /** Montre la fiche d'un élément, à la place de celle qui est ouverte ; `leave` la quitte d'abord. Fiche déjà ouverte : rien n'est quitté. */
+  const openSheet = useCallback((id: string, leave: (go: () => void) => void, before?: () => void) => {
+    const show = () => {
+      before?.();
+      setEditor({ mode: 'edit', itemId: id });
+    };
+    const now = sheetNow.current;
+    if (now?.mode === 'edit' && now.itemId === id) show();
+    else leave(show);
+  }, []);
   const [pendingItem, setPendingItem] = useState<string | null>(initialItemId ?? null);
   const [itemNotice, setItemNotice] = useState<string | null>(null);
   // Fenêtre de génération demandée par un onglet (D-274) : l'état vit hors du `useMemo` de `ctx` ; un autre projet la ferme.
@@ -196,9 +212,10 @@ export function ProjectPage({
             items: items.data,
             ...(unreadable?.length ? { unreadable: unreadable.length } : {}),
             moduleData: detail.data.moduleData,
-            // Contexte interne (autre fiche, création, onglet) : la saisie non enregistrée demande d'abord (UI-02).
+            // Contexte interne (autre fiche, création, onglet) : la saisie non enregistrée demande d'abord (UI-02). Une rubrique qui change
+            // laisse la fiche ouverte, avec sa saisie : seule la page est alors quittée (D-1385).
             openItem: (id) => {
-              afterLeaveGuards(() => setEditor({ mode: 'edit', itemId: id }));
+              openSheet(id, afterLeaveScreen);
             },
             // Copie partielle : aucune création n'est proposée ; la commande reste sans effet par sécurité.
             createItem:
@@ -207,7 +224,7 @@ export function ProjectPage({
                 : (typeKey, preset) => {
                     const refused = itemRightNote(detail.data!.project, detail.data!.method.definition, typeKey);
                     if (refused) return setItemNotice(refused);
-                    afterLeaveGuards(() => setEditor({ mode: 'create', typeKey, ...(preset ? { preset } : {}) }));
+                    afterLeaveScreen(() => setEditor({ mode: 'create', typeKey, ...(preset ? { preset } : {}) }));
                   },
             // Onglets propres à l'écran du projet (« Fiche projet », « Historique ») atteints aussi par leur clé (R11).
             // Tranche l3-1b : le paramètre d'ouverture est donné par l'appelant (« Préparer le rapport » : `{ reportId }`) ; un geste
@@ -222,7 +239,7 @@ export function ProjectPage({
             ...(renderAnalysis ? { renderAnalysis } : {}),
           }
         : null,
-    [detail.data, method, items.data, unreadable, generator, renderAnalysis],
+    [detail.data, method, items.data, unreadable, generator, renderAnalysis, openSheet],
   );
   // Contexte remis à l'onglet ouvert avec un paramètre d'ouverture (tranche l3-1b) ; les autres onglets reçoivent `ctx`, sans lui.
   const openedCtx = useMemo(() => (ctx && opening ? { ...ctx, opening: opening.value } : ctx), [ctx, opening]);
@@ -256,10 +273,7 @@ export function ProjectPage({
     // Projet supprimé : l'avis tient lieu de page, ni lecture ni ouverture.
     if (project.deletedAt) return;
     const open = () => {
-      afterLeaveGuards(() => {
-        openedByLink.current = true;
-        setEditor({ mode: 'edit', itemId: id });
-      });
+      openSheet(id, afterLeaveScreen, () => (openedByLink.current = true));
     };
     if (items.data.some((i) => i.id === id)) return open();
     const unavailable = () =>
@@ -275,7 +289,7 @@ export function ProjectPage({
       if (found.some((i) => i.id === id && i.projectId === project.id)) open();
       else unavailable();
     });
-  }, [pendingItem, items.data, detail.data, deletedLoader]);
+  }, [pendingItem, items.data, detail.data, deletedLoader, openSheet]);
   // Projet supprimé pendant qu'une fiche est ouverte : l'avis remplace la page, la fiche est fermée (elle ne se rouvre pas à
   // la restauration du projet) et le focus va à l'avis.
   useEffect(() => {
@@ -313,6 +327,9 @@ export function ProjectPage({
       if (!document.activeElement || document.activeElement === document.body) heading.current?.focus();
     }, 0);
   };
+
+  const showItem = useCallback((id: string) => openSheet(id, afterLeaveSheet), [openSheet]);
+  const steps = useSheetSteps({ itemId: editor?.mode === 'edit' ? editor.itemId : null, items: items.data ?? NO_ITEMS, projectId, route, open: showItem, navigate });
 
   // Lien profond arrivé pendant que la page reste montée (autre onglet du même projet) ou changement de
   // projet : le repère demandé gagne ; sans lien, la mémoire du projet (vidée pour un autre projet).
@@ -374,7 +391,7 @@ export function ProjectPage({
   const canAddSpace = !!ctx && canAddSpaceTo(ctx.project);
   // Publier coûte une affectation : refait à chaque nouveau contexte ou menu, sans comparer.
   useEffect(() => {
-    if (ctx) publishProjectNav({ projectId: ctx.project.id, projectName: ctx.project.name, groups, activeLabel, raidMissing: missingRaidParts(ctx.method.definition), openTab: (tab) => openTabRef.current(tab), addSpace: canAddSpace ? (space) => setAddingSpace(space ? [space] : []) : undefined });
+    if (ctx) publishProjectNav({ projectId: ctx.project.id, projectName: ctx.project.name, groups, activeKey: active ?? undefined, activeLabel, raidMissing: missingRaidParts(ctx.method.definition), openTab: (tab) => openTabRef.current(tab), addSpace: canAddSpace ? (space) => setAddingSpace(space ? [space] : []) : undefined });
   });
   useEffect(() => () => publishProjectNav(null), []);
   // S6 (D-443) : la rubrique est aussi retenue pour son espace, rouverte quand on y revient.
@@ -428,7 +445,8 @@ export function ProjectPage({
   };
   const activeModuleTab = active?.startsWith('tab:') ? moduleTabs.find((t) => `tab:${t.key}` === active) : undefined;
   const closed = copy ? undefined : project.teamRights?.closed;
-  const teamNote = copy ? null : closed ? closedNote(closed) : teamTabNote(project, def, active);
+  // La fenêtre « à côté » dit elle-même, dans sa barre, que tout s'y lit seulement (D-1393).
+  const teamNote = copy || isBeside(project) ? null : closed ? closedNote(closed) : teamTabNote(project, def, active);
   const creatable = def.objectTypes.filter((t) => hasItemRight(project, def, t.key));
   // S2 (audit de simplicité) : le tableau de bord propose une action ; une rubrique sans type déclaré n'a pas de bouton dans l'en-tête.
   // S6 (D-443) puis audit du 21/12/2026 (ERG-06, choix du propriétaire du 21/12) : la frise et le Gantt proposent le seul bouton du
@@ -491,7 +509,7 @@ export function ProjectPage({
         <div className="page-actions page-export" ref={setExportSlot} />
         <div className="project-meta">
           <Badge title={methodHeaderTitle(ctx.method, project)}>{methodHeaderLabel(ctx.method)}</Badge>
-          {!copy && projectSharing(project)}
+          {isBeside(project) ? isShared(project) && <Badge title="Ce projet est partagé avec votre équipe.">Partagé</Badge> : !copy && projectSharing(project)}
           {project.status !== 'active' && <Badge tone="warning">{project.status === 'closed' ? 'Clôturé' : 'Archivé'}</Badge>}
           <span className="muted small" data-testid="project-item-count">{copy ? copyScopeCount(ctx.items.length) : plural(ctx.items.length, 'élément', 'éléments', 'Aucun élément')}</span>
           {phases.data && (
@@ -537,6 +555,7 @@ export function ProjectPage({
           />
         )}
         {activeView && renderView(activeView, ctx)}
+        {activeView && activeView.kind !== 'kanban' && <ItemMenu key={activeView.key} owners={[{ project, def, items: ctx.items }]} onOpen={(i) => ctx.openItem(i.id)} />}
         {/* La Liste et la Galerie posent leur « Exporter… », avec leurs options. */}
         {activeView && activeView.kind !== 'list' && activeView.kind !== 'gallery' && <ViewActions view={activeView} ctx={ctx} options={DEFAULT_VIEW_TABLE_OPTIONS} />}
         {/* Ouvert avec un paramètre (l3-1b) : contexte qui le porte, et nouveau montage à chaque ouverture ainsi demandée. */}
@@ -571,23 +590,23 @@ export function ProjectPage({
             projectId={project.id}
             readOnly={followupReadOnlyReason(project, def, editingItem?.typeKey) ?? itemReadOnlyReason(project, def, editingItem?.typeKey ?? (editor.mode === 'edit' ? '' : editor.typeKey))}
             teamRights={project.teamRights}
+            steps={steps}
+            placeable
             deleteNote={editingItem ? itemRightNote(project, def, editingItem.typeKey, 'delete') : null}
             onClose={closeEditor}
             onSaved={(saved) => {
               // Créé depuis une vue réglée (D-612) : dit quand elle ne le montre pas.
               if (editor.mode === 'create' && activeView?.typeKeys.includes(saved.typeKey) && !staysInView(ctx, activeView, saved)) toast.info(addedOutsideList(1));
             }}
-            onOpenItem={(id) => {
-              afterLeaveGuards(() => setEditor({ mode: 'edit', itemId: id }));
-            }}
+            onOpenItem={showItem}
             // Tranche suites-libelles, relance 1 (R4) : décision d'une réserve reliée → historique des décisions (« Étapes et jalons »),
             // ou « Fiche projet » pour une décision de clôture (panneau de clôture).
-            onAddField={canAddSpace ? (typeKey, itemId) => afterLeaveGuards(() => {
+            onAddField={canAddSpace ? (typeKey, itemId) => afterLeaveScreen(() => {
               setEditor(null);
               setAddingField({ typeKey, itemId });
             }) : undefined}
             onShowDecisions={(closure) => {
-              afterLeaveGuards(() => {
+              afterLeaveScreen(() => {
                 closeEditor();
                 goTab(closure ? 'sheet' : 'phases');
               });
