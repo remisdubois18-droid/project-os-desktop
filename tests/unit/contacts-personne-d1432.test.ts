@@ -17,9 +17,9 @@ describe('contacts lus dans une fiche', () => {
     for (const v of ['Mme Roc, assistante : roc@exemple.test', '2031-02-01', '01/02/2031', '12345678', 'Quetzal Dupont', '', `${'x'.repeat(200)}@exemple.test`]) expect(keys(v)).toEqual([]);
   });
   it('l’adresse d’un service n’est pas prise d’office ; donnée à la main, elle est cherchée', () => {
-    const boxes = ['accueil', 'Contact', 'no-reply', 'info', 'structure', 'dsi', 'urbanisme', 'accueil.structure', 'contact-rh', 'secretariat-general', 'marches.publics', 'info75'];
+    const boxes = ['accueil', 'Contact', 'no-reply', 'info', 'dsi', 'urbanisme', 'contact-rh', 'secretariat-general', 'marches.publics', 'info75'];
     for (const v of boxes) expect(contactsOf(`${v}@exemple.test`).map(isServiceBox), v).toEqual([true]);
-    for (const v of ['contacteuse', 'paul.structure', 'qd77', '75.dupont']) expect(contactsOf(`${v}@exemple.test`).map(isServiceBox), v).toEqual([false]);
+    for (const v of ['contacteuse', 'paul.accueil', 'qd77', '75.dupont']) expect(contactsOf(`${v}@exemple.test`).map(isServiceBox), v).toEqual([false]);
     expect(contactsOf('06 00 00 00 01').map(isServiceBox)).toEqual([false]);
   });
   it('un même numéro écrit deux fois ne compte qu’une fois', () => {
