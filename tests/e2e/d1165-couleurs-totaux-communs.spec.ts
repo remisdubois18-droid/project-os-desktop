@@ -13,6 +13,7 @@ import { lisibleClairEtSombre } from './helpers/accessibilite';
 import { ouvrirProjet, rubrique } from './helpers/espaces';
 import { ongletProjet } from './helpers/onglets-projet';
 import { api, setupFree } from './helpers/t6-colonnes';
+import { cocher } from './helpers/cocher';
 
 type Lite = { id: string; rev: number };
 const fond = (page: Page, selector: string) => page.locator(selector).first().evaluate((e) => (globalThis as unknown as { getComputedStyle: (e: unknown) => { backgroundColor: string } }).getComputedStyle(e).backgroundColor);
@@ -38,7 +39,7 @@ test('couleurs et totaux de tous les projets, à l’écran et dans les fichiers
   // Une couleur, réglée depuis la liste commune ; un total, à son pied et par groupe.
   await rubrique(page, 'Toutes les tâches');
   const main = page.locator('main');
-  const affichage = (nom: string) => main.getByRole('radio', { name: nom, exact: true }).check({ force: true });
+  const affichage = (nom: string) => cocher(main.getByRole('radio', { name: nom, exact: true }));
   // « Exporter… » arrive avec les tâches et pousse les affichages : attendu avant de cliquer (D-1286).
   await expect(page.locator('.page-header').getByRole('button', { name: 'Exporter…' })).toBeVisible();
   await affichage('Liste');
@@ -46,7 +47,7 @@ test('couleurs et totaux de tous les projets, à l’écran et dans les fichiers
   const fenetre = page.getByRole('dialog');
   await expect(fenetre).toContainText('dans les quatre affichages de « Toutes les tâches »');
   await fenetre.getByRole('button', { name: 'Ajouter une couleur' }).click();
-  await fenetre.getByRole('radio', { name: 'Rouge' }).check({ force: true });
+  await cocher(fenetre.getByRole('radio', { name: 'Rouge' }));
   await fenetre.getByRole('button', { name: 'Ajouter une condition' }).click();
   await fenetre.getByLabel('Condition 1 : information').selectOption({ label: 'Priorité' });
   await fenetre.getByRole('checkbox', { name: 'Haute', exact: true }).check();
@@ -73,7 +74,7 @@ test('couleurs et totaux de tous les projets, à l’écran et dans les fichiers
   const classeur = join(box.root, 'taches.xlsx');
   await vers(app, classeur);
   await main.getByRole('button', { name: 'Exporter…' }).click();
-  await fenetre.getByRole('radio', { name: /Excel/ }).check({ force: true });
+  await cocher(fenetre.getByRole('radio', { name: /Excel/ }));
   await expect(fenetre).toContainText('Vos couleurs y sont aussi');
   await shot(page, 'd1169-export');
   await fenetre.getByRole('button', { name: /exporter/i }).last().click();
@@ -109,7 +110,7 @@ test('couleurs et totaux de tous les projets, à l’écran et dans les fichiers
   await taille(app);
   await rubrique(page, 'Toutes les tâches');
   await expect(page.locator('.page-header').getByRole('button', { name: 'Exporter…' })).toBeVisible();
-  await page.locator('main').getByRole('radio', { name: 'Liste', exact: true }).check({ force: true });
+  await cocher(page.locator('main').getByRole('radio', { name: 'Liste', exact: true }));
   await expect(page.locator('main tr[data-item-color="rouge"]')).toHaveCount(2);
   await expect(page.locator('main').getByTestId('list-totals')).toContainText('7,75');
 

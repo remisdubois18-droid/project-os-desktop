@@ -12,6 +12,7 @@ import { ouvrirToutesLesVersions } from './helpers/studio-galerie';
 import { ouvrirReglagesDetailles } from './helpers/studio-reglages';
 import { api, setupFree } from './helpers/t6-colonnes';
 import { addDays } from '../../src/core/domain/dates';
+import { cocher } from './helpers/cocher';
 
 type Lite = { id: string; ref: string; rev: number };
 type Draft = { key: string; version: string; definition: MethodDefinition };
@@ -74,7 +75,7 @@ test('formule tapée, totaux, couleurs partout, retour à la version d’avant',
   await page.getByTestId('item-colors-open').click();
   const fenetre = page.getByRole('dialog');
   await fenetre.getByRole('button', { name: 'Ajouter une couleur' }).click();
-  await fenetre.getByRole('radio', { name: 'Rouge' }).check({ force: true });
+  await cocher(fenetre.getByRole('radio', { name: 'Rouge' }));
   await fenetre.getByRole('button', { name: 'Ajouter une condition' }).click();
   await fenetre.getByLabel('Condition 1 : information').selectOption({ label: 'Priorité' });
   await fenetre.getByRole('checkbox', { name: 'Haute', exact: true }).check();
@@ -98,7 +99,7 @@ test('formule tapée, totaux, couleurs partout, retour à la version d’avant',
   await ongletProjet(page, 'Planning', { exact: true });
   await expect(page.locator('.timeline-bar[data-item-color="rouge"]')).toHaveCount(1);
   await shot(page, 'd1092-frise');
-  await page.getByRole('radio', { name: 'Gantt', exact: true }).check({ force: true });
+  await cocher(page.getByRole('radio', { name: 'Gantt', exact: true }));
   await expect(page.locator('.pos-gantt-tint')).toHaveCount(1);
   await shot(page, 'd1092-planning');
   await ongletProjet(page, 'Calendrier', { exact: true });

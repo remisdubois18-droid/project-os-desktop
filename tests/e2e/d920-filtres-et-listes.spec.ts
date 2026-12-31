@@ -9,6 +9,7 @@ import { rubrique } from './helpers/espaces';
 import { ongletProjet } from './helpers/onglets-projet';
 import { api, setupFree } from './helpers/t6-colonnes';
 import { addDays } from '../../src/core/domain/dates';
+import { cocher } from './helpers/cocher';
 
 type Lite = { id: string; ref: string; title: string; state: string | null; fields: Record<string, unknown> };
 const CAPTURES = process.env.D920_CAPTURES;
@@ -109,7 +110,7 @@ test('conditions, vue gardée avec son filtre, et la liste de tous les projets',
   await fenetre.getByLabel('Enregistrer cette vue sous le nom').fill('Salons');
   await fenetre.getByRole('button', { name: 'Enregistrer la vue' }).click();
   await fenetre.getByRole('button', { name: 'Fermer', exact: true }).last().click();
-  await main.getByRole('radio', { name: 'Kanban' }).check({ force: true });
+  await cocher(main.getByRole('radio', { name: 'Kanban' }));
   await expect(main.locator('.kanban-card')).toHaveCount(1);
   await main.getByRole('button', { name: 'Tout montrer' }).click();
   await expect(main.locator('.kanban-card')).toHaveCount(4);

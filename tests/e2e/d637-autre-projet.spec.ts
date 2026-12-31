@@ -28,7 +28,7 @@ test('déplacer une tâche vers un autre projet, annuler, et voir les risques de
 
   await ouvrirProjet(page, 'Nouveau site');
   await ongletProjet(page, 'Actions', { exact: true });
-  await page.getByRole('checkbox', { name: 'Choisir toutes les lignes' }).check({ force: true });
+  await page.getByRole('checkbox', { name: 'Choisir toutes les lignes' }).check();
   await page.getByTestId('list-bulk-more').click();
   await page.getByRole('menuitem', { name: 'Vers un autre projet…' }).click();
   const fenetre = page.getByRole('dialog', { name: 'Vers un autre projet' });
