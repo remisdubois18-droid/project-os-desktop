@@ -289,6 +289,7 @@ export const APP_GESTURES: readonly AppGesture[] = [
   { label: 'Choisir les projets à lancer selon le budget', words: 'choix budget argent selection retenir lancer portefeuille essai', entry: 'portfolio-selection' },
   { label: 'Enregistrer un arbitrage entre projets', words: 'arbitrage arbitrer comite decision portefeuille', entry: 'portfolio-arbitrations' },
   { label: 'Compter un champ ou le temps passé dans un rapport', words: 'rapport encart somme moyenne total champ temps passe service lot ranger graphique', entry: 'reports', since: '0.10.12' },
+  { label: 'Déposer un rapport tout seul dans un dossier', words: 'rapport deposer depot automatique programmer chaque lundi semaine mois pdf excel dossier partage envoyer regulier', entry: 'reports', since: '0.10.13' },
   { label: 'Voir qui fait quoi (rapport)', words: 'qui fait quoi responsable repartition personne rapport', entry: 'reports' },
   { label: 'Changer le mot de passe de l’Espace de travail', words: 'changer mot passe modifier chiffrement cle secours', entry: 'vault' },
   { label: 'Retrouver ou refaire la clé de secours', words: 'cle secours feuille recuperation oublie perdu mot passe imprimer', entry: 'vault' },

@@ -622,6 +622,27 @@ Après **Modifier**, d’autres réglages paraissent :
 - « Non renseigné » réunit les éléments dont le champ est vide.
 - « Le champ … n’existe plus » : la méthode a changé. Ouvrez **Régler…** et choisissez un autre champ.
 
+### Déposer un rapport tout seul
+
+Project OS peut écrire un rapport dans un dossier de votre choix, chaque semaine ou chaque mois.
+
+1. Ouvrez le rapport, puis cliquez **Exporter…**.
+2. Cliquez **Le déposer tout seul dans un dossier, chaque semaine ou chaque mois…**.
+3. Choisissez le format, PDF ou Excel, puis le dossier.
+4. Choisissez le jour et l’heure, par exemple chaque lundi à 8 h. Cliquez **Enregistrer**.
+
+Une ligne sous le titre dit ensuite quand se fait le prochain dépôt. **Déposer maintenant** écrit le fichier tout de suite.
+**Régler le dépôt…** change le jour ou le dossier, et permet d’**Arrêter le dépôt**.
+
+**À savoir :**
+
+- Toute personne qui ouvre ce dossier peut lire le rapport, sans mot de passe. Il part sans être relu.
+- Project OS doit être ouvert et déverrouillé. Sinon, le dépôt se fait à la prochaine ouverture, une seule fois.
+- Chaque dépôt est un nouveau fichier, avec sa date. Rien n’est remplacé ni effacé : pensez à ranger ce dossier.
+- Les filtres posés à l’écran n’y sont pas. Pour les y mettre : **Modifier**, puis **Garder ces filtres dans le rapport**.
+- Si le dossier ne répond pas, **Rappels** le dit, et Project OS réessaie tout seul.
+- Le réglage ne vaut que sur cet ordinateur. Un rapport mis de côté n’est plus déposé.
+
 ## Feuille de route
 
 Cette vue place tous vos projets sur une même échelle de temps. Elle se lit seulement.
