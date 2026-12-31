@@ -2,8 +2,8 @@
  * D-1394 (UC-16, UC-19), dans l'application construite : sans référence, « Jalons qui glissent » relit les dates dans l'historique. L'horloge de la partie locale
  * part soixante jours en arrière, puis revient à aujourd'hui.
  */
-import { expect, test, type Page } from '@playwright/test';
-import { writeFileSync } from 'node:fs';
+import { expect, test } from '@playwright/test';
+import { readFileSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { launch, sandbox, shot } from './app';
 import { ouvrirProjet, rubrique } from './helpers/espaces';
@@ -20,9 +20,9 @@ test('sans référence, le glissement se lit dans l’historique ; une référen
   test.setTimeout(240_000);
   const s = sandbox();
   const horloge = join(s.root, 'horloge.txt');
-  const jour = async (page: Page, offset: number) => {
+  const jour = async (offset: number) => {
     writeFileSync(horloge, String(offset * DAY));
-    await page.waitForTimeout(200);
+    await expect.poll(() => readFileSync(`${horloge}.lu`, 'utf8')).toBe(String(offset * DAY));
   };
   writeFileSync(horloge, String(-60 * DAY));
   const { app, page } = await launch(s, { env: { PROJECT_OS_E2E_BACKEND_REQUIRE: join(__dirname, 'helpers', 'horloge-decalee.cjs'), POS_E2E_CLOCK_FILE: horloge } });
@@ -43,12 +43,12 @@ test('sans référence, le glissement se lit dans l’historique ; une référen
   const a = await mk('Cahier validé', '2031-10-13');
   const b = await mk('Site ouvert', '2031-12-01');
   await mk('Budget accordé', '2031-09-15');
-  await jour(page, -30);
+  await jour(-30);
   await move(a, '2031-10-20');
   // Un essai annulé le jour même ne compte pas.
   await move(b, '2032-03-01');
   await move(b, '2031-12-01');
-  await jour(page, -10);
+  await jour(-10);
   await move(a, '2031-11-03');
 
   await rubrique(page, 'Projets');
@@ -69,9 +69,9 @@ test('sans référence, le glissement se lit dans l’historique ; une référen
 
   // Une référence, puis un jalon ajouté et repoussé depuis : la référence reste la source, l'historique ne dit que ce qu'elle ignore.
   await appelPont(page, 'baselines.capture', { projectId, label: 'Point de rentrée' });
-  await jour(page, -5);
+  await jour(-5);
   const c = await mk('Formation finie', '2031-11-10');
-  await jour(page, 0);
+  await jour(0);
   await move(c, '2031-11-14');
   await expect(page.getByTestId('trend-table')).toContainText('Point de rentrée');
   await expect(rows.nth(0)).toContainText('Fin du planning');
