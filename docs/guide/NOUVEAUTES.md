@@ -2,7 +2,11 @@
 
 Ce qui change pour vous d’une version à l’autre de Project OS, la plus récente en premier. Votre version est rappelée en haut de cet onglet.
 
-## 0.10.11 — en préparation
+## 0.10.12 — en préparation
+
+- Version en cours.
+
+## 0.10.11
 
 ### Installation et données
 
