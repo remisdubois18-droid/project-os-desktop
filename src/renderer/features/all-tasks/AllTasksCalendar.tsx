@@ -10,6 +10,7 @@ import { dayMark, type DayMark } from '../../../core/domain/day-marks';
 import { findType } from '../../../core/domain/method-model';
 import { typesShown } from '../../../core/domain/all-tasks';
 import { dayLongName } from '../../../core/domain/calendar-weeks';
+import { leafPauses } from '../../../core/domain/task-pauses';
 import { projectSpans } from '../../../core/domain/wbs-rollup';
 import { itemReadOnlyReason, itemWritable } from '../../../core/domain/project-writable';
 import { projectPrefix, qualifiedRef } from '../../../core/domain/qualified-ref';
@@ -21,7 +22,7 @@ import { keyDelta } from '../projects/calendar-move/calendar-move-plan';
 import { stretchDelta, stretchRefusal, type CalendarEdge, type HeldBar } from '../projects/calendar-move/calendar-stretch-plan';
 import { useCalendarMove, type CalendarMove } from '../projects/calendar-move/use-calendar-move';
 import { CalendarDayDialog, useDayDialogFocus } from '../projects/views/CalendarDayDialog';
-import { CalendarArrows, CalendarGrid, CalendarModes, CalendarTitle, entriesOfDay, listDays, placeEntry, type PlacedEntry } from '../projects/views/CalendarGrid';
+import { CalendarArrows, CalendarGrid, CalendarModes, CalendarTitle, entriesOfDay, listDays, pausedOfDay, placeEntry, type PlacedEntry } from '../projects/views/CalendarGrid';
 import { CalendarList, DayAdd } from '../projects/views/CalendarParts';
 import { PARENT_FIXED } from '../projects/gantt/gantt-messages';
 import { createItem, type GanttCall, type GanttUndo } from '../projects/gantt/gantt-write';
@@ -95,8 +96,9 @@ export function AllTasksCalendar({ projects, everyProject, today, tools, onOpen,
     for (const owner of projects) {
       const spans = projectSpans(owner.def, owner.items);
       for (const id of spans.parentIds) split.add(id);
+      const pausesOf = leafPauses(owner.items);
       for (const task of owner.tasks) {
-        const entry = placeEntry(owner.def, named(owner, task.item), spans.rolled(task.item) ? spans : undefined);
+        const entry = placeEntry(owner.def, named(owner, task.item), spans.rolled(task.item) ? spans : undefined, pausesOf(task.item.id));
         if (!entry) {
           undated += 1;
           continue;
@@ -277,7 +279,7 @@ export function AllTasksCalendar({ projects, everyProject, today, tools, onOpen,
           )}
         </>
       )}
-      {openDay !== null && <CalendarDayDialog {...common} iso={openDay} items={entriesOfDay(entries, openDay).map((e) => e.item)} before={projectOf} onClose={() => setOpenDay(null)} onOpenItem={open} />}
+      {openDay !== null && <CalendarDayDialog {...common} iso={openDay} items={entriesOfDay(entries, openDay).map((e) => e.item)} before={projectOf} paused={pausedOfDay(entries, openDay)} onClose={() => setOpenDay(null)} onOpenItem={open} />}
       {failed && <p className="muted small">{DAYS_UNREAD}</p>}
       {mode !== 'list' && projects.length > 0 && <p className="muted small">{HINT}</p>}
       <p className="small all-tasks-refused" role="status">

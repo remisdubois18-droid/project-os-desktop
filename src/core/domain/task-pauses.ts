@@ -111,6 +111,42 @@ export function pausesFromCode(text: string): TaskPause[] | undefined {
 /** Arrêts qui coupent vraiment cette période : du travail avant, du travail après. */
 export const pausesIn = (span: { start: string; end: string }, pauses: readonly TaskPause[] | undefined): TaskPause[] => (pauses ?? []).filter((p) => p.from > span.start && p.to < span.end);
 
+/** La même liste vide pour tous : une ligne sans arrêt n'est pas redessinée. */
+const NONE: TaskPause[] = [];
+/**
+ * Arrêts à montrer sur la barre d'un élément (D-1558) : règle unique de tous les écrans et du PDF. Ceux d'un parent ne se montrent pas, comme ils ne
+ * comptent pas. `items` : tous les éléments des types du Planning, filtrés ou non, comme
+ * l'arbre du Gantt.
+ */
+export function shownPauses(items: Parameters<typeof leafPauses>[0]): (id: string, span: { start: string; end: string }) => TaskPause[] {
+  const leaf = leafPauses(items);
+  return (id, span) => {
+    const pauses = leaf(id);
+    return pauses ? pausesIn(span, pauses) : NONE;
+  };
+}
+export const pausedOn = (iso: string, pauses: readonly TaskPause[] | undefined): boolean => !!pauses?.some((p) => p.from <= iso && iso <= p.to);
+
+export interface BarCut {
+  /** Trous de la barre, en jours comptés depuis son bord gauche. */
+  holes: { from: number; days: number; text: string }[];
+  /** Plus longue partie travaillée, la première à longueur égale : la place du titre. */
+  room: { from: number; days: number };
+}
+/** Trous d'une barre dessinée de `start` à `end`, qui peut ne montrer qu'un morceau de la tâche ; `null` : barre pleine. */
+export function cutBar({ start, end }: { start: string; end: string }, pauses: readonly TaskPause[] | undefined): BarCut | null {
+  const day = (iso: string): number => dayNumber(iso) - dayNumber(start);
+  const holes = (pauses ?? [])
+    .filter((p) => p.to >= start && p.from <= end)
+    .map((p) => {
+      const from = Math.max(0, day(p.from));
+      return { from, days: Math.min(day(end), day(p.to)) + 1 - from, text: `Tâche ${pauseText(p)}` };
+    });
+  if (holes.length === 0) return null;
+  const room = [0, ...holes.map((h) => h.from + h.days)].map((from, i) => ({ from, days: (holes[i]?.from ?? day(end) + 1) - from })).reduce((a, b) => (b.days > a.days ? b : a));
+  return { holes, room };
+}
+
 const resumeOf = (p: TaskPause): string => fromDayNumber(dayNumber(p.to) + 1);
 /** « interrompue du 05/01/2027 au 08/01/2027 » : premier et dernier jours sans travail. */
 export const pauseText = (p: TaskPause): string => (p.from === p.to ? `interrompue le ${formatDateFr(p.from)}` : `interrompue du ${formatDateFr(p.from)} au ${formatDateFr(p.to)}`);

@@ -9,6 +9,7 @@ import { endingAfter } from '../../../../core/domain/calendar-spans';
 import { dayLongName } from '../../../../core/domain/calendar-weeks';
 import { dayMark, type DayMark } from '../../../../core/domain/day-marks';
 import { toIsoDate } from '../../../../core/domain/dates';
+import { leafPauses } from '../../../../core/domain/task-pauses';
 import { shownSpans, spanTypeKeys } from '../../../../core/domain/wbs-rollup';
 import { calendarFor } from '../../../../core/domain/workcal-resolve';
 import { assigneeOf } from '../../../../core/reminders/compute';
@@ -31,7 +32,7 @@ import { shownDateKey } from '../calendar-move/calendar-move-plan';
 import { useCalendarMove } from '../calendar-move/use-calendar-move';
 import { PARENT_FIXED } from '../gantt/gantt-messages';
 import { CalendarDayDialog, useDayDialogFocus } from './CalendarDayDialog';
-import { CalendarArrows, CalendarGrid, CalendarModes, CalendarTitle, entriesOfDay, inDayOrder, listDays, placeEntry, shownMonth } from './CalendarGrid';
+import { CalendarArrows, CalendarGrid, CalendarModes, CalendarTitle, entriesOfDay, inDayOrder, listDays, pausedOfDay, placeEntry, shownMonth } from './CalendarGrid';
 import { addFields, addTypes, addedText, oneDay, placesFor, type AddDays, type AddPlace } from './calendar-add';
 import { NO_RANGE_TYPE, START_FIXED, addName, laterTitle } from './calendar-messages';
 import { CALENDAR_DEFAULT, useDisplay, type CalendarDisplay } from './view-display-memory';
@@ -66,7 +67,11 @@ export function CalendarView({ view, ctx }: { view: ViewDef; ctx: ProjectContext
   // Filtre commun des vues (TL3) : un élément masqué n'est pas placé ; le compte « sans date » ne compte que les éléments gardés.
   const filter = useViewFilter(ctx, view, viewItems);
   const { hours } = useMeetingHours(ctx.project.id, view.typeKeys.some((k) => findType(def, k)?.traits.includes('meeting')));
-  const entries = useMemo(() => inDayOrder(filter.kept.flatMap((i) => placeEntry(def, i, spans) ?? []), hours), [filter.kept, def, spans, hours]);
+  const pausesOf = useMemo(() => {
+    const keys = spanTypeKeys(def, view);
+    return leafPauses(ctx.items.filter((i) => keys.includes(i.typeKey)));
+  }, [def, ctx.items, view]);
+  const entries = useMemo(() => inDayOrder(filter.kept.flatMap((i) => placeEntry(def, i, spans, pausesOf(i.id)) ?? []), hours), [filter.kept, def, spans, pausesOf, hours]);
   const undated = filter.kept.length - entries.length;
   const shown = shownMonth(anchor);
 
@@ -186,6 +191,7 @@ export function CalendarView({ view, ctx }: { view: ViewDef; ctx: ProjectContext
           late={late}
           blocked={blocked}
           hours={hours}
+          paused={pausedOfDay(entries, openDay)}
           onClose={closeDialog}
           onOpenItem={(i) => {
             setPendingItem(i.id);

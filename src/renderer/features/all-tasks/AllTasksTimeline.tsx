@@ -7,6 +7,7 @@ import { foldedAtStart, placeOf, planFrame, planProject, type PlanFrame, type Pl
 import { dayNumber, formatDateFr, fromDayNumber } from '../../../core/domain/dates';
 import { qualifiedRef } from '../../../core/domain/qualified-ref';
 import { graduations, monthSegments, scaleAvailable, spansToPixels, TIMELINE_SCALES, type TimelineScale } from '../../../core/domain/timeline-scale';
+import { cutBar, pausesText, shownPauses, type TaskPause } from '../../../core/domain/task-pauses';
 import { projectSpans } from '../../../core/domain/wbs-rollup';
 import { nonWorkingSpans, planningSpan } from '../../../core/domain/workday-spans';
 import type { WorkCalendar } from '../../../core/domain/workdays';
@@ -16,6 +17,7 @@ import { MoreButton, sliceWith } from '../../components/slices';
 import { plural } from '../../components/text';
 import { Button, EmptyState } from '../../components/ui';
 import { isPointMilestone, milestoneTimelineName, milestoneTimelineTitle } from '../projects/milestones/milestone-marks';
+import { BarPauses, roomStyle } from '../projects/views/BarPauses';
 import { DAYS_UNREAD, SCALE_GROUP, SCALE_LABELS } from '../projects/views/timeline-messages';
 import '../projects/views/timeline-scale.css';
 import type { CommonViewProps } from './AllTasksPage';
@@ -182,6 +184,7 @@ const ProjectPart = memo(function ProjectPart({ owner, plan, frame, folded, colo
   const { rows, undated, period } = plan;
   const [limit, setLimit] = useState(() => sliceWith(rows.findIndex((r) => r.task.item.id === back), SLICE));
   const open = rows.length > 0 && !folded;
+  const pausesOf = useMemo(() => shownPauses(owner.items), [owner.items]);
   // Replié, le projet dit quand même ce qui bloque, avec ou sans date, puis ce qui est en retard.
   const blocked = owner.tasks.filter((t) => t.blocked !== null).length;
   const late = owner.tasks.filter((t) => t.late && t.blocked === null).length;
@@ -224,7 +227,7 @@ const ProjectPart = memo(function ProjectPart({ owner, plan, frame, folded, colo
       {open && (
         <ul className="all-tasks-rows">
           {rows.slice(0, limit).map((row) => (
-            <TaskRow key={row.task.item.id} row={row} owner={owner} frame={frame} color={colorOf(row.task.item.id)} onOpen={onOpen} />
+            <TaskRow key={row.task.item.id} row={row} pauses={pausesOf(row.task.item.id, row)} owner={owner} frame={frame} color={colorOf(row.task.item.id)} onOpen={onOpen} />
           ))}
           {rows.length > limit && (
             <li className="timeline-row all-tasks-more">
@@ -238,17 +241,20 @@ const ProjectPart = memo(function ProjectPart({ owner, plan, frame, folded, colo
 });
 
 /** Une ligne : le nom et la barre ouvrent la fiche. Un blocage passe avant un retard. */
-const TaskRow = memo(function TaskRow({ row, owner, frame, color, onOpen }: { row: PlanRow<Task>; owner: ProjectTasks; frame: Frame; color: string | undefined; onOpen: Open }) {
+const TaskRow = memo(function TaskRow({ row, pauses, owner, frame, color, onOpen }: { row: PlanRow<Task>; pauses: readonly TaskPause[]; owner: ProjectTasks; frame: Frame; color: string | undefined; onOpen: Open }) {
   const { task, start, end } = row;
   const { item, blocked } = task;
   const late = task.late && blocked === null;
   const point = isPointMilestone(owner.def, item.typeKey);
   const { left, width } = placeOf(point ? { start: end, end } : row, frame);
+  const cut = point ? null : cutBar(row, pauses);
+  const paused = cut ? pausesText(pauses) : '';
+  const inPx = (n: number) => `${n * frame.plan.dayWidth}px`;
   const tail = task.late && !point ? frame.todayLeft - (left + width) : 0;
   const ref = qualifiedRef(owner.project, item.ref);
-  const when = point ? milestoneTimelineName(ref, item.title, end) : `${ref} ${item.title}, ${start === end ? `le ${formatDateFr(end)}` : `du ${formatDateFr(start)} au ${formatDateFr(end)}`}`;
+  const when = point ? milestoneTimelineName(ref, item.title, end) : `${ref} ${item.title}, ${start === end ? `le ${formatDateFr(end)}` : `du ${formatDateFr(start)} au ${formatDateFr(end)}`}${paused ? `, ${paused}` : ''}`;
   const name = `${when}, projet ${owner.project.name}${blocked ? `, ${blocked.toLowerCase()}` : late ? ', en retard' : ''}`;
-  const tip = point ? milestoneTimelineTitle(ref, item.title, end) : `${ref} — ${item.title} : ${formatDateFr(start)} → ${formatDateFr(end)}`;
+  const tip = point ? milestoneTimelineTitle(ref, item.title, end) : `${ref} — ${item.title} : ${formatDateFr(start)} → ${formatDateFr(end)}${paused ? ` · ${paused}` : ''}`;
   const press = { type: 'button' as const, title: tip, 'aria-label': name, onClick: () => onOpen(owner.project.id, item.id) };
   return (
     <li className="timeline-row" data-item-id={item.id}>
@@ -267,7 +273,8 @@ const TaskRow = memo(function TaskRow({ row, owner, frame, color, onOpen }: { ro
           data-item-color={point || blocked !== null ? undefined : color}
           style={{ left, width: Math.max(width, 8) }}
         >
-          {width > 60 && item.title}
+          <BarPauses cut={cut} size={inPx} />
+          {cut ? cut.room.days * frame.plan.dayWidth > 60 && <span className="timeline-bar-text" style={roomStyle(cut, inPx, 10)}>{item.title}</span> : width > 60 && item.title}
         </button>
       </div>
     </li>

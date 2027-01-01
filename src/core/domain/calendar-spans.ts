@@ -6,6 +6,7 @@ import type { Item } from '../contracts/entities';
 import type { MethodDefinition } from '../contracts/method';
 import { lastDay } from './last-day';
 import { findType, roleDate } from './method-model';
+import { pausedOn, type TaskPause } from './task-pauses';
 import type { ShownSpans } from './wbs-rollup';
 
 export interface SpanItem {
@@ -52,6 +53,22 @@ export function dayLanes<T extends SpanItem>(iso: string, items: readonly T[], l
     out[lane] = i;
   }
   return Array.from(out, (x) => x ?? null);
+}
+
+/**
+ * Place du titre sur la suite d'une barre, dans la semaine `days` : sa plus longue partie sans interruption, la première à longueur égale ; `null` : aucun jour de
+ * barre ne s'y dessine, la pastille de fin dit tout (D-1558).
+ */
+export function tailTitle(days: readonly string[], { start, end }: Pick<SpanItem, 'start' | 'end'>, pauses?: readonly TaskPause[]): { day: string; days: number } | null {
+  let best: { day: string; days: number } | null = null;
+  let run: { day: string; days: number } | null = null;
+  for (const day of days) {
+    if (day < start || day >= end || pausedOn(day, pauses)) run = null;
+    else if (run) run.days += 1;
+    else run = { day, days: 1 };
+    if (run && (!best || run.days > best.days)) best = { ...run };
+  }
+  return best;
 }
 
 /**

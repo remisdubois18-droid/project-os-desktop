@@ -14,12 +14,14 @@ import { citedPeople, isPeopleGroup, peopleGroupFields } from '../../../../core/
 import { sortLabels } from '../../../../core/domain/labels';
 import { graduations, monthSegments, planScale, rescaleScroll, scaleAvailable, spansToPixels, TIMELINE_SCALES, type TimelineScale } from '../../../../core/domain/timeline-scale';
 import { nearestPlanned } from '../../../../core/domain/plan-opening';
+import { cutBar, pausesText, shownPauses } from '../../../../core/domain/task-pauses';
 import { shownSpans } from '../../../../core/domain/wbs-rollup';
 import { barDays, nonWorkingSpans, PLANNING_MAX_DAYS } from '../../../../core/domain/workday-spans';
 import { unitOf } from '../../../../core/documents/timeline-print';
 import { BlockedTag, OverdueTag, blockedWords, overdueIds } from '../../../components/overdue';
 import type { ProjectContext, ViewExportScope } from '../../types';
 import { isCopy } from '../copy-text';
+import { BarPauses, roomStyle } from './BarPauses';
 import { refNumber } from './common';
 import { ArchiveMention } from './KanbanArchivePanel';
 import { ExportScopePublisher } from './export-scope-publisher';
@@ -57,6 +59,7 @@ export function TimelineView({ view, ctx }: { view: ViewDef; ctx: ProjectContext
   const viewItems = ctx.items.filter((i) => view.typeKeys.includes(i.typeKey));
   // Période montrée : règle unique du noyau, celle du Gantt et des jours lus par le serveur ; un parent couvre ses sous-éléments, filtrés ou non.
   const spans = useMemo(() => shownSpans(def, ctx.items, view.typeKeys), [def, ctx.items, view.typeKeys]);
+  const pausesOf = useMemo(() => shownPauses(ctx.items.filter((i) => view.typeKeys.includes(i.typeKey))), [ctx.items, view.typeKeys]);
   const isPlanned = (i: Item) => spans.of(i) !== null;
   // Jalon ponctuel (BAO-26) ; un jalon qui a des sous-éléments est une barre, comme dans le Gantt.
   const isPoint = (i: Item) => isPointMilestone(def, i.typeKey) && !spans.parentIds.has(i.id);
@@ -194,9 +197,14 @@ export function TimelineView({ view, ctx }: { view: ViewDef; ctx: ProjectContext
     const origin = own ? barOrigin(own.origin, own.key.kind === 'person' ? own.key.name : null, own.assignee) : '';
     const offText = own ? offList(own.off) : '';
     const hatches = own ? spansToPixels(own.off, dayNumber(start), dayWidth, dayNumber(end) - dayNumber(start) + 1) : [];
+    // Interruptions (D-1558) : par-dessus les jours hachurés.
+    const pauses = point ? [] : pausesOf(item.id, { start, end });
+    const cut = cutBar({ start, end }, pauses);
+    const paused = pausesText(pauses);
+    const inPx = (n: number) => `${n * dayWidth}px`;
     const stop = blocked.get(item.id);
-    const title = point ? milestoneTimelineTitle(item.ref, item.title, end, offDay) : `${item.ref} — ${item.title} : ${formatDateFr(start)} → ${formatDateFr(end)}${origin ? ` · ${origin}` : ''}${offText ? ` · ${offText}` : ''}`;
-    const label = point ? milestoneTimelineName(item.ref, item.title, end, late.has(item.id), offDay) : `${item.ref} ${item.title}, du ${formatDateFr(start)} au ${formatDateFr(end)}${late.has(item.id) ? ', en retard' : ''}${stop !== undefined ? `, ${stop.toLowerCase()}` : ''}${origin ? `, ${origin}` : ''}${offText ? `, ${offText}` : ''}`;
+    const title = point ? milestoneTimelineTitle(item.ref, item.title, end, offDay) : `${item.ref} — ${item.title} : ${formatDateFr(start)} → ${formatDateFr(end)}${paused ? ` · ${paused}` : ''}${origin ? ` · ${origin}` : ''}${offText ? ` · ${offText}` : ''}`;
+    const label = point ? milestoneTimelineName(item.ref, item.title, end, late.has(item.id), offDay) : `${item.ref} ${item.title}, du ${formatDateFr(start)} au ${formatDateFr(end)}${paused ? `, ${paused}` : ''}${late.has(item.id) ? ', en retard' : ''}${stop !== undefined ? `, ${stop.toLowerCase()}` : ''}${origin ? `, ${origin}` : ''}${offText ? `, ${offText}` : ''}`;
     // Retard à l'œil (D-520) : de l'échéance à aujourd'hui, comme sur le tableau de bord. Décoratif : le nom de la barre dit « en retard ».
     const tail = late.has(item.id) && !point ? Math.min(todayLeft, width) - (left + w) : 0;
     return (
@@ -224,7 +232,8 @@ export function TimelineView({ view, ctx }: { view: ViewDef; ctx: ProjectContext
             {hatches.map((h) => (
               <span key={`${h.from}-${h.part}`} className="timeline-bar-off" aria-hidden="true" data-from={h.from} data-to={h.to} data-part={h.part} style={{ left: h.left, width: h.width }} />
             ))}
-            {w > 60 && (hatches.length > 0 ? <span className="timeline-bar-text">{item.title}</span> : item.title)}
+            <BarPauses cut={cut} size={inPx} />
+            {(cut ? cut.room.days * dayWidth : w) > 60 && (hatches.length > 0 || cut ? <span className="timeline-bar-text" style={roomStyle(cut, inPx, 10)}>{item.title}</span> : item.title)}
           </button>
         </div>
       </div>
