@@ -2,7 +2,24 @@
 
 Ce qui change pour vous d’une version à l’autre de Project OS, la plus récente en premier. Votre version est rappelée en haut de cet onglet.
 
-## 0.10.13 — en préparation
+## 0.10.14 — en préparation
+
+### Planning et journée
+
+- La pause d’une tâche interrompue se voit aussi dans la frise, le calendrier, le plan de l’équipe et le planning imprimé, par un pointillé. Passez la souris sur la barre pour lire ses dates.
+- Plan de l’équipe : une tâche interrompue d’un autre projet ne compte plus la personne comme occupée pendant la pause.
+- L’aperçu du report d’une demande de changement se met à jour tout seul : un élément que vous venez de lier y paraît aussitôt.
+
+### Journal de chantier
+
+- En équipe, si deux personnes ont repris le même fichier du téléphone, un avis le dit et vous choisissez la journée à garder.
+
+### Tableaux
+
+- Fournisseurs, marchés, achats, matériel et salles, réserves, livrables et exigences : un clic sur un titre de colonne trie aussi ces tableaux.
+- Argent à recevoir, suites, formations, invités, parties prenantes, changements, recette, ressources, réunions et éléments supprimés se trient de la même façon.
+
+## 0.10.13
 
 ### L’essentiel
 

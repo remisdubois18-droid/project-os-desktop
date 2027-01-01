@@ -13,7 +13,7 @@ import { Button, ErrorBanner } from './ui';
 import { useRunner } from './use-runner';
 import './twin-cards.css';
 
-type Module = 'guests' | 'visits';
+type Module = 'guests' | 'visits' | 'sitelog';
 interface Shown {
   twins: TwinCards;
   items: Item[];
@@ -45,7 +45,7 @@ export function TwinCardsNotice({ module, project, items, nameOf, lead, whyNot, 
   openItem: (id: string) => void;
 }) {
   const projectId = project.id;
-  const read = useQuery<TwinCards[]>(() => (module === 'guests' ? call('guests.twins', { projectId }) : call('visits.twins', { projectId })), [module, projectId], (notices) => notices.some((n) => n.projectId === projectId));
+  const read = useQuery<TwinCards[]>(() => call(`${module}.twins`, { projectId }), [module, projectId], (notices) => notices.some((n) => n.projectId === projectId));
   const { data } = read;
   const { run, error, busy } = useRunner({ once: true });
   const shown = useMemo((): Shown[] => {
@@ -58,7 +58,7 @@ export function TwinCardsNotice({ module, project, items, nameOf, lead, whyNot, 
     if (!(await askConfirm({ title, message, confirmLabel, cancelLabel: 'Annuler', danger: false }))) return;
     const params = { projectId, keep: choices };
     await run(
-      () => (module === 'guests' ? call('guests.keepTwins', params) : call('visits.keepTwins', params)),
+      () => call(`${module}.keepTwins`, params),
       ({ removed, restored }) => [...(restored > 0 ? [`${plural(restored, 'fiche remise', 'fiches remises')} dans le projet.`] : []), ...(removed > 0 ? [`${plural(removed, 'fiche en double mise', 'fiches en double mises')} à la corbeille.`] : [])].join(' '),
     );
   };

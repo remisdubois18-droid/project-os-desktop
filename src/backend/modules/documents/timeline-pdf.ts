@@ -12,6 +12,7 @@ import type { ApiParams, ApiResult } from '../../../core/contracts/api';
 import { PosError } from '../../../core/contracts/errors';
 import { isPointMilestone } from '../../../core/domain/link-timing';
 import { isPeopleGroup, peopleGroupFields } from '../../../core/domain/people-groups';
+import { shownPauses } from '../../../core/domain/task-pauses';
 import { shownSpans } from '../../../core/domain/wbs-rollup';
 import { printedBy, printHtml } from '../../../core/documents/print-html';
 import { timelinePrintCounts, timelinePrintDocument, withRunningHeads, type TimelinePrintGroup } from '../../../core/documents/timeline-print';
@@ -38,6 +39,7 @@ export async function exportTimeline(ctx: ModuleContext, p: ApiParams<'documents
   const listed = await ctx.app.call('items.list', { projectId: p.projectId, typeKeys: view.typeKeys });
   const readable = new Map(listed.filter((i) => !i.deletedAt).map((i) => [i.id, i]));
   const spans = shownSpans(def, listed, view.typeKeys);
+  const pausesOf = shownPauses(listed);
 
   const groups: TimelinePrintGroup[] = [];
   const unplanned: { ref: string; title: string }[] = [];
@@ -52,7 +54,7 @@ export async function exportTimeline(ctx: ModuleContext, p: ApiParams<'documents
       const span = spans.of(item);
       // Un élément sans période n'est jamais dessiné : il rejoint « Non planifiés » (une fois).
       const milestone = isPointMilestone(def, item.typeKey) && !spans.parentIds.has(id);
-      if (span) rows.push({ ref: item.ref, title: item.title, start: milestone ? span.end : span.start, end: span.end, milestone });
+      if (span) rows.push({ ref: item.ref, title: item.title, start: milestone ? span.end : span.start, end: span.end, milestone, pauses: milestone ? [] : pausesOf(id, span) });
       else if (!seenUnplanned.has(id)) {
         seenUnplanned.add(id);
         unplanned.push({ ref: item.ref, title: item.title });

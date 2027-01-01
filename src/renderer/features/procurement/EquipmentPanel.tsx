@@ -1,10 +1,12 @@
 /** Onglet « Matériel » (D-777) : ce qui est en stock, ce qui est remis, à qui et où, la garantie et l'ancien matériel à reprendre. */
 import { useMemo, useState } from 'react';
-import type { EquipmentStatus, ProcurementConfig, ProcurementSummary } from '../../../core/contracts/api/procurement';
+import type { MethodDefinition } from '../../../core/contracts/method';
+import type { EquipmentStatus, ProcurementConfig, ProcurementEquipmentRow, ProcurementSummary } from '../../../core/contracts/api/procurement';
 import { formatDateFr } from '../../../core/domain/dates';
 import { findWorkflow } from '../../../core/domain/method-model';
 import { itemWritable } from '../../../core/domain/project-writable';
 import { searchFold } from '../../../core/domain/search-text';
+import { stateOrder, type SortColumns } from '../../../core/domain/table-sort';
 import { quantityText } from '../../../core/procurement';
 import { call } from '../../api/client';
 import { rowGestureFocus } from '../../components/gesture-focus';
@@ -12,12 +14,23 @@ import { KeyFigures } from '../../components/KeyFigures';
 import { RegisterExportButton } from '../../components/print/RegisterExportButton';
 import { PageActions } from '../../components/page-actions';
 import { MoreRow, useSliced } from '../../components/slice-row';
+import { SortTh, useTableSort } from '../../components/table-sort/TableSort';
 import { Button, EmptyState, ErrorBanner, FormField } from '../../components/ui';
 import { useRunner } from '../../components/use-runner';
 import { StateBadge } from '../projects/StateBadge';
 import { useEquipmentGesture } from '../registry';
 import type { ProjectContext } from '../types';
 import { EquipmentDialog, HandoverDialog } from './dialogs';
+
+/** Ce que compare chaque titre (D-1543). */
+const equipmentSorts = (def: MethodDefinition): SortColumns<ProcurementEquipmentRow> => ({
+  ref: { value: (e) => e.ref },
+  serial: { value: (e) => e.serial },
+  holder: { value: (e) => [e.holder, e.place].filter((x) => !!x).join(', ') },
+  warranty: { value: (e) => e.warranty },
+  old: { value: (e) => e.old },
+  state: { value: (e) => stateOrder(def, e.typeKey, e.state) },
+});
 
 type Show = '' | EquipmentStatus | 'old';
 
@@ -35,7 +48,9 @@ export function EquipmentPanel({ ctx, s, config }: { ctx: ProjectContext; s: Pro
   const oldOpen = (e: (typeof s.equipment)[number]) => e.status !== 'retired' && e.old !== null && e.oldReturned === null && !!cfgOf(e.typeKey).oldReturnedField;
   const wanted = searchFold(find);
   const shown = s.equipment.filter((e) => (show === '' || (show === 'old' ? oldOpen(e) : e.status === show)) && words.get(e.id)!.includes(wanted));
-  const cut = useSliced()(shown, `${show} ${wanted}`);
+  const sorts = useMemo(() => equipmentSorts(def), [def]);
+  const sort = useTableSort(`equipment ${ctx.project.id}`, shown, sorts);
+  const cut = useSliced()(sort.rows, `${show} ${wanted}`);
   const count = (st: EquipmentStatus) => quantityText(s.equipment.filter((e) => e.status === st).reduce((n, e) => n + e.quantity, 0));
   const addable = config.equipment!.find((c) => itemWritable(ctx.project, def, c.typeKey));
   const writable = s.equipment.some((e) => itemWritable(ctx.project, def, e.typeKey));
@@ -85,12 +100,12 @@ export function EquipmentPanel({ ctx, s, config }: { ctx: ProjectContext; s: Pro
             <table className="table" aria-label="Matériel du projet">
               <thead>
                 <tr>
-                  <th scope="col">Matériel</th>
-                  <th scope="col">Numéro de série</th>
-                  <th scope="col">Remis à</th>
-                  <th scope="col">Garantie</th>
-                  <th scope="col">Ancien matériel</th>
-                  <th scope="col">Statut</th>
+                  <SortTh by={sort} id="ref">Matériel</SortTh>
+                  <SortTh by={sort} id="serial">Numéro de série</SortTh>
+                  <SortTh by={sort} id="holder">Remis à</SortTh>
+                  <SortTh by={sort} id="warranty">Garantie</SortTh>
+                  <SortTh by={sort} id="old">Ancien matériel</SortTh>
+                  <SortTh by={sort} id="state">Statut</SortTh>
                   {writable && <th scope="col">Gestes</th>}
                 </tr>
               </thead>

@@ -3,6 +3,8 @@
  * réelle (règle pure `core/changes/actual-ends.ts`, sur `history.list` lu par élément), l'échéance prévue à la dernière
  * référence et l'échéance actuelle, avec les écarts en jours de travail (`workdayGap`, aucune seconde règle).
  */
+import type { SortColumns } from '../../../core/domain/table-sort';
+import { SortTh, useTableSort } from '../../components/table-sort/TableSort';
 import { MoreHelp } from '../../components/MoreHelp';
 import { actualEndRows, actualEnds, type ActualEndRow } from '../../../core/changes/actual-ends';
 import { changeTypeKeys } from '../../../core/changes/impacts';
@@ -23,6 +25,57 @@ export const TEAM_UNREAD_NOTE = 'Les jours de travail de l’équipe n’ont pas
 function gapText(n: number | undefined): string {
   if (n === undefined) return '';
   return n === 0 ? '0 jour de travail' : signed(n, days);
+}
+
+/** Ce que compare chaque titre (D-1544) : un écart commence par le plus grand retard. */
+const SORTS: SortColumns<ActualEndRow> = {
+  ref: { value: (r) => r.ref },
+  baseline: { value: (r) => (r.addedSinceBaseline ? null : r.baselineDue) },
+  current: { value: (r) => r.currentDue },
+  actual: { value: (r) => (r.actual?.kind === 'date' ? r.actual.date : null) },
+  gapBaseline: { value: (r) => r.gapToBaseline, first: -1 },
+  gapCurrent: { value: (r) => r.gapToCurrent, first: -1 },
+};
+
+function EndsTable({ ctx, rows }: { ctx: ProjectContext; rows: readonly ActualEndRow[] }) {
+  const sort = useTableSort(`actual-ends ${ctx.project.id}`, rows, SORTS);
+  return (
+    <div className="table-wrap">
+      <table className="table changes-ends">
+        <caption className="sr-only">Éléments terminés : prévu et réel</caption>
+        <thead>
+          <tr>
+            <SortTh by={sort} id="ref">Élément</SortTh>
+            <SortTh by={sort} id="baseline">Prévu (référence)</SortTh>
+            <SortTh by={sort} id="current">Prévu (actuel)</SortTh>
+            <SortTh by={sort} id="actual">Fin réelle</SortTh>
+            <SortTh by={sort} id="gapBaseline">Écart à la référence</SortTh>
+            <SortTh by={sort} id="gapCurrent">Écart au prévu actuel</SortTh>
+          </tr>
+        </thead>
+        <tbody>
+          {sort.rows.map((r) => (
+            <tr key={r.id} data-item-ref={r.ref}>
+              <td>
+                <button type="button" className="link-button" onClick={() => ctx.openItem(r.id)}>
+                  <span className="ref">{r.ref}</span> {r.title}
+                </button>
+              </td>
+              <td data-col="reference">{r.addedSinceBaseline ? 'ajouté depuis' : r.baselineDue ? formatDateFr(r.baselineDue) : '—'}</td>
+              <td data-col="actuel">{r.currentDue ? formatDateFr(r.currentDue) : '—'}</td>
+              <td data-col="reel">{r.actual?.kind === 'date' ? formatDateFr(r.actual.date) : 'date réelle inconnue'}</td>
+              <td data-col="ecart-reference" className={(r.gapToBaseline ?? 0) > 0 ? 'text-warning' : undefined}>
+                {gapText(r.gapToBaseline)}
+              </td>
+              <td data-col="ecart-actuel" className={(r.gapToCurrent ?? 0) > 0 ? 'text-warning' : undefined}>
+                {gapText(r.gapToCurrent)}
+              </td>
+            </tr>
+          ))}
+        </tbody>
+      </table>
+    </div>
+  );
 }
 
 export function ActualEndsSection({ ctx }: { ctx: ProjectContext }) {
@@ -55,41 +108,7 @@ export function ActualEndsSection({ ctx }: { ctx: ProjectContext }) {
       {rows.length === 0 ? (
         <p className="muted">Aucun élément terminé.</p>
       ) : (
-        <div className="table-wrap">
-          <table className="table changes-ends">
-            <caption className="sr-only">Éléments terminés : prévu et réel</caption>
-            <thead>
-              <tr>
-                <th scope="col">Élément</th>
-                <th scope="col">Prévu (référence)</th>
-                <th scope="col">Prévu (actuel)</th>
-                <th scope="col">Fin réelle</th>
-                <th scope="col">Écart à la référence</th>
-                <th scope="col">Écart au prévu actuel</th>
-              </tr>
-            </thead>
-            <tbody>
-              {rows.map((r) => (
-                <tr key={r.id} data-item-ref={r.ref}>
-                  <td>
-                    <button type="button" className="link-button" onClick={() => ctx.openItem(r.id)}>
-                      <span className="ref">{r.ref}</span> {r.title}
-                    </button>
-                  </td>
-                  <td data-col="reference">{r.addedSinceBaseline ? 'ajouté depuis' : r.baselineDue ? formatDateFr(r.baselineDue) : '—'}</td>
-                  <td data-col="actuel">{r.currentDue ? formatDateFr(r.currentDue) : '—'}</td>
-                  <td data-col="reel">{r.actual?.kind === 'date' ? formatDateFr(r.actual.date) : 'date réelle inconnue'}</td>
-                  <td data-col="ecart-reference" className={(r.gapToBaseline ?? 0) > 0 ? 'text-warning' : undefined}>
-                    {gapText(r.gapToBaseline)}
-                  </td>
-                  <td data-col="ecart-actuel" className={(r.gapToCurrent ?? 0) > 0 ? 'text-warning' : undefined}>
-                    {gapText(r.gapToCurrent)}
-                  </td>
-                </tr>
-              ))}
-            </tbody>
-          </table>
-        </div>
+        <EndsTable ctx={ctx} rows={rows} />
       )}
     </section>
   );

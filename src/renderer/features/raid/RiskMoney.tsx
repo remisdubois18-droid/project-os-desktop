@@ -2,6 +2,8 @@
  * Coût probable des risques, réserve conseillée et évolution (D-570, UC-17). Les chiffres de tête disent l'essentiel ; le détail par
  * risque et l'évolution sont repliés. Calculs : `computeExposure` (noyau) et `risks.trend` (historique du projet).
  */
+import type { SortColumns } from '../../../core/domain/table-sort';
+import { SortTh, useTableSort } from '../../components/table-sort/TableSort';
 import { basisCurrency, newAmount, vatOf } from '../../../core/vat';
 import { useState } from 'react';
 import type { RiskRegister, RiskTrendPoint } from '../../../core/contracts/api/risks';
@@ -75,8 +77,20 @@ const SPREAD: readonly [keyof CostSpread, string][] = [
   ['worst', 'Si toutes les menaces arrivent'],
 ];
 
+/** Ce que compare chaque titre (D-1544), sur le montant écrit : une opportunité compte en moins. */
+const SORTS: SortColumns<RiskExposure['lines'][number]> = {
+  ref: { value: (l) => l.ref },
+  title: { value: (l) => l.title },
+  percent: { value: (l) => l.percent, first: -1 },
+  cost: { value: (l) => (l.opportunity ? -l.cost : l.cost), first: -1 },
+  expected: { value: (l) => l.expected, first: -1 },
+  after: { value: (l) => (l.treated ? l.expectedAfter : null), first: -1 },
+  gain: { value: (l) => l.treatmentGain, first: -1 },
+};
+
 /** Détail replié : répartition du coût, puis une ligne par risque chiffré. */
 export function RiskExposureDetails({ ctx, exposure, budget, writable }: { ctx: ProjectContext; exposure: RiskExposure; budget: BudgetReserveState; writable: boolean }) {
+  const sort = useTableSort(`risk-costs ${ctx.project.id}`, exposure.lines, SORTS);
   if (!exposure.configured || exposure.lines.length + exposure.missing.length === 0) return null;
   const money = (n: number) => `${formatMoney(n)}\u00a0${budget.currency}`;
   const cfg = resolveFinanceConfig(ctx.method.definition).config?.budget;
@@ -127,17 +141,17 @@ export function RiskExposureDetails({ ctx, exposure, budget, writable }: { ctx: 
             <table className="table" aria-label="Coût probable par risque">
               <thead>
                 <tr>
-                  <th scope="col">Réf.</th>
-                  <th scope="col">Risque</th>
-                  <th scope="col" className="finance-num">Chance</th>
-                  <th scope="col" className="finance-num">Coût s’il arrive</th>
-                  <th scope="col" className="finance-num">Coût probable</th>
-                  <th scope="col" className="finance-num">Après traitement</th>
-                  <th scope="col" className="finance-num">Gain du traitement</th>
+                  <SortTh by={sort} id="ref">Réf.</SortTh>
+                  <SortTh by={sort} id="title">Risque</SortTh>
+                  <SortTh by={sort} id="percent" className="finance-num">Chance</SortTh>
+                  <SortTh by={sort} id="cost" className="finance-num">Coût s’il arrive</SortTh>
+                  <SortTh by={sort} id="expected" className="finance-num">Coût probable</SortTh>
+                  <SortTh by={sort} id="after" className="finance-num">Après traitement</SortTh>
+                  <SortTh by={sort} id="gain" className="finance-num">Gain du traitement</SortTh>
                 </tr>
               </thead>
               <tbody>
-                {exposure.lines.map((l) => (
+                {sort.rows.map((l) => (
                   <tr key={l.id} data-item-ref={l.ref}>
                     <td className="ref">
                       <button type="button" className="link-button" aria-label={`${l.ref} ${l.title} — ouvrir la fiche`} onClick={() => ctx.openItem(l.id)}>

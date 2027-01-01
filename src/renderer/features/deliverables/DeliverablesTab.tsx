@@ -10,6 +10,7 @@ import type { Item } from '../../../core/contracts/entities';
 import { DELIVERABLE_LINK_KIND } from '../../../core/documents/deliverable-item';
 import { toIsoDate } from '../../../core/domain/dates';
 import { findWorkflow, typesWithTrait } from '../../../core/domain/method-model';
+import { stateOrder, type SortColumns } from '../../../core/domain/table-sort';
 import { hasItemRight, itemWritable, typesWritable } from '../../../core/domain/project-writable';
 import { call, withBatch } from '../../api/client';
 import { useQuery } from '../../api/hooks';
@@ -18,6 +19,7 @@ import { formatDate, formatDateTime } from '../../components/dates';
 import { rowGestureFocus } from '../../components/gesture-focus';
 import { KeyFigures, type KeyFigure } from '../../components/KeyFigures';
 import { RegisterExportButton } from '../../components/print/RegisterExportButton';
+import { SortTh, useTableSort } from '../../components/table-sort/TableSort';
 import { plural } from '../../components/text';
 import { useLateCount } from '../../components/late-days';
 import { Badge, Button, EmptyState, ErrorBanner, FormField, Modal, Spinner } from '../../components/ui';
@@ -159,11 +161,17 @@ export function DeliverablesTab({ ctx }: { ctx: ProjectContext }) {
   const { run, error, busy } = useRunner({ once: true });
   const today = toIsoDate(new Date());
   const rows = useMemo(() => deliverableRows(def, resolveDeliverablesConfig(def).config, ctx.items, links.data ?? [], today), [def, ctx.items, links.data, today]);
-  const items = new Map(ctx.items.map((i) => [i.id, i]));
+  const items = useMemo(() => new Map(ctx.items.map((i) => [i.id, i])), [ctx.items]);
+  // Ce que compare chaque titre (D-1543).
+  const sorts = useMemo<SortColumns<DeliverableRow>>(
+    () => ({ ref: { value: (r) => r.ref }, due: { value: (r) => r.due }, state: { value: (r) => stateOrder(def, r.typeKey, items.get(r.id)?.state ?? null) } }),
+    [def, items],
+  );
   const types = typesWithTrait(def, 'deliverable');
   const writable = typesWritable(ctx.project, def, types.map((t) => t.key));
   const type = types.find((t) => itemWritable(ctx.project, def, t.key));
   const shown = rows.filter((r) => (show === 'submitted' ? r.status === 'submitted' : show === 'late' ? r.late > 0 : show === 'reserves' ? r.reserves.some((x) => !x.done) : true));
+  const sort = useTableSort(`deliverables ${projectId}`, shown, sorts);
   const create = writable && type && (
     <Button onClick={() => ctx.createItem(type.key)}>
       + {type.label}
@@ -248,14 +256,14 @@ export function DeliverablesTab({ ctx }: { ctx: ProjectContext }) {
               <caption className="sr-only">Livrables du projet</caption>
               <thead>
                 <tr>
-                  <th scope="col">Livrable</th>
-                  <th scope="col">Échéance</th>
-                  <th scope="col">Statut</th>
+                  <SortTh by={sort} id="ref">Livrable</SortTh>
+                  <SortTh by={sort} id="due">Échéance</SortTh>
+                  <SortTh by={sort} id="state">Statut</SortTh>
                   {withGestures && <th scope="col">Gestes</th>}
                 </tr>
               </thead>
               <tbody>
-                {shown.map((row) => {
+                {sort.rows.map((row) => {
                   const cfg = deliverableConfigOf(state.config, row.typeKey);
                   const left = row.reserves.filter((r) => !r.done).length;
                   return (

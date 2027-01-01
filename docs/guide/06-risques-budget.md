@@ -288,15 +288,22 @@ Pour voir les décisions de **tous vos projets**, ouvrez la partie **Portefeuill
 
 ## Trier un tableau et agir sur ses lignes
 
-Les tableaux des risques, du RAID, des décisions, du budget et des personnes se rangent par leurs titres. Ceux du
-[portefeuille](07-portefeuille.md) aussi : vue d’ensemble, risques, demandes, priorités, mises en production et dépendances.
+Les tableaux des risques, du RAID, des décisions, du budget et des personnes se rangent par leurs titres. Ceux des achats, des
+livrables, des réserves, des visites, des exigences et des preuves aussi.
+
+Dans le [portefeuille](07-portefeuille.md), c’est pareil pour la vue d’ensemble, les risques, les demandes, les priorités, les mises en
+production et les dépendances. Les fournisseurs, les marchés, le matériel et les salles se trient de la même façon.
+
+Dans un projet, c’est aussi vrai pour l’argent à recevoir, les suites, les formations, les invités, les parties prenantes, les
+changements, la recette, le journal de chantier, les ressources et les éléments supprimés.
 
 - Cliquez sur un titre pour trier. Un montant ou un niveau commence par le plus grand.
 - Un deuxième clic inverse l’ordre. Un troisième rend l’ordre de départ.
 - **Maj** et un clic sur un autre titre ajoutent un tri, trois au plus : par responsable, puis par échéance.
 - Une ligne sans valeur reste à la fin.
 
-Un **clic droit** sur une ligne ouvre le menu de ses gestes, comme dans les listes ([chapitre 4](04-projets-vues.md)). Au clavier :
+Dans le budget, les risques, le RAID, les décisions, les personnes, les demandes et la vue d’ensemble, un **clic droit** sur une ligne
+ouvre le menu de ses gestes, comme dans les listes ([chapitre 4](04-projets-vues.md)). Au clavier :
 **Maj + F10**.
 
 Pour changer plusieurs lignes à la fois, dans le budget, les risques, le RAID ou les décisions d’un projet :

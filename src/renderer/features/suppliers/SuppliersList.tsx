@@ -2,12 +2,14 @@
 import { useState } from 'react';
 import { SUPPLIERS_ADDED_MAX, type SupplierCard } from '../../../core/contracts/api/suppliers';
 import { searchFold } from '../../../core/domain/search-text';
+import type { SortColumns } from '../../../core/domain/table-sort';
 import { SUPPLIER_NAME_MAX, supplierTwins } from '../../../core/suppliers';
 import type { SupplierLine } from '../../../core/suppliers/markets';
 import { askConfirm } from '../../components/confirm-dialog';
 import { Sign } from '../../components/icons';
 import { MenuButton } from '../../components/Menu';
 import { MoreButton, SLICE, sliceWith } from '../../components/slices';
+import { SortTh, useTableSort } from '../../components/table-sort/TableSort';
 import { plural } from '../../components/text';
 import { Badge, Button, EmptyState } from '../../components/ui';
 import { useAsked } from '../../components/use-asked';
@@ -17,6 +19,20 @@ import { SameSupplierDialog, type SameSupplier } from './SameSupplierDialog';
 import { SupplierDialog } from './SupplierDialog';
 
 const projectsOf = (l: SupplierLine) => (l.projects.length === 0 ? <span className="muted">Aucun</span> : <span title={l.projects.map((p) => p.name).join(', ')}>{l.projects.length === 1 ? l.projects[0]!.name : `${l.projects.length} projets`}</span>);
+
+/** Une valeur par devise : deux devises ne se mêlent jamais. */
+const amounts = (l: SupplierLine, of: 'ordered' | 'invoiced') => l.amounts.filter((t) => t[of] !== 0).flatMap((t) => [t.currency, t[of]]);
+/** Ce que compare chaque titre (D-1543). */
+const SORTS: SortColumns<SupplierLine> = {
+  name: { value: (l) => l.name },
+  phone: { value: (l) => l.card?.phone },
+  email: { value: (l) => l.card?.email },
+  projects: { value: (l) => l.projects.length || null, first: -1 },
+  markets: { value: (l) => l.openContracts || null, first: -1 },
+  ordered: { value: (l) => amounts(l, 'ordered'), first: -1 },
+  invoiced: { value: (l) => amounts(l, 'invoiced'), first: -1 },
+  alerts: { value: (l) => l.alerts || null, first: -1 },
+};
 
 interface SuppliersListProps {
   cards: readonly SupplierCard[];
@@ -42,7 +58,8 @@ export function SuppliersList({ cards, lines, mayWrite, admins, wanted, onShown,
   // Deux fiches de même nom après des réunions croisées faites chacune de son côté (EQ-11) : on propose de les réunir, sans le faire d'office.
   const twins = mayWrite ? supplierTwins(cards) : [];
   const words = searchFold(text).split(/\s+/).filter(Boolean);
-  const listed = lines.filter((l) => l.card !== null);
+  const sort = useTableSort('suppliers', lines, SORTS);
+  const listed = sort.rows.filter((l) => l.card !== null);
   const outside = mayWrite ? lines.filter((l) => l.card === null) : [];
   const shown = listed.filter(({ card: c, projects }) => {
     const all = searchFold([c!.name, ...c!.otherNames, c!.contact, c!.phone, c!.email, c!.address, c!.notes, ...projects.map((p) => p.name)].join(' '));
@@ -144,18 +161,18 @@ export function SuppliersList({ cards, lines, mayWrite, admins, wanted, onShown,
               <table className="table suppliers-table" aria-label="Annuaire des fournisseurs">
                 <thead>
                   <tr>
-                    <th scope="col" className="col-title">Fournisseur</th>
-                    <th scope="col">Téléphone</th>
-                    <th scope="col">Courriel</th>
-                    <th scope="col">Projets</th>
-                    <th scope="col">Marchés en cours</th>
-                    <th scope="col" className="finance-num">
+                    <SortTh by={sort} id="name" className="col-title">Fournisseur</SortTh>
+                    <SortTh by={sort} id="phone">Téléphone</SortTh>
+                    <SortTh by={sort} id="email">Courriel</SortTh>
+                    <SortTh by={sort} id="projects">Projets</SortTh>
+                    <SortTh by={sort} id="markets">Marchés en cours</SortTh>
+                    <SortTh by={sort} id="ordered" className="finance-num">
                       Commandé
-                    </th>
-                    <th scope="col" className="finance-num">
+                    </SortTh>
+                    <SortTh by={sort} id="invoiced" className="finance-num">
                       Facturé
-                    </th>
-                    <th scope="col">Alertes</th>
+                    </SortTh>
+                    <SortTh by={sort} id="alerts">Alertes</SortTh>
                   </tr>
                 </thead>
                 <tbody>

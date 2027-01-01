@@ -90,10 +90,15 @@ test('une douzaine de raccourcis arrivent à l’application et y font leur trav
     }
 
     // 4. Touches demandées au système : la petite fenêtre d'ajout s'ouvre, même quand Project OS n'est pas devant.
-    const montree = () => app.evaluate(({ BrowserWindow }) => BrowserWindow.getAllWindows().some((w) => w.webContents.getURL().includes('quick-add.html') && w.isVisible()));
-    expect(await montree()).toBe(false);
+    const petite = () =>
+      app.evaluate(({ BrowserWindow, globalShortcut }, touches) => {
+        const w = BrowserWindow.getAllWindows().find((x) => x.webContents.getURL().includes('quick-add.html'));
+        // Dit, en cas d'échec, où la frappe s'est perdue : touches prises par un autre, frappe jamais reçue, ou fenêtre créée mais pas montrée.
+        return { touchesTenues: globalShortcut.isRegistered(touches), fenetre: w ? (w.isVisible() ? 'montrée' : 'cachée') : 'absente' };
+      }, 'Ctrl+Alt+T');
+    await expect.poll(petite, 'avant Ctrl + Alt + T').toEqual({ touchesTenues: true, fenetre: 'absente' });
     frapper('Control+Alt+t');
-    await expect.poll(montree, 'Ctrl + Alt + T').toBe(true);
+    await expect.poll(petite, 'Ctrl + Alt + T').toEqual({ touchesTenues: true, fenetre: 'montrée' });
   } finally {
     await app.close();
   }

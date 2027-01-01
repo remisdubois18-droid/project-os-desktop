@@ -12,6 +12,7 @@ import { halvesAfterDates } from '../../../../core/domain/day-halves';
 import { everyTypeWritable } from '../../../../core/domain/project-writable';
 import { findState, findWorkflow } from '../../../../core/domain/method-model';
 import { nearestPlanned } from '../../../../core/domain/plan-opening';
+import { cutBar, pausesIn, pausesText } from '../../../../core/domain/task-pauses';
 import { planTasks, teamPlan, type TeamRow, type TeamTask } from '../../../../core/domain/team-plan';
 import { assigneeOf } from '../../../../core/reminders/compute';
 import { useQuery } from '../../../api/hooks';
@@ -25,6 +26,7 @@ import { Button } from '../../../components/ui';
 import type { ProjectContext, ViewExportScope } from '../../types';
 import { useCalendarMove } from '../calendar-move/use-calendar-move';
 import { shiftDays } from '../gantt/gantt-dates';
+import { BarPauses, roomStyle } from './BarPauses';
 import { ExportScopePublisher } from './export-scope-publisher';
 import { FilterHidesAll, ViewHidesAll, filterEmptiesPlanning } from './FilterHidesAll';
 import { ArchiveMention } from './KanbanArchivePanel';
@@ -74,7 +76,7 @@ export function TeamView({ view, ctx }: { view: ViewDef; ctx: ProjectContext }) 
   const rows = useMemo(() => {
     const mine = new Set(filter.unarchived.map((i) => assigneeOf(def, i)).filter((n): n is string => !!n));
     const names = display.everyone ? new Set([...mine, ...(directory ?? []).map((p) => p.name)]) : mine;
-    const shared = (others.data?.tasks ?? []).filter((o) => names.has(o.person)).map((o): PlanTask => ({ id: o.id, person: o.person, start: o.start, end: o.end, closed: false, item: null, other: o }));
+    const shared = (others.data?.tasks ?? []).filter((o) => names.has(o.person)).map((o): PlanTask => ({ id: o.id, person: o.person, start: o.start, end: o.end, pauses: o.pauses, closed: false, item: null, other: o }));
     return teamPlan(isos, [...tasks, ...shared], [...names], calendars);
   }, [filter.unarchived, def, display.everyone, directory, others.data, isos, tasks, calendars]);
   /** Bloqués et retards d'une personne, hors de la période affichée aussi : une tâche en retard finit souvent avant. */
@@ -118,10 +120,18 @@ export function TeamView({ view, ctx }: { view: ViewDef; ctx: ProjectContext }) 
     const to = Math.min(isos.length - 1, dayNumber(task.end) - dayNumber(isos[0]!));
     const cut = `${task.start < isos[0]! ? ' is-cut-left' : ''}${task.end > isos[isos.length - 1]! ? ' is-cut-right' : ''}`;
     const style = { gridColumn: `${from + 1} / ${to + 2}`, gridRow: lane + 2 };
+    // Interruptions (D-1558), sur le morceau de barre que la période montre.
+    const pauses = pausesIn(task, task.pauses);
+    const cutAt = cutBar({ start: isos[from]!, end: isos[to]! }, pauses);
+    const paused = pausesText(pauses);
+    const share = (days: number) => `${(days / (to - from + 1)) * 100}%`;
+    // Dans la barre, un pourcentage se compte sans ses deux retraits de 8 px.
+    const inText = (days: number) => `calc(${share(days)} + ${(days / (to - from + 1)) * 16}px)`;
     if (task.other)
       return (
-        <span key={task.id} className={`team-bar is-other${cut}`} style={style} title={`${task.other.title} — ${task.other.project}. ${T.OTHER_FIXED}`}>
-          <span className="team-bar-title">{task.other.project} : {task.other.title}</span>
+        <span key={task.id} className={`team-bar is-other${cut}`} style={style} title={`${task.other.title} — ${task.other.project}${paused ? `, ${paused}` : ''}. ${T.OTHER_FIXED}`}>
+          <BarPauses cut={cutAt} size={share} />
+          <span className="team-bar-title" style={roomStyle(cutAt, inText, 8)}>{task.other.project} : {task.other.title}</span>
         </span>
       );
     const item = task.item!;
@@ -138,8 +148,8 @@ export function TeamView({ view, ctx }: { view: ViewDef; ctx: ProjectContext }) 
         className={`team-bar${cut}${look}`}
         style={style}
         data-item-ref={item.ref}
-        aria-label={T.barName(item.ref, item.title, task.person, first, last, word)}
-        title={`${item.ref} — ${item.title}\n${first} → ${last}`}
+        aria-label={T.barName(item.ref, item.title, task.person, first, last, [paused, word].filter(Boolean).join(', '))}
+        title={`${item.ref} — ${item.title}\n${first} → ${last}${paused ? `\n${paused}` : ''}`}
         draggable={move.canMove(item)}
         onClick={() => ctx.openItem(item.id)}
         onKeyDown={(e) => onKey(e, item, rowIndex)}
@@ -154,8 +164,9 @@ export function TeamView({ view, ctx }: { view: ViewDef; ctx: ProjectContext }) 
           held.current = null;
         }}
       >
+        <BarPauses cut={cutAt} size={share} />
         {blocked.has(item.id) && <Sign kind="blocked" />}
-        <span className="team-bar-title">{item.title}</span>
+        <span className="team-bar-title" style={roomStyle(cutAt, inText, 8)}>{item.title}</span>
       </button>
     );
   };

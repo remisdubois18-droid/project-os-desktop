@@ -1,7 +1,7 @@
 {
   "name": "project-os-desktop",
   "productName": "Project OS",
-  "version": "0.10.13",
+  "version": "0.10.14",
   "private": true,
   "description": "Project OS, la gestion de vos projets sur votre ordinateur",
   "main": "dist/main/main.js",
@@ -68,7 +68,7 @@
     "electron-builder": "^26.15.3",
     "esbuild": "^0.28.2",
     "fflate": "0.8.4",
-    "imapflow": "2.15.1",
+    "imapflow": "2.15.2",
     "koffi": "3.5.1",
     "lexical": "0.54.0",
     "lucide-react": "1.94.0",

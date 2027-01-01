@@ -1,7 +1,8 @@
 /**
  * Impression de la frise du projet (PLAN-PDF, UC-16) : règle pure qui construit le `PrintDocument` de la vue Planning **telle qu'affichée**
  * (échelle, regroupement, filtre) sans toucher à `print-html.ts`. Une frise imprimée est un tableau : une ligne par élément (numéro, titre,
- * début, fin) puis une colonne par unité de temps de l'échelle (jour, semaine, mois) où une barre « █ » marque les unités couvertes ; un jalon est un « ◆ ».
+ * début, fin) puis une colonne par unité de temps de l'échelle (jour, semaine, mois) où une barre « █ » marque les unités couvertes, « – » celles où la
+ * tâche est interrompue en entier (ses dates d'arrêt suivent le titre) ; un jalon est un « ◆ ».
  * Une frise plus large qu'une page est coupée en fenêtres de temps successives (un tableau par fenêtre, mêmes éléments, titrée « Du … au … »).
  * Un regroupement devient des lignes de titre (« Responsable : … ») dans chaque fenêtre. Les éléments sans date suivent dans « Non planifiés ».
  *
@@ -15,6 +16,7 @@ import { PosError } from '../contracts/errors';
 import { dayNumber, fromDayNumber } from '../domain/dates';
 import { longDate, printColumnLabel } from '../domain/board-print';
 import { isPeopleGroup, labelInSentence, withoutField, type PeopleGroupKey } from '../domain/people-groups';
+import { pausesText, type TaskPause } from '../domain/task-pauses';
 import type { PrintDocument, PrintTable } from './print-html';
 
 export type TimelinePrintLevel = 'day' | 'week' | 'month';
@@ -37,6 +39,8 @@ export interface TimelinePrintRow {
   end: string;
   /** Jalon ponctuel, dessiné comme à l'écran : un losange à sa date. */
   milestone?: boolean;
+  /** Interruptions qui coupent cette période (`shownPauses`). */
+  pauses?: readonly TaskPause[];
 }
 export interface TimelinePrintGroup {
   /** Nom du groupe (écran) ; `null` : le groupe « sans … » (ou l'absence de regroupement). */
@@ -64,6 +68,7 @@ export const GROUP_WORDS: Readonly<Record<FixedGroup, { title: string; none: str
 };
 export const BAR = '█';
 export const MILESTONE = '◆';
+export const PAUSE = '–';
 
 const ymd = (n: number): [number, number, number] => {
   const [y = 0, m = 1, d = 1] = fromDayNumber(n).split('-').map(Number);
@@ -129,7 +134,7 @@ export function timelinePrintDocument(input: TimelinePrintInput): PrintDocument 
         for (const r of rows) {
           const a = unitOf(input.level, dayNumber(r.start));
           const b = unitOf(input.level, dayNumber(r.end));
-          body.push([`${r.ref} · ${r.title}`, shortDate(r.start), shortDate(r.end), ...cols.map((u) => (u < a || u > b ? '' : r.milestone ? MILESTONE : BAR))]);
+          body.push([`${r.ref} · ${r.title}${r.pauses?.length ? ` (${pausesText(r.pauses)})` : ''}`, shortDate(r.start), shortDate(r.end), ...cols.map((u) => (u < a || u > b ? '' : markAt(input.level, u, r)))]);
         }
       }
       if (body.length === 0) continue;
@@ -140,6 +145,14 @@ export function timelinePrintDocument(input: TimelinePrintInput): PrintDocument 
   }
   if (input.unplanned.length > 0) tables.push({ heading: `Non planifiés (${input.unplanned.length})`, columns: ['Élément'], rows: input.unplanned.map((u) => [`${u.ref} · ${u.title}`]) });
   return { title: input.projectName, subtitle, tables, footer: input.footer, orientation: 'landscape' };
+}
+
+/** Signe d'une unité que la barre couvre. */
+function markAt(level: TimelinePrintLevel, u: number, r: TimelinePrintRow): string {
+  if (r.milestone) return MILESTONE;
+  const from = Math.max(unitStart(level, u), dayNumber(r.start));
+  const to = Math.min(unitStart(level, u + 1) - 1, dayNumber(r.end));
+  return r.pauses?.some((p) => dayNumber(p.from) <= from && to <= dayNumber(p.to)) ? PAUSE : BAR;
 }
 
 /** Nombre d'éléments distincts (un élément à plusieurs étiquettes est compté une fois) : dates, puis sans date. */

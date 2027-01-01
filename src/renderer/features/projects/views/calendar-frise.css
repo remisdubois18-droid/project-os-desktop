@@ -20,6 +20,8 @@
 .calendar-tail.is-closed { background: var(--success-soft); color: var(--success); }
 /* Annulé : comme la pastille au bout de la barre. */
 .calendar-tail.is-cancelled { background: var(--surface-2); color: var(--muted); text-decoration: line-through; }
+/* Tâche interrompue (D-1558) : le pointillé du Gantt à la place de la barre. */
+.calendar-tail.is-paused { background: linear-gradient(to right, var(--text-2) 60%, transparent 40%) center / 8px 2px repeat-x; }
 .calendar-items > li.is-lane-end > .calendar-chip { border-left-width: 0; border-radius: 0 6px 6px 0; }
 .calendar-items > li.is-lane-end > .calendar-chip:not(.is-blocked, .is-overdue, .closed) { background: var(--bar-planned); }
 /* Terminé : le dernier jour garde le vert de la barre. */

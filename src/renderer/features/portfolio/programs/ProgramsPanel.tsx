@@ -2,12 +2,14 @@
  * Vue « Programmes et objectifs » du Portefeuille (FUN-03, D-578) : une carte par programme, les objectifs les plus pressants, puis la
  * fiche d'un programme. Projets clôturés compris : leur budget reste dépensé. Le classement et les totaux par direction sont repliés.
  */
-import { useReducer, useRef, useState } from 'react';
+import type { SortColumns } from '../../../../core/domain/table-sort';
+import { SortTh, useTableSort } from '../../../components/table-sort/TableSort';
+import { useMemo, useReducer, useRef, useState } from 'react';
 import type { PortfolioOverview, PortfolioProjectRow } from '../../../../core/contracts/api/portfolio';
 import type { PortfolioProgram, PortfolioPrograms } from '../../../../core/contracts/api/portfolio-demand';
 import type { PortfolioGoal } from '../../../../core/contracts/api/portfolio-goals';
 import { gainSentence, programFigures, withProjectProgress } from '../../../../core/portfolio/goals';
-import { groupTotals } from '../../../../core/portfolio/programs';
+import { groupTotals, type PortfolioGroupTotal } from '../../../../core/portfolio/programs';
 import { call } from '../../../api/client';
 import { useQuery } from '../../../api/hooks';
 import { useCommitField } from '../../../components/commit-field';
@@ -33,23 +35,39 @@ import './programs-frise.css';
 import { lateBy } from '../../../../core/domain/late-days';
 import { useLateCount } from '../../../components/late-days';
 
+const number = (of: (g: PortfolioGroupTotal) => number | null) => ({ value: of, first: -1 as const });
+/** Ce que compare chaque titre (D-1544). */
+const TOTAL_SORTS: SortColumns<PortfolioGroupTotal> = {
+  name: { value: (g) => (g.key ? g.label : null) },
+  projects: number((g) => g.projectIds.length),
+  progress: number((g) => g.ratio),
+  blocked: number((g) => g.blocked),
+  overdue: number((g) => g.overdue),
+  decisions: number((g) => g.pendingDecisions),
+  conflicts: number((g) => g.dependencyConflicts),
+};
+/** Classer : le nom seul. Le programme et la direction se changent sur la ligne, qui ne doit pas partir pendant la saisie. */
+const CLASSIFY_SORTS: SortColumns<PortfolioProjectRow> = { name: { value: (r) => r.name } };
+
 function DirectionTotals({ rows }: { rows: readonly PortfolioProjectRow[] }) {
+  const totals = useMemo(() => groupTotals(rows, 'direction'), [rows]);
+  const sort = useTableSort('direction-totals', totals, TOTAL_SORTS);
   return (
     <div className="table-wrap">
       <table className="table" aria-label="Totaux par direction" data-totaux="direction">
         <thead>
           <tr>
-            <th scope="col">Direction</th>
-            <th scope="col">Projets</th>
-            <th scope="col">Avancement</th>
-            <th scope="col">Bloqués</th>
-            <th scope="col">En retard</th>
-            <th scope="col">Décisions à prendre</th>
-            <th scope="col">Dépendances en conflit</th>
+            <SortTh by={sort} id="name">Direction</SortTh>
+            <SortTh by={sort} id="projects">Projets</SortTh>
+            <SortTh by={sort} id="progress">Avancement</SortTh>
+            <SortTh by={sort} id="blocked">Bloqués</SortTh>
+            <SortTh by={sort} id="overdue">En retard</SortTh>
+            <SortTh by={sort} id="decisions">Décisions à prendre</SortTh>
+            <SortTh by={sort} id="conflicts">Dépendances en conflit</SortTh>
           </tr>
         </thead>
         <tbody>
-          {groupTotals(rows, 'direction').map((g) => (
+          {sort.rows.map((g) => (
             <tr key={g.key || '—'} data-groupe={g.label}>
               <th scope="row">{g.label}</th>
               <td className="portfolio-num">{g.projectIds.length}</td>
@@ -152,6 +170,28 @@ function ClassifyRow({ row, programs, run }: { row: PortfolioProjectRow; program
         />
       </td>
     </tr>
+  );
+}
+
+function ClassifyTable({ rows, programs, run }: { rows: readonly PortfolioProjectRow[]; programs: PortfolioProgram[]; run: (fn: () => Promise<unknown>) => Promise<boolean> }) {
+  const sort = useTableSort('classify-projects', rows, CLASSIFY_SORTS);
+  return (
+    <div className="table-wrap">
+      <table className="table" aria-label="Programme et direction des projets">
+        <thead>
+          <tr>
+            <SortTh by={sort} id="name">Projet</SortTh>
+            <th scope="col">Programme</th>
+            <th scope="col">Direction</th>
+          </tr>
+        </thead>
+        <tbody>
+          {sort.rows.map((r) => (
+            <ClassifyRow key={r.projectId} row={r} programs={programs} run={run} />
+          ))}
+        </tbody>
+      </table>
+    </div>
   );
 }
 
@@ -294,22 +334,7 @@ export function ProgramsPanel({ today }: { today: string }) {
             <option key={d} value={d} />
           ))}
         </datalist>
-        <div className="table-wrap">
-          <table className="table" aria-label="Programme et direction des projets">
-            <thead>
-              <tr>
-                <th scope="col">Projet</th>
-                <th scope="col">Programme</th>
-                <th scope="col">Direction</th>
-              </tr>
-            </thead>
-            <tbody>
-              {rows.map((r) => (
-                <ClassifyRow key={r.projectId} row={r} programs={list} run={classify} />
-              ))}
-            </tbody>
-          </table>
-        </div>
+        <ClassifyTable rows={rows} programs={list} run={classify} />
       </OtherActions>
       <OtherActions label="Totaux par direction" testId="programmes-directions">
         <DirectionTotals rows={rows} />

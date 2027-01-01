@@ -3,7 +3,9 @@
  * projet avec leur charge prévue, taux et coût prévus. La fiche ressource s'ouvre depuis le nom d'une personne. Le serveur rend la
  * charge, les taux et les coûts : l'écran ne calcule rien.
  */
-import { useId, useState } from 'react';
+import type { SortColumns } from '../../../core/domain/table-sort';
+import { SortTh, useTableSort } from '../../components/table-sort/TableSort';
+import { useId, useMemo, useState } from 'react';
 import type { ProjectResources, ResourceItem } from '../../../core/contracts/api/resources';
 import { toIsoDate } from '../../../core/domain/dates';
 import { projectWritable, readOnlyNote } from '../../../core/domain/project-writable';
@@ -25,6 +27,7 @@ import {
   NOT_WRITABLE,
   partsText,
   personRows,
+  type PersonRow,
   rateCellText,
   REST_RULE,
   RESOURCES_INTRO,
@@ -136,6 +139,27 @@ function AssignDialog({ projectId, item, people, onClose, onSaved }: { projectId
   );
 }
 
+type CostItem = NonNullable<ProjectResources['cost']>['items'][number];
+/** Personne du projet ; `idle` : inscrite, sans charge ici. */
+type PersonLine = PersonRow & { idle?: true };
+const NO_ITEMS: readonly ResourceItem[] = [];
+const NO_COSTS: readonly CostItem[] = [];
+/** Ce que compare chaque titre (D-1544). */
+const ITEM_SORTS: SortColumns<ResourceItem> = {
+  ref: { value: (i) => i.ref },
+  load: { value: (i) => i.load, first: -1 },
+  parts: { value: (i) => i.parts.length || null, first: -1 },
+  rest: { value: (i) => i.rest, first: -1 },
+};
+const COST_SORTS: SortColumns<CostItem> = { ref: { value: (i) => i.ref }, load: { value: (i) => i.load, first: -1 }, cost: { value: (i) => i.cost, first: -1 } };
+const PERSON_SORTS: SortColumns<PersonLine> = { name: { value: (p) => p.label }, load: { value: (p) => p.load, first: -1 } };
+/** Un coût réservé ne se devine pas par l'ordre : sans droit de le lire, sa colonne ne trie pas. */
+const PERSON_COST_SORTS: SortColumns<PersonLine> = { ...PERSON_SORTS, cost: { value: (p) => p.cost?.cost, first: -1 } };
+const personLines = (r: ProjectResources): PersonLine[] => {
+  const rows = personRows(r);
+  return [...rows, ...r.people.filter((x) => !rows.some((row) => row.personId === x.personId)).map((x): PersonLine => ({ key: x.personId, personId: x.personId, label: x.name, outside: false, load: null, rate: undefined, cost: null, idle: true }))];
+};
+
 export function ResourcesTab({ ctx }: { ctx: ProjectContext }) {
   const projectId = ctx.project.id;
   const q = useQuery(
@@ -149,6 +173,10 @@ export function ResourcesTab({ ctx }: { ctx: ProjectContext }) {
   const [card, setCard] = useState<string | null>(null);
   const cut = useSliced();
   const r = q.data;
+  const people = useMemo(() => (r?.configured ? personLines(r) : []), [r]);
+  const itemSort = useTableSort(`resource-items ${projectId}`, r?.items ?? NO_ITEMS, ITEM_SORTS);
+  const costSort = useTableSort(`resource-costs ${projectId}`, r?.cost?.items ?? NO_COSTS, COST_SORTS);
+  const personSort = useTableSort(`resource-people ${projectId}`, people, r?.ratesHidden ? PERSON_SORTS : PERSON_COST_SORTS);
   if (q.error) return <ErrorBanner error={q.error} title="Impossible de lire les ressources du projet." />;
   if (r === undefined) return <Spinner />;
   if (!r.configured) {
@@ -159,9 +187,8 @@ export function ResourcesTab({ ctx }: { ctx: ProjectContext }) {
     );
   }
   const writable = projectWritable(ctx.project, 'temps');
-  const rows = personRows(r);
   const today = toIsoDate(new Date());
-  const [items, costs] = [cut(r.items, 'charge'), cut(r.cost?.items ?? [], 'cout')];
+  const [items, costs] = [cut(itemSort.rows, 'charge'), cut(costSort.rows, 'cout')];
   return (
     <div className="finance" data-resources="onglet">
       <p className="small" role="note">
@@ -182,12 +209,12 @@ export function ResourcesTab({ ctx }: { ctx: ProjectContext }) {
             <table aria-label="Affectations des éléments" className="table">
               <thead>
                 <tr>
-                  <th scope="col">Élément</th>
-                  <th scope="col" className="finance-num">
+                  <SortTh by={itemSort} id="ref">Élément</SortTh>
+                  <SortTh by={itemSort} id="load" className="finance-num">
                     Charge ({r.unit})
-                  </th>
-                  <th scope="col">Personnes affectées</th>
-                  <th scope="col">Reste</th>
+                  </SortTh>
+                  <SortTh by={itemSort} id="parts">Personnes affectées</SortTh>
+                  <SortTh by={itemSort} id="rest">Reste</SortTh>
                   {writable && <th scope="col">Action</th>}
                 </tr>
               </thead>
@@ -222,25 +249,25 @@ export function ResourcesTab({ ctx }: { ctx: ProjectContext }) {
 
       <section className="finance-block" aria-labelledby="resources-people-title" data-resources="personnes">
         <h2 id="resources-people-title">Personnes du projet</h2>
-        {rows.length === 0 && r.people.length === 0 ? (
+        {people.length === 0 ? (
           <p className="muted small">Aucune personne ne porte de charge dans ce projet.</p>
         ) : (
           <div className="table-wrap">
             <table aria-label="Personnes du projet" className="table">
               <thead>
                 <tr>
-                  <th scope="col">Personne</th>
-                  <th scope="col" className="finance-num">
+                  <SortTh by={personSort} id="name">Personne</SortTh>
+                  <SortTh by={personSort} id="load" className="finance-num">
                     Charge prévue ({r.unit})
-                  </th>
+                  </SortTh>
                   <th scope="col">Taux</th>
-                  <th scope="col" className="finance-num">
+                  <SortTh by={personSort} id="cost" className="finance-num">
                     Coût prévu ({r.currency})
-                  </th>
+                  </SortTh>
                 </tr>
               </thead>
               <tbody>
-                {rows.map((p) => (
+                {personSort.rows.map((p) => (
                   <tr key={p.key} data-person={p.label}>
                     <th scope="row">
                       {p.personId ? (
@@ -255,26 +282,9 @@ export function ResourcesTab({ ctx }: { ctx: ProjectContext }) {
                       )}
                     </th>
                     <td className="finance-num">{p.load === null ? <span className="muted">—</span> : formatAmount(p.load)}</td>
-                    <td data-resources="taux">{rateCellText(p.rate, today)}</td>
+                    <td data-resources="taux">{p.idle ? '—' : rateCellText(p.rate, today)}</td>
                     <td className="finance-num" data-resources="cout">
                       {p.cost && !r.ratesHidden ? costText(p.cost, r.currency, r.unit) : <span className="muted">—</span>}
-                    </td>
-                  </tr>
-                ))}
-                {r.people.filter((x) => !rows.some((row) => row.personId === x.personId)).map((x) => (
-                  <tr key={x.personId} data-person={x.name}>
-                    <th scope="row">
-                      <button type="button" className="link-button" onClick={() => setCard(x.personId)} aria-label={`Ouvrir la fiche ressource de ${x.name}`}>
-                        {x.name}
-                        {profiles.has(x.name) && ` ${PROFILE_SUFFIX}`}
-                      </button>
-                    </th>
-                    <td className="finance-num">
-                      <span className="muted">—</span>
-                    </td>
-                    <td data-resources="taux">—</td>
-                    <td className="finance-num">
-                      <span className="muted">—</span>
                     </td>
                   </tr>
                 ))}
@@ -316,13 +326,13 @@ export function ResourcesTab({ ctx }: { ctx: ProjectContext }) {
               <table aria-label="Coût prévu des ressources" className="table" data-resources="cout-elements">
                 <thead>
                   <tr>
-                    <th scope="col">Élément</th>
-                    <th scope="col" className="finance-num">
+                    <SortTh by={costSort} id="ref">Élément</SortTh>
+                    <SortTh by={costSort} id="load" className="finance-num">
                       Charge ({r.unit})
-                    </th>
-                    <th scope="col" className="finance-num">
+                    </SortTh>
+                    <SortTh by={costSort} id="cost" className="finance-num">
                       Coût prévu ({r.currency})
-                    </th>
+                    </SortTh>
                   </tr>
                 </thead>
                 <tbody>
