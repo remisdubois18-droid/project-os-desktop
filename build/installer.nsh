@@ -158,12 +158,12 @@
 !macro customInstall
   SetOverwrite on
   ${If} $posKeepLinks == "1"
-    WinShell::UninstShortcut "$newDesktopLink"
-    Delete "$newDesktopLink"
+    StrCpy $0 "$newDesktopLink"
+    Call posDropLink
   ${EndIf}
   ${If} $posKeepMenu == "1"
-    WinShell::UninstShortcut "$newStartMenuLink"
-    Delete "$newStartMenuLink"
+    StrCpy $0 "$newStartMenuLink"
+    Call posDropLink
     StrCpy $launchLink "$INSTDIR\${APP_EXECUTABLE_FILENAME}"
   ${EndIf}
   !insertmacro posRemoveInstallerCopy
