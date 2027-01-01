@@ -166,6 +166,7 @@ Le lendemain, continuez sur la même page : seul ce qui est nouveau s’ajoute.
 
 - Une journée déjà notée dans Project OS est complétée, jamais remplacée. Si le téléphone et le projet se contredisent, le projet ne change pas et la différence s’affiche.
 - Un texte effacé ou corrigé sur le téléphone après une reprise n’est pas effacé dans le projet : la nouvelle ligne s’ajoute à l’ancienne.
+- En équipe, deux personnes ont repris le même fichier chacune sur son ordinateur ? Un avis nomme les journées en double, et vous choisissez celle à garder. L’autre va à la corbeille. Reprenez ensuite le fichier le plus récent : ce qui manque s’ajoute.
 - Une page tient 31 journées et 60 photos. Une fois tout importé, touchez **Tout effacer** sur le téléphone.
 - La page n’est pas protégée. Elle montre le nom du projet et ceux des entreprises.
 

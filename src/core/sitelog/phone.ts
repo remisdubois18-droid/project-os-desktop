@@ -135,6 +135,8 @@ export interface DayBefore extends DayMarks {
 }
 export interface SiteNotesBefore {
   days: ReadonlyMap<string, DayBefore>;
+  /** Toutes les fiches d'une journée : deux si elle est entrée deux fois (D-1562). */
+  cards: ReadonlyMap<string, ReadonlySet<string>>;
   photos: ReadonlySet<string>;
 }
 
@@ -295,7 +297,7 @@ export function planSiteNotes(def: MethodDefinition, config: SitelogConfig, item
   const stop = siteNotesProblem(def, config);
   const byId = new Map(items.map((i) => [i.id, i]));
   // Une journée déjà apportée par ce téléphone est la sienne, même si sa date a changé dans le projet.
-  const claimed = new Set(file.days.flatMap((d) => before.days.get(d.id)?.itemId ?? []));
+  const claimed = new Set(file.days.flatMap((d) => [...(before.cards.get(d.id) ?? [])]));
   const open = siteDays(def, config, items).filter((d) => !claimed.has(d.id));
   const days = file.days.map((day): PlannedDay => {
     const known = before.days.get(day.id);
