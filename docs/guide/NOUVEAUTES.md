@@ -8,6 +8,7 @@ Ce qui change pour vous d’une version à l’autre de Project OS, la plus réc
 
 - La pause d’une tâche interrompue se voit aussi dans la frise, le calendrier, le plan de l’équipe et le planning imprimé, par un pointillé. Passez la souris sur la barre pour lire ses dates.
 - Plan de l’équipe : une tâche interrompue d’un autre projet ne compte plus la personne comme occupée pendant la pause.
+- L’aperçu du report d’une demande de changement se met à jour tout seul : un élément que vous venez de lier y paraît aussitôt.
 
 ## 0.10.13
 
