@@ -1,0 +1,4 @@
+/* Interruption d'une tâche (D-1558) : le trou pointillé du Gantt. */
+@layer ecrans {
+.bar-pause { position: absolute; top: 0; bottom: 0; background: linear-gradient(to right, var(--text-2) 60%, transparent 40%) center / 8px 2px repeat-x var(--surface); }
+}

@@ -6,6 +6,7 @@ import { dayLongName } from '../../../../core/domain/calendar-weeks';
 import { formatDateFr } from '../../../../core/domain/dates';
 import type { DayMark } from '../../../../core/domain/day-marks';
 import { findState, findType, findWorkflow, stateCategory } from '../../../../core/domain/method-model';
+import { pausesText, type TaskPause } from '../../../../core/domain/task-pauses';
 import type { MeetingHoursById } from '../../../api/meeting-hours';
 import { Avatar } from '../../../components/Avatar';
 import { MeetingTime } from '../../../components/MeetingTime';
@@ -22,6 +23,8 @@ export interface CalendarEntry {
   start: string;
   end: string;
   person: string | null;
+  /** Interruptions qui coupent cette période. */
+  pauses?: readonly TaskPause[];
 }
 
 interface SpanTailProps {
@@ -35,6 +38,8 @@ interface SpanTailProps {
   first: boolean;
   /** Jours que le titre peut couvrir ; 0 : pas de titre dans cette case. */
   titled: number;
+  /** Tâche interrompue ce jour-là : un pointillé au lieu de la barre. */
+  paused?: boolean;
   /** Glisser par ce jour de la barre (D-1387). */
   drag?: Partial<ReturnType<CalendarMove['tailProps']>> | undefined;
   /** Bord de début, à tirer. */
@@ -43,12 +48,12 @@ interface SpanTailProps {
 }
 
 /** Suite d'une barre, les jours d'avant l'échéance : le titre au premier jour et au début de chaque semaine. Le lecteur d'écran lit la période sur la pastille. */
-export function SpanTail({ entry, def, color, tint, before, first, titled, drag, edge, onOpen }: SpanTailProps) {
+export function SpanTail({ entry, def, color, tint, before, first, titled, paused, drag, edge, onOpen }: SpanTailProps) {
   const { item } = entry;
   const cat = stateCategory(def, item.typeKey, item.state);
   return (
-    <li aria-hidden="true" className="calendar-tail-line" data-span-of={item.id} data-item-color={tint}>
-      <span className={`calendar-tail${first ? ' is-first' : ''}${cat === 'done' ? ' is-closed' : cat === 'cancelled' ? ' is-cancelled' : ''}`} style={{ borderLeftColor: first ? color : undefined }} title={`${item.ref} — ${item.title}`} onClick={onOpen} {...drag}>
+    <li aria-hidden="true" className="calendar-tail-line" data-span-of={item.id} data-item-color={paused ? undefined : tint}>
+      <span className={`calendar-tail${first ? ' is-first' : ''}${paused ? ' is-paused' : cat === 'done' ? ' is-closed' : cat === 'cancelled' ? ' is-cancelled' : ''}`} style={{ borderLeftColor: first ? color : undefined }} title={`${item.ref} — ${item.title}${entry.pauses ? `, ${pausesText(entry.pauses)}` : ''}`} onClick={onOpen} {...drag}>
         {titled > 0 ? <span style={{ width: `${titled * 100}%` }}>{before}{item.title}</span> : ' '}
       </span>
       {edge}
@@ -181,7 +186,7 @@ interface CalendarListProps {
 /** Mode « Liste » : ce qui dépasse le mois, puis les jours du mois qui portent quelque chose, dans l'ordre, chaque élément sur sa ligne. */
 export function CalendarList({ days, later, defOf, colorOf, tintOf, before, late, blocked, hours, today, onOpen }: CalendarListProps) {
   if (days.length === 0 && !later?.entries.length) return <p className="muted">{LIST_EMPTY}</p>;
-  const line = ({ item: i, end, person }: CalendarEntry, period: string | null) => {
+  const line = ({ item: i, end, person, pauses }: CalendarEntry, period: string | null) => {
     const state = findState(findWorkflow(defOf(i), i.typeKey), i.state);
     const closed = state?.category === 'done' || state?.category === 'cancelled';
     return (
@@ -193,7 +198,7 @@ export function CalendarList({ days, later, defOf, colorOf, tintOf, before, late
             <MeetingTime hours={hours?.get(i.id)} date={end} />
             {i.title} <span className={before ? 'sr-only' : 'ref'}>{i.ref}</span>
           </span>
-          {period !== null && <span className="muted">{period}</span>}
+          {period !== null && <span className="muted">{[period, pausesText(pauses ?? [])].filter(Boolean).join(', ')}</span>}
           {blocked.has(i.id) ? <BlockedTag label={blocked.get(i.id)!} /> : late.has(i.id) ? <OverdueTag due={dueOr(defOf(i), i, end) ?? undefined} who={person} projectId={i.projectId} /> : <span className="muted">{state?.label}</span>}
         </button>
       </li>
