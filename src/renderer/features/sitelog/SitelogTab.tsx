@@ -2,6 +2,8 @@
  * Onglet « Journal de chantier » (D-1341 ; UC-16) : une ligne par jour, la plus récente d'abord. Rien n'est déduit : une journée non notée est
  * dite, jamais remplie à la place de la personne.
  */
+import type { SortColumns } from '../../../core/domain/table-sort';
+import { SortTh, useTableSort } from '../../components/table-sort/TableSort';
 import { useMemo, useState } from 'react';
 import type { Item } from '../../../core/contracts/entities';
 import { toIsoDate } from '../../../core/domain/dates';
@@ -50,8 +52,17 @@ interface Asked {
   typed?: DayTyped;
 }
 
+/** Ce que compare chaque titre (D-1544) ; la météo et les travaux sont des textes. */
+const SORTS: SortColumns<SiteDay> = {
+  date: { value: (d) => d.date },
+  people: { value: (d) => d.people, first: -1 },
+  deliveries: { value: (d) => d.deliveries.length + d.receipts.length || null, first: -1 },
+  incidents: { value: (d) => d.incidents.length || null, first: -1 },
+};
+
 function Days({ ctx, config, days, today, month, writable, onEdit }: { ctx: ProjectContext; config: SitelogConfig; days: readonly SiteDay[]; today: string; month: string; writable: boolean; onEdit: (d: SiteDay, from: HTMLElement) => void }) {
-  const rows = useSliced()(days, month);
+  const sort = useTableSort(`sitelog ${ctx.project.id}`, days, SORTS);
+  const rows = useSliced()(sort.rows, month);
   const follow = followType(ctx);
   const canFollow = follow !== null && itemWritable(ctx.project, ctx.method.definition, follow.key);
   const followed = useMemo(() => incidentFollower(ctx.items, follow?.key, follow?.roles?.description), [ctx.items, follow]);
@@ -71,12 +82,12 @@ function Days({ ctx, config, days, today, month, writable, onEdit }: { ctx: Proj
         <caption className="sr-only">Journées du chantier</caption>
         <thead>
           <tr>
-            <th scope="col">Journée</th>
+            <SortTh by={sort} id="date">Journée</SortTh>
             {has.weather && <th scope="col">Météo</th>}
-            {has.crew && <th scope="col" className="sitelog-crew-column">Effectifs</th>}
+            {has.crew && <SortTh by={sort} id="people" className="sitelog-crew-column">Effectifs</SortTh>}
             {has.work && <th scope="col">Travaux</th>}
-            {has.deliveries && <th scope="col">Livraisons</th>}
-            {has.incidents && <th scope="col">Incidents</th>}
+            {has.deliveries && <SortTh by={sort} id="deliveries">Livraisons</SortTh>}
+            {has.incidents && <SortTh by={sort} id="incidents">Incidents</SortTh>}
             {writable && <th scope="col">Gestes</th>}
           </tr>
         </thead>

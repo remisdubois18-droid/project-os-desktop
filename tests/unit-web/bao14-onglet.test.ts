@@ -149,7 +149,7 @@ describe('préparer et annuler', () => {
 describe('anomalies par campagne : portée dite à l’écran', () => {
   it('lien vers le cas de test : colonne « toutes campagnes » et phrase d’explication', () => {
     const html = view();
-    expect(html).toContain(`<th scope="col">${ANOMALIES_ALL_CAMPAIGNS}</th>`);
+    expect(html).toMatch(/<th scope="col"[^>]*><button[^>]*>Anomalies ouvertes sur ses cas de test \(toutes campagnes\)<\/button><\/th>/);
     expect(ANOMALIES_ALL_CAMPAIGNS).toBe('Anomalies ouvertes sur ses cas de test (toutes campagnes)');
     expect(html).toContain(ANOMALIES_SCOPE_HINT);
   });
@@ -157,7 +157,7 @@ describe('anomalies par campagne : portée dite à l’écran', () => {
   it('lien vers l’exécution : colonne « Anomalies ouvertes », sans la phrase', () => {
     const o = qualityOverview(def, config, items);
     const html = view({}, null, { ...o, anomalyScope: 'campaign' });
-    expect(html).toContain('<th scope="col">Anomalies ouvertes</th>');
+    expect(html).toMatch(/<th scope="col"[^>]*><button[^>]*>Anomalies ouvertes<\/button><\/th>/);
     expect(html).not.toContain(ANOMALIES_SCOPE_HINT);
   });
 });

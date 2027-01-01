@@ -2,6 +2,8 @@
  * « Versions » dans « Suivi des sprints » (D-803) : pour chaque version, ce qui est prévu, fait, et ce qu'il reste à finir avant de la livrer,
  * anomalies comprises. Un clic ouvre la fiche. Rien ne s'affiche quand la méthode ne désigne pas de type de version.
  */
+import { stateOrder, type SortColumns } from '../../../core/domain/table-sort';
+import { SortTh, useTableSort } from '../../components/table-sort/TableSort';
 import { useMemo } from 'react';
 import type { BurndownEvent } from '../../../core/agile/burndown';
 import type { AgileConfig } from '../../../core/agile/config';
@@ -32,6 +34,19 @@ export function scopeStart(summary: AgileSummary, today: string): string | null 
   return starts.length > 0 ? starts.reduce((a, b) => (a < b ? a : b)) : null;
 }
 
+const NO_VERSIONS: readonly VersionTotals[] = [];
+/** Ce que compare chaque titre (D-1544). `view` : sans prévision, pas de colonne « Fin prévue ». */
+const versionSorts = (def: MethodDefinition, config: AgileConfig, view: { byVersion: ReadonlyMap<string, VersionForecast> } | null | undefined): SortColumns<VersionTotals> => ({
+  ref: { value: (v) => v.ref },
+  date: { value: (v) => v.date },
+  ...(view ? { forecast: { value: (v: VersionTotals) => (v.items.length === 0 ? null : view.byVersion.get(v.id)?.date) } } : {}),
+  state: { value: (v) => stateOrder(def, config.versionType!, v.state) },
+  planned: { value: (v) => v.planned, first: -1 },
+  completed: { value: (v) => v.completed, first: -1 },
+  remaining: { value: (v) => v.remaining, first: -1 },
+  open: { value: (v) => (v.items.length === 0 ? null : v.open.reduce((n, o) => n + o.count, 0)), first: -1 },
+});
+
 export function VersionsSection({ ctx, config, sprints, events }: { ctx: ProjectContext; config: AgileConfig; sprints: AgileSummary; events: readonly BurndownEvent[] | null }) {
   const def = ctx.method.definition;
   const summary = useMemo(() => computeVersions(def, config, ctx.items), [def, config, ctx.items]);
@@ -46,6 +61,8 @@ export function VersionsSection({ ctx, config, sprints, events }: { ctx: Project
     // Une version créée depuis se remplit d'abord : ses ajouts comptent à partir du lendemain de sa création.
     return scopeChanges(def, config, ctx.items, events, (c) => c.versionField, new Map(summary.versions.map((v) => [v.id, [born.get(v.id) ?? since, since].sort()[1]!])));
   }, [def, config, ctx.items, events, summary, since, today]);
+  const sorts = useMemo(() => versionSorts(def, config, view), [def, config, view]);
+  const sort = useTableSort(`versions ${ctx.project.id}`, summary?.versions ?? NO_VERSIONS, sorts);
   if (!summary) return null;
   const moved = summary.versions.some((v) => scopeText(scope?.get(v.id), config.unit) !== '');
   const type = findType(def, config.versionType!);
@@ -63,19 +80,19 @@ export function VersionsSection({ ctx, config, sprints, events }: { ctx: Project
               <caption className="sr-only">Points prévus, faits et restants par version ({unit}), et éléments à finir.</caption>
               <thead>
                 <tr>
-                  <th scope="col">Version</th>
-                  <th scope="col">Date visée</th>
-                  {view && <th scope="col">Fin prévue</th>}
-                  <th scope="col">Statut</th>
-                  <th scope="col" className="agile-num">Prévu</th>
-                  <th scope="col" className="agile-num">Fait</th>
-                  <th scope="col" className="agile-num">Restant</th>
-                  <th scope="col">Encore à finir</th>
+                  <SortTh by={sort} id="ref">Version</SortTh>
+                  <SortTh by={sort} id="date">Date visée</SortTh>
+                  {view && <SortTh by={sort} id="forecast">Fin prévue</SortTh>}
+                  <SortTh by={sort} id="state">Statut</SortTh>
+                  <SortTh by={sort} id="planned" className="agile-num">Prévu</SortTh>
+                  <SortTh by={sort} id="completed" className="agile-num">Fait</SortTh>
+                  <SortTh by={sort} id="remaining" className="agile-num">Restant</SortTh>
+                  <SortTh by={sort} id="open">Encore à finir</SortTh>
                   {moved && <th scope="col">Ajouts en cours de route</th>}
                 </tr>
               </thead>
               <tbody>
-                {summary.versions.map((v) => (
+                {sort.rows.map((v) => (
                   <tr key={v.id} data-version={v.ref}>
                     <th scope="row">
                       <button type="button" className="link-button" onClick={() => ctx.openItem(v.id)}>

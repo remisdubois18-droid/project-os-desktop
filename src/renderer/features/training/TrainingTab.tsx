@@ -2,6 +2,8 @@
  * Onglet « Formations » (D-801, D-802 ; UC-16) : les sessions et leurs places, puis où en est chaque personne pour chaque formation. Inscrire,
  * noter les présences et sortir la feuille à signer se font d'ici.
  */
+import type { SortColumns } from '../../../core/domain/table-sort';
+import { SortTh, useTableSort } from '../../components/table-sort/TableSort';
 import { useMemo, useState } from 'react';
 import { toIsoDate } from '../../../core/domain/dates';
 import { findType } from '../../../core/domain/method-model';
@@ -21,6 +23,22 @@ import { ConvokeDialog } from './ConvokeDialog';
 import { EnrollDialog } from './EnrollDialog';
 
 const TONES: Record<PersonStatus, string> = { trained: 'success', undated: 'warning', redo: 'danger', registered: 'info', pending: 'warning', to_place: 'warning', absent: 'warning' };
+
+/** Ce que compare chaque titre (D-1544). Places : les sessions où il en reste le plus d'abord. */
+const SESSION_SORTS: SortColumns<SessionRow> = {
+  ref: { value: (s) => s.ref },
+  date: { value: (s) => (s.date ? [s.date, s.hours ?? ''] : null) },
+  seats: { value: (s) => (s.cancelled ? null : s.left), first: -1 },
+};
+/** Une formation se range par ce qu'elle demande : à refaire, à placer, à noter, puis ce qui est prévu et ce qui est suivi. */
+const CELL_ORDER: readonly PersonStatus[] = ['redo', 'absent', 'to_place', 'pending', 'undated', 'registered', 'trained'];
+type PersonLine = { person: string; cells: Record<string, PersonCell> };
+const cellValue = (c: PersonCell | undefined) => (c ? [CELL_ORDER.indexOf(c.status), c.validUntil ?? c.date ?? '9999-12-31'] : null);
+const peopleSorts = (courses: readonly CourseRow[]): SortColumns<PersonLine> => ({
+  person: { value: (p) => p.person },
+  ...Object.fromEntries(courses.map((c) => [`course ${c.id}`, { value: (p: PersonLine) => cellValue(p.cells[c.id]) }])),
+});
+const NO_PEOPLE: readonly (PersonLine & { missing: number })[] = [];
 
 function useOverview(ctx: ProjectContext) {
   const def = ctx.method.definition;
@@ -45,6 +63,7 @@ function Seats({ s }: { s: SessionRow }) {
 
 function Course({ ctx, course, clashes, may, onEnroll, onAttend, onConvoke }: { ctx: ProjectContext; course: CourseRow; clashes: ReadonlyMap<string, SessionClash[]>; may: { session: string | null; register: boolean }; onEnroll: (session: string) => void; onAttend: (s: SessionRow) => void; onConvoke: (s: SessionRow) => void }) {
   const sessionName = (may.session && findType(ctx.method.definition, may.session)?.label) ?? 'Session';
+  const sort = useTableSort(`sessions ${course.id}`, course.sessions, SESSION_SORTS);
   const trained = course.people.filter((p) => p.cell.status === 'trained').length;
   const waiting = course.people.filter((p) => p.cell.status === 'to_place' || p.cell.status === 'absent');
   const undated = course.people.filter((p) => p.cell.status === 'undated');
@@ -98,14 +117,14 @@ function Course({ ctx, course, clashes, may, onEnroll, onAttend, onConvoke }: { 
             <caption className="sr-only">Sessions de {course.title}</caption>
             <thead>
               <tr>
-                <th scope="col">Session</th>
-                <th scope="col">Date et lieu</th>
-                <th scope="col">Places</th>
+                <SortTh by={sort} id="ref">Session</SortTh>
+                <SortTh by={sort} id="date">Date et lieu</SortTh>
+                <SortTh by={sort} id="seats">Places</SortTh>
                 <th scope="col">Gestes</th>
               </tr>
             </thead>
             <tbody>
-              {course.sessions.map((s) => {
+              {sort.rows.map((s) => {
                 const toNote = s.registrations.filter((r) => r.status === 'pending').length;
                 return (
                   <tr key={s.id} data-session={s.ref} data-cancelled={s.cancelled || undefined}>
@@ -207,6 +226,9 @@ export function TrainingTab({ ctx }: { ctx: ProjectContext }) {
   const [enrolling, setEnrolling] = useState<{ course: string; session: string } | null>(null);
   const [attending, setAttending] = useState<string | null>(null);
   const [convoking, setConvoking] = useState<string | null>(null);
+  const sorts = useMemo(() => peopleSorts(o?.courses ?? []), [o]);
+  const people = useMemo(() => (show === 'missing' ? (o?.people ?? NO_PEOPLE).filter((p) => p.missing > 0) : (o?.people ?? NO_PEOPLE)), [o, show]);
+  const sort = useTableSort(`training-people ${ctx.project.id}`, people, sorts);
   const config = state.config;
   if (!config || !o) {
     return (
@@ -224,7 +246,6 @@ export function TrainingTab({ ctx }: { ctx: ProjectContext }) {
   const writable = (typeKey: string) => itemWritable(ctx.project, def, typeKey);
   const may = { session: writable(config.sessions.typeKey) ? config.sessions.typeKey : null, register: writable(config.registrations.typeKey) };
   const courses = o.courses.filter((c) => !c.cancelled);
-  const people = show === 'missing' ? o.people.filter((p) => p.missing > 0) : o.people;
   const course = enrolling && o.courses.find((c) => c.id === enrolling.course);
   const session = attending && o.courses.flatMap((c) => c.sessions).find((s) => s.id === attending);
   const calling = convoking ? o.courses.flatMap((c) => c.sessions.map((s) => ({ course: c, session: s }))).find((x) => x.session.id === convoking) : undefined;
@@ -284,16 +305,16 @@ export function TrainingTab({ ctx }: { ctx: ProjectContext }) {
                       <caption className="sr-only">Où en est chaque personne pour chaque formation</caption>
                       <thead>
                         <tr>
-                          <th scope="col">Personne</th>
+                          <SortTh by={sort} id="person">Personne</SortTh>
                           {courses.map((c) => (
-                            <th scope="col" key={c.id}>
+                            <SortTh by={sort} id={`course ${c.id}`} key={c.id}>
                               {c.title}
-                            </th>
+                            </SortTh>
                           ))}
                         </tr>
                       </thead>
                       <tbody>
-                        {people.map((p) => (
+                        {sort.rows.map((p) => (
                           <tr key={p.person} data-person={p.person}>
                             <th scope="row">{p.person}</th>
                             {courses.map((c) => (

@@ -20,6 +20,8 @@
  * (`pvBlockingReserves`), la fenêtre de génération ne s'ouvre pas, un panneau d'alerte le dit et offre le procès-verbal de refus ou
  * d'ajournement (même fenêtre, phrase du refus en tête). La décision reste en texte libre, écrite par la personne (Q21).
  */
+import { stateOrder, type SortColumns } from '../../../core/domain/table-sort';
+import { SortTh, useTableSort } from '../../components/table-sort/TableSort';
 import { formatDayOf } from '../../components/dates';
 import { useMemo, useState, type ReactNode } from 'react';
 import type { ApiParams, ApiResult } from '../../../core/contracts/api';
@@ -252,9 +254,33 @@ function LinkedReserves({ counts }: { counts: { open: number; blocked: number } 
   );
 }
 
+/** Ce que compare chaque titre des campagnes (D-1544). */
+const campaignSorts = (def: MethodDefinition, config: QualityConfig, items: readonly Item[], links: readonly Link[], byId: ReadonlyMap<string, Item>): SortColumns<CampaignSummary> => {
+  const count = (key: 'passed' | 'failed' | 'todo' | 'cancelled') => ({ value: (c: CampaignSummary) => c.executions[key], first: -1 as const });
+  return {
+    ref: { value: (c) => c.ref },
+    state: { value: (c) => stateOrder(def, byId.get(c.id)?.typeKey ?? '', byId.get(c.id)?.state ?? null) },
+    end: { value: (c) => c.end },
+    passed: count('passed'),
+    failed: count('failed'),
+    todo: count('todo'),
+    cancelled: count('cancelled'),
+    anomalies: { value: (c) => c.anomalies.open, first: -1 },
+    reserves: {
+      value: (c) => {
+        const linked = linkedReserveCounts(def, config, items, c.id, links);
+        return c.reserves.open + c.reserves.blocked + linked.open + linked.blocked;
+      },
+      first: -1,
+    },
+  };
+};
+
 function CampaignsTable(p: { ctx: Pick<ProjectContext, 'openItem' | 'items'>; def: MethodDefinition; config: QualityConfig; links: readonly Link[]; overview: QualityOverview; byId: Map<string, Item>; pv: PvAction | null; onRun?: ((r: RunRequest) => void) | undefined }) {
   const { ctx, overview, byId, pv, onRun } = p;
-  const rows = useSliced()(overview.campaigns);
+  const sorts = useMemo(() => campaignSorts(p.def, p.config, ctx.items, p.links, byId), [p.def, p.config, ctx.items, p.links, byId]);
+  const sort = useTableSort(`campaigns ${ctx.items[0]?.projectId ?? ''}`, overview.campaigns, sorts);
+  const rows = useSliced()(sort.rows);
   if (overview.campaigns.length === 0) return <p className="muted">Aucune campagne visible.</p>;
   return (
     <div className="table-wrap">
@@ -262,15 +288,15 @@ function CampaignsTable(p: { ctx: Pick<ProjectContext, 'openItem' | 'items'>; de
         <caption className="sr-only">Campagnes de recette et leurs résultats</caption>
         <thead>
           <tr>
-            <th scope="col">Campagne</th>
-            <th scope="col">État</th>
-            <th scope="col">Fin</th>
-            <th scope="col">Réussis</th>
-            <th scope="col">En échec</th>
-            <th scope="col">À exécuter</th>
-            <th scope="col">Abandonnés</th>
-            <th scope="col">{overview.anomalyScope === 'tests' ? ANOMALIES_ALL_CAMPAIGNS : 'Anomalies ouvertes'}</th>
-            <th scope="col">Réserves ouvertes</th>
+            <SortTh by={sort} id="ref">Campagne</SortTh>
+            <SortTh by={sort} id="state">État</SortTh>
+            <SortTh by={sort} id="end">Fin</SortTh>
+            <SortTh by={sort} id="passed">Réussis</SortTh>
+            <SortTh by={sort} id="failed">En échec</SortTh>
+            <SortTh by={sort} id="todo">À exécuter</SortTh>
+            <SortTh by={sort} id="cancelled">Abandonnés</SortTh>
+            <SortTh by={sort} id="anomalies">{overview.anomalyScope === 'tests' ? ANOMALIES_ALL_CAMPAIGNS : 'Anomalies ouvertes'}</SortTh>
+            <SortTh by={sort} id="reserves">Réserves ouvertes</SortTh>
           </tr>
         </thead>
         <tbody>
@@ -320,8 +346,19 @@ function CampaignsTable(p: { ctx: Pick<ProjectContext, 'openItem' | 'items'>; de
   );
 }
 
+/** Ce que compare chaque titre des réserves (D-1544). État : ce qui bloque d'abord. */
+const RESERVE_ORDER: readonly ReserveStatus[] = ['blocked', 'open', 'lifted', 'cancelled'];
+const reserveSorts = (byId: ReadonlyMap<string, Item>): SortColumns<ReserveRow> => ({
+  ref: { value: (r) => r.ref },
+  status: { value: (r) => RESERVE_ORDER.indexOf(r.status) },
+  by: { value: (r) => r.createdBy },
+  from: { value: (r) => [r.campaignId, ...r.meetingIds, ...r.deliverableIds].flatMap((id) => (id ? (byId.get(id)?.ref ?? []) : [])) },
+});
+
 function ReservesTable({ ctx, rows, byId }: { ctx: Pick<ProjectContext, 'openItem'>; rows: ReserveRow[]; byId: Map<string, Item> }) {
-  const cut = useSliced()(rows);
+  const sorts = useMemo(() => reserveSorts(byId), [byId]);
+  const sort = useTableSort(`recette-reserves ${rows[0] ? (byId.get(rows[0].id)?.projectId ?? '') : ''}`, rows, sorts);
+  const cut = useSliced()(sort.rows);
   if (rows.length === 0) return <p className="muted">Aucune réserve visible.</p>;
   return (
     <div className="table-wrap">
@@ -329,10 +366,10 @@ function ReservesTable({ ctx, rows, byId }: { ctx: Pick<ProjectContext, 'openIte
         <caption className="sr-only">Réserves suivies jusqu’à leur levée</caption>
         <thead>
           <tr>
-            <th scope="col">Réserve</th>
-            <th scope="col">État</th>
-            <th scope="col">Saisie par</th>
-            <th scope="col">Origine</th>
+            <SortTh by={sort} id="ref">Réserve</SortTh>
+            <SortTh by={sort} id="status">État</SortTh>
+            <SortTh by={sort} id="by">Saisie par</SortTh>
+            <SortTh by={sort} id="from">Origine</SortTh>
           </tr>
         </thead>
         <tbody>
