@@ -2,7 +2,13 @@
 
 Ce qui change pour vous d’une version à l’autre de Project OS, la plus récente en premier. Votre version est rappelée en haut de cet onglet.
 
-## 0.10.14 — en préparation
+## 0.10.15 — en préparation
+
+### Installation
+
+- Un raccourci du Bureau que vous avez enlevé ne revient plus quand vous réinstallez Project OS par-dessus une version en place. Cela arrivait encore, rarement.
+
+## 0.10.14
 
 ### Planning et journée
 
