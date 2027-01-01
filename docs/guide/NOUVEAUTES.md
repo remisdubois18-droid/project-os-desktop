@@ -2,7 +2,14 @@
 
 Ce qui change pour vous d’une version à l’autre de Project OS, la plus récente en premier. Votre version est rappelée en haut de cet onglet.
 
-## 0.10.13 — en préparation
+## 0.10.14 — en préparation
+
+### Planning et journée
+
+- La pause d’une tâche interrompue se voit aussi dans la frise, le calendrier, le plan de l’équipe et le planning imprimé, par un pointillé. Passez la souris sur la barre pour lire ses dates.
+- Plan de l’équipe : une tâche interrompue d’un autre projet ne compte plus la personne comme occupée pendant la pause.
+
+## 0.10.13
 
 ### L’essentiel
 

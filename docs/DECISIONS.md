@@ -566,6 +566,7 @@ copier-coller au lieu de diffuser ; accès à ses projets depuis n'importe quel 
 | D-1555 | Une tâche peut être interrompue, puis reprise, sans être coupée en deux tâches | Fonction demandée par le propriétaire, forme choisie par la session, réversible. [détail](decisions/D-1555.md) |
 | D-1556 | Pour les calculs, une interruption est une période de jours fermés dans le calendrier de cette tâche seulement | Fonction demandée par le propriétaire, forme choisie par la session, réversible. [détail](decisions/D-1556.md) |
 | D-1557 | Une interruption part vers Microsoft Project et en revient | Fonction demandée par le propriétaire, forme choisie par la session, réversible. [détail](decisions/D-1557.md) |
+| D-1558 | L'interruption d'une tâche se voit partout où sa barre est dessinée | Fonction demandée par le propriétaire, forme choisie par la session, réversible. [détail](decisions/D-1558.md) |
 | D-1560 | Le journal de chantier se remplit sur un téléphone, photos comprises | Fonction demandée par le propriétaire, forme choisie par la session, réversible. [détail](decisions/D-1560.md) |
 | D-1561 | Les journées du téléphone complètent le journal sans rien écraser | Fonction demandée par le propriétaire, forme choisie par la session, réversible. [détail](decisions/D-1561.md) |
 | D-1565 | « Placer mes tâches » donne une heure aux tâches du jour qui n’en ont pas | Audit du 31/12, choix de la session, réversible. [détail](decisions/D-1565.md) |
