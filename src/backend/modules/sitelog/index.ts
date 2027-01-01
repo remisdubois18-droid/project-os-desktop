@@ -13,6 +13,8 @@ function createHandlers(ctx: ModuleContext): Handlers<keyof SitelogApi & string>
     'sitelog.exportSheet': (p) => svc().exportSheet(p),
     'sitelog.readNotes': (p) => svc().readNotes(p),
     'sitelog.importNotes': (p) => svc().importNotes(p),
+    'sitelog.twins': (p) => svc().twins(p.projectId),
+    'sitelog.keepTwins': (p) => svc().keepTwins(p),
   };
 }
 
