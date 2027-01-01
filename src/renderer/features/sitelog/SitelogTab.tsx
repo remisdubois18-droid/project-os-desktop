@@ -6,7 +6,7 @@ import { useMemo, useState } from 'react';
 import type { Item } from '../../../core/contracts/entities';
 import { toIsoDate } from '../../../core/domain/dates';
 import { findType } from '../../../core/domain/method-model';
-import { itemWritable } from '../../../core/domain/project-writable';
+import { itemRightNote, itemWritable } from '../../../core/domain/project-writable';
 import { formatAmount } from '../../../core/finance/format';
 import { resolveRaidConfig } from '../../../core/raid/config';
 import { crewCompanies, siteDayTitle, dayDoubts, daysToNote, incidentFollower, incidentNote, incidentTitle, inMonth, monthsOf, resolveSitelogConfig, siteDays, sitelogFigures, sitelogTotals, weatherText, type SiteDay, type SitelogConfig } from '../../../core/sitelog';
@@ -18,6 +18,7 @@ import { RegisterExportButton } from '../../components/print/RegisterExportButto
 import { MoreRow, useSliced } from '../../components/slice-row';
 import { SpaceCard } from '../../components/SpaceCard';
 import { plural } from '../../components/text';
+import { TwinCardsNotice } from '../../components/TwinCardsNotice';
 import { Button, EmptyState, FormField } from '../../components/ui';
 import { useProjectWorkday } from '../projects/views/use-project-calendars';
 import type { ProjectContext } from '../types';
@@ -241,6 +242,17 @@ export function SitelogTab({ ctx }: { ctx: ProjectContext }) {
         )}
         {days.length > 0 && <RegisterExportButton key={month} register="sitelog" project={ctx.project} month={month} />}
       </PageActions>
+      {writable && (
+        <TwinCardsNotice
+          module="sitelog"
+          project={ctx.project}
+          items={ctx.items}
+          nameOf={(i) => i.title}
+          lead={(n) => plural(n, 'journée est notée deux fois', 'journées sont notées deux fois')}
+          whyNot={(i) => itemRightNote(ctx.project, def, i.typeKey, 'delete')}
+          openItem={ctx.openItem}
+        />
+      )}
       {days.length === 0 ? (
         <EmptyState title="Aucune journée notée dans ce projet.">Notez chaque jour la météo, qui était là, ce qui a été livré et ce qui s’est mal passé.</EmptyState>
       ) : (
