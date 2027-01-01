@@ -24,6 +24,7 @@ import type { Item } from '../../../core/contracts/entities';
 import { deliverableMove } from '../../../core/deliverables/follow-up';
 import { toIsoDate } from '../../../core/domain/dates';
 import { findType, findWorkflow } from '../../../core/domain/method-model';
+import type { SortColumns } from '../../../core/domain/table-sort';
 import { itemWritable } from '../../../core/domain/project-writable';
 import { call } from '../../api/client';
 import { LateNote } from '../../components/overdue';
@@ -35,6 +36,7 @@ import { MoreHelp } from '../../components/MoreHelp';
 import { PageActions } from '../../components/page-actions';
 import { RegisterExportButton } from '../../components/print/RegisterExportButton';
 import { SpaceCard } from '../../components/SpaceCard';
+import { SortTh, useTableSort } from '../../components/table-sort/TableSort';
 import { plural } from '../../components/text';
 import { Badge, Button, EmptyState, ErrorBanner, FormField, Tabs } from '../../components/ui';
 import { useRunner } from '../../components/use-runner';
@@ -44,6 +46,22 @@ import { CheckDialog } from './CheckDialog';
 const PROOF_TONES: Record<ProofStatus, string> = { valid: 'success', soon: 'warning', expired: 'danger', awaited: 'info', later: 'info', replaced: 'neutral', dropped: 'neutral' };
 const COVER_TONES: Record<CoverStatus, string> = { covered: 'success', soon: 'warning', partial: 'warning', expired: 'danger', none: 'warning', dropped: 'neutral' };
 const CHECK_TONES: Record<CheckStatus, string> = { none: 'neutral', ok: 'success', soon: 'warning', late: 'late' };
+
+/** Ce que compare chaque titre (D-1543). Une situation se range par ce qu'elle demande : ce qui manque ou a pris fin d'abord. */
+const COVER_ORDER: readonly CoverStatus[] = ['expired', 'none', 'partial', 'soon', 'covered', 'dropped'];
+const PROOF_ORDER: readonly ProofStatus[] = ['expired', 'soon', 'awaited', 'later', 'valid', 'replaced', 'dropped'];
+/** Sans limite : après toutes les dates. */
+const NO_END = '9999-12-31';
+const REQUIREMENT_SORTS: SortColumns<RequirementRow> = {
+  ref: { value: (r) => r.ref },
+  cover: { value: (r) => [COVER_ORDER.indexOf(r.cover), r.until ?? NO_END] },
+  check: { value: (r) => (r.check === 'none' ? null : r.nextCheck) },
+};
+const PROOF_SORTS: SortColumns<ProofRow> = {
+  ref: { value: (p) => p.ref },
+  end: { value: (p) => p.end ?? (p.status === 'awaited' ? null : NO_END) },
+  status: { value: (p) => PROOF_ORDER.indexOf(p.status) },
+};
 
 const daysText = (n: number) => (n === 0 ? 'dernier jour' : `encore ${plural(n, 'jour', 'jours')}`);
 const needsWork = (r: RequirementRow) => r.cover !== 'dropped' && (r.cover !== 'covered' || r.check === 'soon' || r.check === 'late');
@@ -72,6 +90,7 @@ function Requirements({ ctx, rows, config, items, onCheck }: { ctx: ProjectConte
   const req = config.requirements!;
   const checks = !!(req.nextCheckField || req.lastCheckField);
   const provable = config.proofs.filter((p) => p.requirementField && itemWritable(ctx.project, def, p.typeKey));
+  const sort = useTableSort(`requirements ${ctx.project.id}`, rows, REQUIREMENT_SORTS);
   const mayCheck = checks && itemWritable(ctx.project, def, req.typeKey);
   return (
     <div className="table-wrap">
@@ -79,14 +98,14 @@ function Requirements({ ctx, rows, config, items, onCheck }: { ctx: ProjectConte
         <caption className="sr-only">Exigences du projet</caption>
         <thead>
           <tr>
-            <th scope="col">Exigence</th>
-            <th scope="col">Preuve valable</th>
-            {checks && <th scope="col">Contrôle</th>}
+            <SortTh by={sort} id="ref">Exigence</SortTh>
+            <SortTh by={sort} id="cover">Preuve valable</SortTh>
+            {checks && <SortTh by={sort} id="check">Contrôle</SortTh>}
             {(provable.length > 0 || mayCheck) && <th scope="col">Gestes</th>}
           </tr>
         </thead>
         <tbody>
-          {rows.map((r) => (
+          {sort.rows.map((r) => (
             <tr key={r.id} data-requirement={r.ref} data-cover={r.cover}>
               <td>
                 <ItemLink ctx={ctx} row={r} />
@@ -156,6 +175,7 @@ function Proofs({ ctx, rows, config, items, today }: { ctx: ProjectContext; rows
   const def = ctx.method.definition;
   const { run, error, busy } = useRunner({ once: true });
   const writable = config.proofs.some((p) => itemWritable(ctx.project, def, p.typeKey));
+  const sort = useTableSort(`proofs ${ctx.project.id}`, rows, PROOF_SORTS);
   const refs = (ids: readonly string[]) => ids.flatMap((id) => items.get(id)?.ref ?? []).join(', ');
   const accept = (p: ProofRow) => {
     const item = items.get(p.id);
@@ -186,14 +206,14 @@ function Proofs({ ctx, rows, config, items, today }: { ctx: ProjectContext; rows
           <caption className="sr-only">Preuves du projet</caption>
           <thead>
             <tr>
-              <th scope="col">Preuve</th>
-              <th scope="col">Validité</th>
-              <th scope="col">Situation</th>
+              <SortTh by={sort} id="ref">Preuve</SortTh>
+              <SortTh by={sort} id="end">Validité</SortTh>
+              <SortTh by={sort} id="status">Situation</SortTh>
               {writable && <th scope="col">Gestes</th>}
             </tr>
           </thead>
           <tbody>
-            {rows.map((p) => {
+            {sort.rows.map((p) => {
               const item = items.get(p.id);
               const renewal = item && !p.successor && !p.renewal && (p.status === 'soon' || p.status === 'expired' || (p.status === 'valid' && p.end)) ? renewalPreset(def, config, item, today, (id) => items.get(id)?.deletedAt === null) : null;
               return (

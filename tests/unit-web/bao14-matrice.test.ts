@@ -27,7 +27,7 @@ describe('matrice à l’écran', () => {
     const summary = matrixSummary(traceabilityMatrix(def, config, items));
     expect(summary).toBe('2 exigences ; 1 exigence sans cas de test ; 1 cas de test sans exigence.');
     expect(html).toContain(`<caption class="sr-only">Matrice de traçabilité : ${summary}</caption>`);
-    expect(html.match(/<th scope="col">/g)).toHaveLength(6);
+    expect(html.match(/<th scope="col"[ >]/g)).toHaveLength(6);
     expect(html).toMatch(/scope="rowgroup" rowspan="2"/i);
     expect(html.match(/<th scope="row">/g)).toHaveLength(2);
   });

@@ -14,6 +14,7 @@ import { formatDateFr, toIsoDate } from '../../../core/domain/dates';
 import { findType, findWorkflow } from '../../../core/domain/method-model';
 import { typesWritable } from '../../../core/domain/project-writable';
 import { hasSampleOptions } from '../../../core/domain/sample-options';
+import { stateOrder, type SortColumns } from '../../../core/domain/table-sort';
 import { calendarFor } from '../../../core/domain/workcal-resolve';
 import { calendarsForProject } from '../../../core/domain/workcal-lent';
 import { CREDIT_LABEL, payableInvoiceTypes, paymentMention, piecesWithoutReadableContract, resolveProcurementConfig } from '../../../core/procurement';
@@ -22,6 +23,7 @@ import { useQuery } from '../../api/hooks';
 import { call } from '../../api/client';
 import { RegisterExportButton } from '../../components/print/RegisterExportButton';
 import { MoreCards, MoreItem, MoreRow, useSliced } from '../../components/slice-row';
+import { SortTh, useTableSort } from '../../components/table-sort/TableSort';
 import { plural } from '../../components/text';
 import { Button, EmptyState, ErrorBanner, Spinner } from '../../components/ui';
 import { MethodUpdateNote } from '../projects/MethodUpdateNote';
@@ -90,6 +92,17 @@ function sampleProcedure(def: ProjectContext['method']['definition'], c: Procure
   return field !== undefined && hasSampleOptions(field);
 }
 
+type PieceLine = Pick<ProcurementPieceRow, 'id' | 'ref' | 'title' | 'typeKey' | 'state' | 'amount' | 'excluded'> & { nature: string; note: string };
+/** Ce que compare chaque titre des pièces d'un marché (D-1543). */
+const pieceSorts = (def: ProjectContext['method']['definition']): SortColumns<PieceLine> => ({
+  ref: { value: (r) => r.ref },
+  nature: { value: (r) => r.nature },
+  title: { value: (r) => r.title },
+  state: { value: (r) => stateOrder(def, r.typeKey, r.state) },
+  amount: { value: (r) => r.amount, first: -1 },
+  note: { value: (r) => r.note },
+});
+
 export function ContractCard({ c, s, ctx, writable, notice }: { c: ProcurementContractRow; s: ProcurementSummary; ctx: ProjectContext; writable: boolean; notice: string | null }) {
   const how = (k: string) => c.explanations.find((e) => e.key === k);
   const amendments = s.amendments.filter((a) => a.contractId === c.id);
@@ -101,7 +114,10 @@ export function ContractCard({ c, s, ctx, writable, notice }: { c: ProcurementCo
   const pieceNote = (p: (typeof pieces)[number]) =>
     [p.pending ? 'Pas encore passée' : '', p.withoutOrder ? 'Sans commande liée' : p.followed === false ? 'Non suivi d’une commande' : '', paymentMention(p, payable) ?? ''].filter(Boolean).join(' · ');
   const cut = useSliced();
-  const rows = cut([...amendments.map((a) => ({ ...a, nature: 'Avenant', note: a.pending ? 'Pas encore signé' : '' })), ...pieces.map((p) => ({ ...p, nature: natureOf(p), note: pieceNote(p) }))], 'pieces');
+  const all: PieceLine[] = [...amendments.map((a) => ({ ...a, nature: 'Avenant', note: a.pending ? 'Pas encore signé' : '' })), ...pieces.map((p) => ({ ...p, nature: natureOf(p), note: pieceNote(p) }))];
+  const sorts = useMemo(() => pieceSorts(def), [def]);
+  const sort = useTableSort(`market-pieces ${c.id}`, all, sorts);
+  const rows = cut(sort.rows, 'pieces');
   const flags = cut(alerts, 'alertes');
   return (
     <section className={`finance-block procurement-contract ${alerts.some((a) => a.level === 'danger') ? 'finance-block-danger' : ''}`} data-procurement="marche" data-item-ref={c.ref} aria-labelledby={`procurement-${c.id}`}>
@@ -175,14 +191,14 @@ export function ContractCard({ c, s, ctx, writable, notice }: { c: ProcurementCo
           <table aria-label="Pièces du marché" className="table" data-procurement="pieces-marche">
             <thead>
               <tr>
-                <th scope="col">Réf.</th>
-                <th scope="col">Nature</th>
-                <th scope="col">Objet</th>
-                <th scope="col">Statut</th>
-                <th scope="col" className="finance-num">
+                <SortTh by={sort} id="ref">Réf.</SortTh>
+                <SortTh by={sort} id="nature">Nature</SortTh>
+                <SortTh by={sort} id="title">Objet</SortTh>
+                <SortTh by={sort} id="state">Statut</SortTh>
+                <SortTh by={sort} id="amount" className="finance-num">
                   Montant
-                </th>
-                <th scope="col">Remarque</th>
+                </SortTh>
+                <SortTh by={sort} id="note">Remarque</SortTh>
               </tr>
             </thead>
             <tbody>
