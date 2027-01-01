@@ -2,9 +2,11 @@
  * Virements entre lignes, réserve et courbe des dépenses de l'onglet « Budget » (D-571, UC-18). Calculs : `computeTransfers`,
  * `computeBudget` et `computeBudgetCurve` (noyau) ; un virement se valide par son statut.
  */
+import type { SortColumns } from '../../../core/domain/table-sort';
+import { SortTh, useTableSort } from '../../components/table-sort/TableSort';
 import { trackedEnvelope, vatOf } from '../../../core/vat';
 import { useMemo } from 'react';
-import type { BudgetSummary, BudgetTransferStatus } from '../../../core/contracts/api/finance';
+import type { BudgetSummary, BudgetTransfer, BudgetTransferStatus } from '../../../core/contracts/api/finance';
 import { findWorkflow } from '../../../core/domain/method-model';
 import { computeBudgetCurve, type BudgetCurve } from '../../../core/finance/budget-curve';
 import { BUDGET_TRANSFER_STATUS_LABELS } from '../../../core/finance/budget-export';
@@ -21,6 +23,18 @@ import type { ProjectContext } from '../types';
 
 const TONES: Record<BudgetTransferStatus, string> = { pending: 'neutral', counted: 'success', refused: 'neutral', invalid: 'danger' };
 
+const NO_ROWS: readonly BudgetTransfer[] = [];
+/** Ce que compare chaque titre (D-1544). Prise en compte : ce qui est impossible à compter, puis ce qui attend. */
+const STATUS_ORDER: readonly BudgetTransferStatus[] = ['invalid', 'pending', 'counted', 'refused'];
+const SORTS: SortColumns<BudgetTransfer> = {
+  ref: { value: (t) => t.ref },
+  title: { value: (t) => t.title },
+  amount: { value: (t) => t.amount, first: -1 },
+  from: { value: (t) => t.from?.ref },
+  to: { value: (t) => t.to?.ref },
+  status: { value: (t) => STATUS_ORDER.indexOf(t.status) },
+};
+
 /** « Virer un montant » : proposé dès que deux lignes ont un prévu. */
 export function BudgetTransferButton({ ctx, summary }: { ctx: ProjectContext; summary: BudgetSummary }) {
   const t = summary.transfers;
@@ -29,7 +43,8 @@ export function BudgetTransferButton({ ctx, summary }: { ctx: ProjectContext; su
 }
 
 export function BudgetTransfersSection({ ctx, summary, writable }: { ctx: ProjectContext; summary: BudgetSummary; writable: boolean }) {
-  const rows = summary.transfers?.rows ?? [];
+  const rows = summary.transfers?.rows ?? NO_ROWS;
+  const sort = useTableSort(`transfers ${ctx.project.id}`, rows, SORTS);
   if (rows.length === 0) return null;
   const items = new Map(ctx.items.map((i) => [i.id, i]));
   const lineCell = (l: { id: string; ref: string; title: string } | null) =>
@@ -47,17 +62,17 @@ export function BudgetTransfersSection({ ctx, summary, writable }: { ctx: Projec
         <table aria-label="Virements entre lignes" className="table">
           <thead>
             <tr>
-              <th scope="col">Réf.</th>
-              <th scope="col">Motif</th>
-              <th scope="col" className="finance-num">Montant</th>
-              <th scope="col">De</th>
-              <th scope="col">Vers</th>
-              <th scope="col">Prise en compte</th>
+              <SortTh by={sort} id="ref">Réf.</SortTh>
+              <SortTh by={sort} id="title">Motif</SortTh>
+              <SortTh by={sort} id="amount" className="finance-num">Montant</SortTh>
+              <SortTh by={sort} id="from">De</SortTh>
+              <SortTh by={sort} id="to">Vers</SortTh>
+              <SortTh by={sort} id="status">Prise en compte</SortTh>
               {writable && <th scope="col">Gestes</th>}
             </tr>
           </thead>
           <tbody>
-            {rows.map((t) => {
+            {sort.rows.map((t) => {
               const item = items.get(t.id);
               return (
                 <tr key={t.id} data-item-ref={t.ref} data-transfer={t.status}>

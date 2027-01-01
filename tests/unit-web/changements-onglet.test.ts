@@ -93,7 +93,7 @@ describe('onglet Changements', () => {
   it('lecture des liens en échec : dite par le bandeau et par le report, pas de colonne « Éléments concernés »', () => {
     linksError = { message: 'Fichier verrouillé.' };
     const html = render(withBlock(BLOCK));
-    expect(html).not.toContain('<th scope="col">Éléments concernés</th>');
+    expect(html).not.toMatch(/<th scope="col"[^>]*>(<button[^>]*>)?Éléments concernés/);
     expect(html).toContain('Fichier verrouillé.');
     expect(html).toContain('Les éléments concernés ou les traces des reports n’ont pas pu être lus : le report n’est pas offert.');
     linksError = null;

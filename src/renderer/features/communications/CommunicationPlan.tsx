@@ -8,6 +8,8 @@
  * communication trouvée dans la liste de l'onglet (`onOpen`). Une communication renommée, archivée ou en double est signalée,
  * jamais devinée. L'application n'envoie rien.
  */
+import { stateOrder, type SortColumns } from '../../../core/domain/table-sort';
+import { SortTh, useTableSort } from '../../components/table-sort/TableSort';
 import { MoreHelp } from '../../components/MoreHelp';
 import { useMemo, useState } from 'react';
 import type { ChangeNotice } from '../../../core/contracts/entities';
@@ -157,6 +159,17 @@ function NewLineDialog({
   );
 }
 
+const NO_ROWS: readonly PlanRow[] = [];
+/** Ce que compare chaque titre (D-1544). */
+const planSorts = (def: ProjectContext['method']['definition'], typeKey: string): SortColumns<PlanRow> => ({
+  ref: { value: (r) => r.ref },
+  title: { value: (r) => r.title },
+  audience: { value: (r) => (r.audience.status === 'found' ? r.audience.title : null) },
+  due: { value: (r) => r.due },
+  communication: { value: (r) => (r.communication.status === 'none' ? null : r.communication.title) },
+  state: { value: (r) => stateOrder(def, typeKey, r.state) },
+});
+
 export function CommunicationPlanView({ ctx, config, onOpen }: { ctx: ProjectContext; config: StakeholdersConfig; onOpen: (title: string) => void }) {
   const projectId = ctx.project.id;
   const def = ctx.method.definition;
@@ -167,6 +180,8 @@ export function CommunicationPlanView({ ctx, config, onOpen }: { ctx: ProjectCon
   const communications = useMemo<PlanCommunication[] | null>(() => (q.data ? q.data.map((c) => ({ id: c.id, title: c.title, archived: c.archived })) : null), [q.data]);
   const today = toIsoDate(new Date());
   const plan = useMemo(() => computeCommunicationPlan(def, config, ctx.items, communications, today), [def, config, ctx.items, communications, today]);
+  const sorts = useMemo(() => planSorts(def, plan?.typeKey ?? ''), [def, plan?.typeKey]);
+  const sort = useTableSort(`comm-plan ${projectId}`, plan?.rows ?? NO_ROWS, sorts);
   if (!plan) return null;
   // Tant que les communications ne sont pas lues, rien n'est affirmé sur elles (ni « introuvable », ni « non lue »).
   if (q.loading && q.data === undefined) return <Spinner />;
@@ -210,16 +225,16 @@ export function CommunicationPlanView({ ctx, config, onOpen }: { ctx: ProjectCon
           <table aria-label="Plan de communication" className="table comm-plan-table">
             <thead>
               <tr>
-                <th scope="col">Réf.</th>
-                <th scope="col">{type.titleLabel || 'Titre'}</th>
-                <th scope="col">{plan.audienceLabel}</th>
-                <th scope="col">{plan.dueLabel}</th>
-                {plan.communicationLabel && <th scope="col">{plan.communicationLabel}</th>}
-                <th scope="col">Statut</th>
+                <SortTh by={sort} id="ref">Réf.</SortTh>
+                <SortTh by={sort} id="title">{type.titleLabel || 'Titre'}</SortTh>
+                <SortTh by={sort} id="audience">{plan.audienceLabel}</SortTh>
+                <SortTh by={sort} id="due">{plan.dueLabel}</SortTh>
+                {plan.communicationLabel && <SortTh by={sort} id="communication">{plan.communicationLabel}</SortTh>}
+                <SortTh by={sort} id="state">Statut</SortTh>
               </tr>
             </thead>
             <tbody>
-              {plan.rows.map((r) => (
+              {sort.rows.map((r) => (
                 <tr key={r.id} data-item-ref={r.ref} data-late={r.late ? 'true' : 'false'}>
                   <td className="ref">{r.ref}</td>
                   <td>

@@ -5,6 +5,8 @@
  * libellé, son effectif et la liste de ses parties prenantes (boutons vers la fiche). Une partie prenante sans influence ou
  * sans intérêt est listée à part, avec la raison.
  */
+import { stateOrder, type SortColumns } from '../../../core/domain/table-sort';
+import { SortTh, useTableSort } from '../../components/table-sort/TableSort';
 import { MoreHelp } from '../../components/MoreHelp';
 import { useMemo, useState } from 'react';
 import { findWorkflow } from '../../../core/domain/method-model';
@@ -106,8 +108,25 @@ function MapGrid({ reg, rowsById, ctx }: { reg: StakeholderRegister; rowsById: M
   );
 }
 
+/** Ce que compare chaque titre (D-1544) : influence et intérêt, le plus fort d'abord, dans l'ordre de la carte. */
+const registerSorts = (def: ProjectContext['method']['definition'], reg: StakeholderRegister): SortColumns<StakeholderRow> => {
+  const { influences, interests } = reg.map;
+  const level = (at: number) => (at < 0 ? null : at);
+  return {
+    ref: { value: (r) => r.ref },
+    title: { value: (r) => r.title },
+    person: { value: (r) => r.person },
+    influence: { value: (r) => level([...influences].reverse().findIndex((o) => o.key === r.influence?.key)), first: -1 },
+    interest: { value: (r) => level(interests.findIndex((o) => o.key === r.interest?.key)), first: -1 },
+    state: { value: (r) => stateOrder(def, reg.typeKey, r.state) },
+  };
+};
+
 function Register({ reg, ctx }: { reg: StakeholderRegister; ctx: ProjectContext }) {
-  const workflow = findWorkflow(ctx.method.definition, reg.typeKey);
+  const def = ctx.method.definition;
+  const workflow = findWorkflow(def, reg.typeKey);
+  const sorts = useMemo(() => registerSorts(def, reg), [def, reg]);
+  const sort = useTableSort(`stakeholders ${ctx.project.id} ${reg.typeKey}`, reg.rows, sorts);
   return (
     <section className="stk-block" aria-labelledby="stk-register-title" data-stk="registre">
       <h2 id="stk-register-title">Registre ({reg.rows.length})</h2>
@@ -123,17 +142,17 @@ function Register({ reg, ctx }: { reg: StakeholderRegister; ctx: ProjectContext 
           <table aria-label="Registre des parties prenantes" className="table stk-register">
             <thead>
               <tr>
-                <th scope="col">Réf.</th>
-                <th scope="col">Nom</th>
-                {reg.personLabel && <th scope="col">{reg.personLabel}</th>}
-                <th scope="col">{reg.map.influenceLabel}</th>
-                <th scope="col">{reg.map.interestLabel}</th>
+                <SortTh by={sort} id="ref">Réf.</SortTh>
+                <SortTh by={sort} id="title">Nom</SortTh>
+                {reg.personLabel && <SortTh by={sort} id="person">{reg.personLabel}</SortTh>}
+                <SortTh by={sort} id="influence">{reg.map.influenceLabel}</SortTh>
+                <SortTh by={sort} id="interest">{reg.map.interestLabel}</SortTh>
                 {reg.expectationsLabel && <th scope="col">{reg.expectationsLabel}</th>}
-                <th scope="col">Statut</th>
+                <SortTh by={sort} id="state">Statut</SortTh>
               </tr>
             </thead>
             <tbody>
-              {reg.rows.map((r) => (
+              {sort.rows.map((r) => (
                 <tr key={r.id} data-item-ref={r.ref}>
                   <td className="ref">{r.ref}</td>
                   <td>

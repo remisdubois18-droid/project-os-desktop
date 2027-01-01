@@ -4,7 +4,9 @@
  * « Supprimer définitivement » (une ligne, `trash.purge`) et « Vider la corbeille » (les objets affichés du projet, `trash.purge`) demandent une
  * confirmation qui dit ce qui est effacé et que le geste ne se défait pas.
  */
-import { useEffect, useRef, useState } from 'react';
+import { sortRows, type SortColumns } from '../../../core/domain/table-sort';
+import { SortTh, useTableSort } from '../../components/table-sort/TableSort';
+import { useEffect, useMemo, useRef, useState } from 'react';
 import type { Item, Project } from '../../../core/contracts/entities';
 import type { ProjectCopyState } from '../../../core/contracts/project-copy';
 import type { MethodDefinition } from '../../../core/contracts/method';
@@ -44,6 +46,16 @@ import { ErasedCopiesNotice } from '../../components/erased-copies';
 import { hasTeamRight } from '../../../core/domain/project-writable';
 import { ELEMENT_RUBRICS } from '../../../core/team/rights/rubrics';
 
+/** Ligne de la corbeille : un élément, ou un point, un sondage, une pièce jointe. */
+type TrashLine = { item: Item; other?: undefined } | { item?: undefined; other: TrashEntry };
+const NO_LINES: readonly TrashLine[] = [];
+/** Ce que compare chaque titre (D-1544). */
+const trashSorts = (typeLabel: (projectId: string, typeKey: string) => string): SortColumns<TrashLine> => ({
+  name: { value: (l) => (l.item ? l.item.ref : (l.other.ref ?? l.other.title)) },
+  type: { value: (l) => (l.item ? typeLabel(l.item.projectId, l.item.typeKey) : l.other.typeLabel) },
+  deleted: { value: (l) => (l.item ? (l.item.deletedAt ?? l.item.updatedAt) : l.other.deletedAt), first: -1 },
+});
+
 /** Tableau (présentation seule, rendu statique testé) : une table par projet, une ligne par élément supprimé. */
 export function TrashTable({
   groups,
@@ -70,6 +82,9 @@ export function TrashTable({
   /** Vidage de la corbeille d'un projet (D-326) ; absent : aucun bouton. */
   onEmpty?: ((group: TrashGroup) => void) | undefined;
 }) {
+  const sorts = useMemo(() => trashSorts(typeLabel), [typeLabel]);
+  // Un seul tri pour tous les projets montrés ; chaque projet garde son tableau.
+  const sort = useTableSort('trash', NO_LINES, sorts);
   const total = groups.reduce((n, g) => n + groupCount(g), 0);
   /** Restaurer demande la Suppression sur une rubrique au moins ; effacer pour de bon, sur toutes (D-535). */
   const mayRestore = (p: Project) => ELEMENT_RUBRICS.some((r) => hasTeamRight(p, r, 'delete'));
@@ -103,6 +118,23 @@ export function TrashTable({
                   </button>
                 </>
               );
+            const otherRow = (o: TrashEntry) => (
+                <tr key={`${o.kind}:${o.id}`} data-trash-kind={o.kind} data-trash-id={o.id}>
+                  <td>{o.title}</td>
+                  <td>{o.typeLabel}</td>
+                  <td>
+                    le {formatDateTime(o.deletedAt)} par {o.deletedBy}
+                  </td>
+                  <td className="trash-action">
+                    {onRestoreOther && (
+                      <Button size="sm" variant="secondary" disabled={blocked !== null || busyId !== null} aria-label={`Restaurer ${o.title}`} onClick={() => onRestoreOther(o, g.project)}>
+                        {busyId === o.id ? 'Restauration…' : 'Restaurer'}
+                      </Button>
+                    )}
+                    {purgeButton({ kind: o.kind, id: o.id }, o.title)}
+                  </td>
+                </tr>
+            );
             return (
               <section key={g.project.id} className="trash-group" aria-label={scope === 'all' ? `Projet ${g.project.name}` : 'Éléments supprimés'}>
                 {scope === 'all' && <h3 className="trash-project">{g.project.name}</h3>}
@@ -117,14 +149,15 @@ export function TrashTable({
                   <table aria-label={`Éléments supprimés du projet ${g.project.name}`} className="trash-table">
                     <thead>
                       <tr>
-                        <th scope="col">Élément</th>
-                        <th scope="col">Type</th>
-                        <th scope="col">Supprimé</th>
+                        <SortTh by={sort} id="name">Élément</SortTh>
+                        <SortTh by={sort} id="type">Type</SortTh>
+                        <SortTh by={sort} id="deleted">Supprimé</SortTh>
                         <th scope="col">Action</th>
                       </tr>
                     </thead>
                     <tbody>
-                      {g.items.map((i) => {
+                      {sortRows([...g.items.map((item): TrashLine => ({ item })), ...(g.others ?? []).map((other): TrashLine => ({ other }))], sort.sorts, sort.columns).map(({ item: i, other: o }) => {
+                        if (!i) return otherRow(o);
                         const reason = blocked;
                         const reasonId = `trash-reason-${i.id}`;
                         return (
@@ -161,23 +194,6 @@ export function TrashTable({
                           </tr>
                         );
                       })}
-                      {(g.others ?? []).map((o) => (
-                        <tr key={`${o.kind}:${o.id}`} data-trash-kind={o.kind} data-trash-id={o.id}>
-                          <td>{o.title}</td>
-                          <td>{o.typeLabel}</td>
-                          <td>
-                            le {formatDateTime(o.deletedAt)} par {o.deletedBy}
-                          </td>
-                          <td className="trash-action">
-                            {onRestoreOther && (
-                              <Button size="sm" variant="secondary" disabled={blocked !== null || busyId !== null} aria-label={`Restaurer ${o.title}`} onClick={() => onRestoreOther(o, g.project)}>
-                                {busyId === o.id ? 'Restauration…' : 'Restaurer'}
-                              </Button>
-                            )}
-                            {purgeButton({ kind: o.kind, id: o.id }, o.title)}
-                          </td>
-                        </tr>
-                      ))}
                     </tbody>
                   </table>
                 </div>

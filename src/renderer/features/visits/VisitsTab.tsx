@@ -11,6 +11,7 @@ import { toIsoDate } from '../../../core/domain/dates';
 import { fileLinkId, fileLinkName } from '../../../core/domain/link-fields';
 import { findType, findWorkflow } from '../../../core/domain/method-model';
 import { itemRightNote, itemWritable } from '../../../core/domain/project-writable';
+import type { SortColumns } from '../../../core/domain/table-sort';
 import { CHAIN_LINK_KIND } from '../../../core/raid/treatments';
 import { gridWords, readGrid, groupReserves, isPending, RESERVE_STATUS_TONES, RESERVE_STATUS_WORDS, resolveVisitsConfig, visitReport, visitsFigures, visitsOverview, type ReserveGrouping, type ReserveLine, type VisitLine, type VisitsConfig, type VisitsOverview } from '../../../core/visits';
 import { call } from '../../api/client';
@@ -27,6 +28,7 @@ import { PageActions } from '../../components/page-actions';
 import { RegisterExportButton } from '../../components/print/RegisterExportButton';
 import { MoreCards, MoreRow, useSliced } from '../../components/slice-row';
 import { SpaceCard } from '../../components/SpaceCard';
+import { SortTh, useTableSort } from '../../components/table-sort/TableSort';
 import { plural } from '../../components/text';
 import { TwinCardsNotice } from '../../components/TwinCardsNotice';
 import { Badge, Button, EmptyState, ErrorBanner, FormField, Tabs } from '../../components/ui';
@@ -43,6 +45,23 @@ import { VisitReportButton } from './VisitReportButton';
 const VISIT_TONES: Record<VisitLine['status'], string> = { planned: 'info', done: 'success', dropped: 'neutral' };
 /** Photos montrées dans une ligne ; les autres sont dans la fiche. */
 const THUMBS = 3;
+/** Ce que compare chaque titre (D-1543). Situation : ce qui bloque d'abord. Rangées par entreprise, lieu ou visite, les réserves se trient dans chaque groupe. */
+const RESERVE_ORDER: readonly ReserveLine['status'][] = ['blocked', 'open', 'lifted', 'cancelled'];
+const RESERVE_SORTS: SortColumns<ReserveLine> = {
+  ref: { value: (x) => x.ref },
+  who: { value: (x) => (x.company ? [x.company, x.owner ?? ''] : x.owner) },
+  place: { value: (x) => x.place ?? (x.spot && x.planId ? `Sur le plan, page ${x.spot.page}` : null) },
+  due: { value: (x) => x.due },
+  status: { value: (x) => [RESERVE_ORDER.indexOf(x.status), x.lifted ?? ''] },
+};
+const VISIT_ORDER: readonly VisitLine['status'][] = ['planned', 'done', 'dropped'];
+const VISIT_SORTS: SortColumns<VisitLine> = {
+  ref: { value: (v) => v.ref },
+  date: { value: (v) => v.date },
+  place: { value: (v) => v.place },
+  reserves: { value: (v) => [v.reserveIds.length, v.open], first: -1 },
+  status: { value: (v) => [VISIT_ORDER.indexOf(v.status), v.stateLabel ?? ''] },
+};
 type Show = 'pending' | 'late' | 'all';
 
 function useOverview(ctx: ProjectContext) {
@@ -89,7 +108,8 @@ function Reserves({ ctx, rows, config, overview, by, today, onAsk }: { ctx: Proj
   const writable = itemWritable(ctx.project, def, r.typeKey);
   const lifted = findWorkflow(def, r.typeKey)?.states.find((s) => s.category === 'done');
   const reserved = findWorkflow(def, r.typeKey)?.transitions?.some((t) => t.roles?.length || t.otherPerson);
-  const groups = groupReserves(rows, by, overview.visits);
+  const sort = useTableSort(`reserves ${ctx.project.id}`, rows, RESERVE_SORTS);
+  const groups = groupReserves(sort.rows, by, overview.visits);
   // Une seule limite pour tout le tableau : une limite par groupe laisserait passer des centaines de petits groupes.
   const cut = useSliced()(groups.flatMap((g) => g.rows), by);
   let room = cut.shown.length;
@@ -115,11 +135,11 @@ function Reserves({ ctx, rows, config, overview, by, today, onAsk }: { ctx: Proj
         <caption className="sr-only">Réserves du projet</caption>
         <thead>
           <tr>
-            <th scope="col">Réserve</th>
-            <th scope="col">Qui la lève</th>
-            <th scope="col">Où</th>
-            <th scope="col">Pour le</th>
-            <th scope="col">Situation</th>
+            <SortTh by={sort} id="ref">Réserve</SortTh>
+            <SortTh by={sort} id="who">Qui la lève</SortTh>
+            <SortTh by={sort} id="place">Où</SortTh>
+            <SortTh by={sort} id="due">Pour le</SortTh>
+            <SortTh by={sort} id="status">Situation</SortTh>
             {(writable || r.planField) && <th scope="col">Gestes</th>}
           </tr>
         </thead>
@@ -223,7 +243,8 @@ function Visits({ ctx, config, overview, onAsk }: { ctx: ProjectContext; config:
   const def = ctx.method.definition;
   const r = config.reserves;
   const addable = !!r.visitField && itemWritable(ctx.project, def, r.typeKey);
-  const rows = useSliced()(overview.visits);
+  const sort = useTableSort(`visits ${ctx.project.id}`, overview.visits, VISIT_SORTS);
+  const rows = useSliced()(sort.rows);
   const items = useMemo(() => new Map(ctx.items.map((i) => [i.id, i])), [ctx.items]);
   const writable = itemWritable(ctx.project, def, config.visits!.typeKey);
   const gridField = gridFieldOf(def, config);
@@ -253,11 +274,11 @@ function Visits({ ctx, config, overview, onAsk }: { ctx: ProjectContext; config:
         <caption className="sr-only">Visites du projet</caption>
         <thead>
           <tr>
-            <th scope="col">Visite</th>
-            <th scope="col">Date</th>
-            <th scope="col">Lieu</th>
-            <th scope="col">Réserves vues</th>
-            <th scope="col">Situation</th>
+            <SortTh by={sort} id="ref">Visite</SortTh>
+            <SortTh by={sort} id="date">Date</SortTh>
+            <SortTh by={sort} id="place">Lieu</SortTh>
+            <SortTh by={sort} id="reserves">Réserves vues</SortTh>
+            <SortTh by={sort} id="status">Situation</SortTh>
             <th scope="col">Gestes</th>
           </tr>
         </thead>

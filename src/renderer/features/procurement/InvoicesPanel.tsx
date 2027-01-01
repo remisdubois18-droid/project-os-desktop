@@ -6,6 +6,7 @@
 import { vatOf } from '../../../core/vat';
 import { findType } from '../../../core/domain/method-model';
 import { Fragment, useState } from 'react';
+import { stateOrder, type SortColumns } from '../../../core/domain/table-sort';
 import type { ProcurementConfig, ProcurementInvoiceFollowUp, ProcurementPieceRow, ProcurementSummary } from '../../../core/contracts/api/procurement';
 import { formatDateFr, toIsoDate } from '../../../core/domain/dates';
 import { findWorkflow } from '../../../core/domain/method-model';
@@ -20,6 +21,7 @@ import { useLateCount } from '../../components/late-days';
 import { RegisterExportButton } from '../../components/print/RegisterExportButton';
 import { PageActions } from '../../components/page-actions';
 import { TransitionButtons } from '../../components/TransitionButtons';
+import { SortTh, useTableSort } from '../../components/table-sort/TableSort';
 import { Badge, Button, EmptyState, ErrorBanner, FormField } from '../../components/ui';
 import { StateBadge } from '../projects/StateBadge';
 import type { ProjectContext } from '../types';
@@ -54,6 +56,7 @@ export function InvoicesPanel({ ctx, s, config }: { ctx: ProjectContext; s: Proc
     .filter((p) => p.kind === 'invoice')
     .map((p) => ({ p: { ...p, installments: partsOf.get(p.id) ?? p.installments }, f: follow.get(p.id)! }))
     .sort((a, b) => rank(a) - rank(b) || (a.f.due ?? '9999').localeCompare(b.f.due ?? '9999'));
+  const orderRef = (id: string | null) => s.pieces.find((p) => p.id === id);
   const live = rows.filter(({ p }) => !p.excluded);
   const cfgOf = (typeKey: string) => config.pieces?.find((c) => c.typeKey === typeKey);
   const kept = ({ f }: Row) => f.paid && f.retention > 0 && f.retentionReleased === null;
@@ -69,11 +72,19 @@ export function InvoicesPanel({ ctx, s, config }: { ctx: ProjectContext; s: Proc
   const amount = (list: Row[], of: (r: Row) => number | null) => `${formatMoney(roundAmount(list.reduce((n, r) => n + (of(r) ?? 0), 0)))} ${currency}`;
   const [check, pay, late, retained] = [live.filter(is.check), live.filter(is.pay), live.filter(is.late), live.filter(is.retention)];
   const shown = rows.filter(is[show]);
-  const cut = useSliced()(shown, show);
+  // Ce que compare chaque titre (D-1543).
+  const sorts: SortColumns<Row> = {
+    ref: { value: ({ p }) => p.ref },
+    order: { value: ({ p }) => orderRef(p.previousId)?.ref },
+    due: { value: ({ f }) => f.due },
+    pay: { value: ({ f }) => f.toPay, first: -1 },
+    state: { value: ({ p }) => stateOrder(def, p.typeKey, p.state) },
+  };
+  const sort = useTableSort(`invoices ${ctx.project.id}`, shown, sorts);
+  const cut = useSliced()(sort.rows, show);
   const type = s.types.pieces.find((t) => t.kind === 'invoice' && itemWritable(ctx.project, def, t.typeKey));
   const writable = rows.some(({ p }) => itemWritable(ctx.project, def, p.typeKey));
   const addedBy = (id: string) => ctx.items.find((i) => i.id === id)?.createdBy ?? '';
-  const orderRef = (id: string | null) => s.pieces.find((p) => p.id === id);
   const target = asked && rows.find(({ p }) => p.id === asked.id);
   const targetItem = asked && ctx.items.find((i) => i.id === asked.id);
   const close = (saved: boolean) => {
@@ -120,11 +131,11 @@ export function InvoicesPanel({ ctx, s, config }: { ctx: ProjectContext; s: Proc
             <table className="table" aria-label="Factures du projet">
               <thead>
                 <tr>
-                  <th scope="col">Facture</th>
-                  <th scope="col">Commande</th>
-                  <th scope="col">Échéance</th>
-                  <th scope="col" className="finance-num">À payer{vat ? ' (TTC)' : ''}</th>
-                  <th scope="col">Statut</th>
+                  <SortTh by={sort} id="ref">Facture</SortTh>
+                  <SortTh by={sort} id="order">Commande</SortTh>
+                  <SortTh by={sort} id="due">Échéance</SortTh>
+                  <SortTh by={sort} id="pay" className="finance-num">À payer{vat ? ' (TTC)' : ''}</SortTh>
+                  <SortTh by={sort} id="state">Statut</SortTh>
                   {writable && <th scope="col">Gestes</th>}
                 </tr>
               </thead>

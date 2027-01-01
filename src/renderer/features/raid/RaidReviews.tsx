@@ -3,6 +3,8 @@
  * résiduelle (règle du registre), calendrier des rappels avec sa mention. « Marquer revu » n'existe que sur un
  * projet modifiable : une seule écriture `items.update`.
  */
+import type { SortColumns } from '../../../core/domain/table-sort';
+import { SortTh, useTableSort } from '../../components/table-sort/TableSort';
 import { useState } from 'react';
 import type { Item } from '../../../core/contracts/entities';
 import { formatDateFr } from '../../../core/domain/dates';
@@ -61,10 +63,23 @@ export function ReviewForm({ row, item, today, onDone }: { row: RiskReviewRow; i
   );
 }
 
+/** Ce que compare chaque titre (D-1544). Revue : en retard, à faire, prévue, puis à planifier. */
+const STATUS_ORDER: readonly RiskReviewRow['status'][] = ['late', 'due', 'later', 'unplanned'];
+const SORTS: SortColumns<RiskReviewRow> = {
+  ref: { value: (r) => r.ref },
+  title: { value: (r) => r.title },
+  owner: { value: (r) => r.assignee },
+  last: { value: (r) => r.last },
+  next: { value: (r) => r.next },
+  status: { value: (r) => [STATUS_ORDER.indexOf(r.status), r.days ?? 0] },
+  residual: { value: (r) => (r.residual.status === 'rated' ? r.residual.score : null), first: -1 },
+};
+
 export function RaidReviews({ ctx, reviews, today, writable }: { ctx: ProjectContext; reviews: RiskReviews; today: string; writable: boolean }) {
   const [open, setOpen] = useState<string | null>(null);
   const unit = useLateUnit();
-  const rows = useSliced()(reviews.rows);
+  const sort = useTableSort(`risk-reviews ${ctx.project.id}`, reviews.rows, SORTS);
+  const rows = useSliced()(sort.rows);
   const residual = reviews.rows.some((r) => r.residual.status !== 'not-configured');
   return (
     <div className="raid-reviews" data-raid="revues">
@@ -80,13 +95,13 @@ export function RaidReviews({ ctx, reviews, today, writable }: { ctx: ProjectCon
           <table aria-label="Revues des risques" className="table raid-table">
             <thead>
               <tr>
-                <th scope="col">Réf.</th>
-                <th scope="col">Titre</th>
-                <th scope="col">Responsable</th>
-                <th scope="col">Dernière revue</th>
-                <th scope="col">Prochaine revue</th>
-                <th scope="col">Revue</th>
-                {residual && <th scope="col">Après traitement</th>}
+                <SortTh by={sort} id="ref">Réf.</SortTh>
+                <SortTh by={sort} id="title">Titre</SortTh>
+                <SortTh by={sort} id="owner">Responsable</SortTh>
+                <SortTh by={sort} id="last">Dernière revue</SortTh>
+                <SortTh by={sort} id="next">Prochaine revue</SortTh>
+                <SortTh by={sort} id="status">Revue</SortTh>
+                {residual && <SortTh by={sort} id="residual">Après traitement</SortTh>}
                 {writable && <th scope="col">Action</th>}
               </tr>
             </thead>

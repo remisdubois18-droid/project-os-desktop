@@ -10,6 +10,7 @@ import type { Item } from '../../../core/contracts/entities';
 import { formatDateFr } from '../../../core/domain/dates';
 import { findType, findWorkflow } from '../../../core/domain/method-model';
 import { itemWritable, projectWritable } from '../../../core/domain/project-writable';
+import { stateOrder, type SortColumns } from '../../../core/domain/table-sort';
 import { formatMoney, roundAmount } from '../../../core/finance/format';
 import { newComparison, OFFERS_MAX, OFFERS_MIN, offerComparisons, orderFromQuote, orderTypeFor, PRICE_NOTES_RULE, retainOffer, type OfferRecord } from '../../../core/procurement';
 import { call, withBatch } from '../../api/client';
@@ -20,6 +21,7 @@ import { Money } from '../../components/money';
 import { afterLeaveGuards } from '../../components/leave-guard';
 import { MoreHelp } from '../../components/MoreHelp';
 import { PageActions } from '../../components/page-actions';
+import { SortTh, useTableSort } from '../../components/table-sort/TableSort';
 import { plural } from '../../components/text';
 import { Badge, Button, EmptyState, ErrorBanner, FormField, Spinner } from '../../components/ui';
 import { useRunner } from '../../components/use-runner';
@@ -120,22 +122,31 @@ function OffersTable({ ctx, s, config, quotes, record }: PanelProps & { quotes: 
   };
   const retained = (q: ProcurementPieceRow) => !q.excluded && (q.followed === true || (done(q) && (reasonOf(q) !== null || !reasonKey(q))));
   const settled = live.some(retained);
+  // Ce que compare chaque titre (D-1543).
+  const sorts: SortColumns<ProcurementPieceRow> = {
+    ref: { value: (q) => q.ref },
+    state: { value: (q) => stateOrder(def, q.typeKey, q.state) },
+    amount: { value: (q) => q.amount, first: -1 },
+    score: { value: (q) => score.get(q.id)?.score, first: -1 },
+    rank: { value: (q) => score.get(q.id)?.rank },
+  };
+  const sort = useTableSort(`offers ${record.id}`, offers, sorts);
   const writable = offers.some((q) => itemWritable(ctx.project, def, q.typeKey));
   return (
     <div className="table-wrap">
       <table className="table" aria-label="Offres comparées">
         <thead>
           <tr>
-            <th scope="col">Offre</th>
-            <th scope="col">Statut</th>
-            <th scope="col" className="finance-num">Montant</th>
-            <th scope="col" className="finance-num">Score</th>
-            <th scope="col">Rang proposé</th>
+            <SortTh by={sort} id="ref">Offre</SortTh>
+            <SortTh by={sort} id="state">Statut</SortTh>
+            <SortTh by={sort} id="amount" className="finance-num">Montant</SortTh>
+            <SortTh by={sort} id="score" className="finance-num">Score</SortTh>
+            <SortTh by={sort} id="rank">Rang proposé</SortTh>
             <th scope="col">Choix</th>
           </tr>
         </thead>
         <tbody>
-          {offers.map((q) => {
+          {sort.rows.map((q) => {
             const r = score.get(q.id);
             const over = lowest !== null && q.amount !== null && !q.excluded ? roundAmount(q.amount - lowest) : 0;
             const reason = reasonOf(q);

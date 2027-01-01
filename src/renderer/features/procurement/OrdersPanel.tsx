@@ -2,6 +2,8 @@
  * Onglet « Commandes et réceptions » (D-773, D-776) : accord demandé puis donné, articles commandés, livraisons reçues en plusieurs fois,
  * reste à livrer et retards. Lecture de `procurement.summary` ; statuts par les transitions ordinaires.
  */
+import type { SortColumns } from '../../../core/domain/table-sort';
+import { SortTh, useTableSort } from '../../components/table-sort/TableSort';
 import { findType } from '../../../core/domain/method-model';
 import { useState } from 'react';
 import type { ProcurementConfig, ProcurementOrderFollowUp, ProcurementPieceRow, ProcurementSummary } from '../../../core/contracts/api/procurement';
@@ -27,6 +29,17 @@ import { MoreCards, useSliced } from '../../components/slice-row';
 
 const DELIVERY_TONES = { waiting: 'neutral', partial: 'info', received: 'success', closed: 'neutral' } as const;
 type Show = '' | 'pending' | 'late' | 'open';
+/** Ce que compare chaque titre des articles d'une commande (D-1543). */
+const LINE_SORTS: SortColumns<ProcurementSummary['orderLines'][number]> = {
+  title: { value: (l) => l.title },
+  quantity: { value: (l) => l.quantity, first: -1 },
+  accepted: { value: (l) => l.accepted, first: -1 },
+  refused: { value: (l) => l.refused || null, first: -1 },
+  remaining: { value: (l) => l.remaining, first: -1 },
+  expected: { value: (l) => l.expected },
+  amount: { value: (l) => l.amount, first: -1 },
+};
+
 type Opened = { kind: 'lines' | 'receive'; orderId: string } | { kind: 'equipment'; orderId: string; lineId: string };
 
 const percent = (n: number) => `${Math.round(n * 100)} %`;
@@ -38,6 +51,7 @@ function OrderCard({ ctx, s, config, order, follow, open }: { ctx: ProjectContex
   const types = deliveryTypes(def, config, order.typeKey);
   const may = (typeKey: string | undefined) => typeKey !== undefined && itemWritable(ctx.project, def, typeKey);
   const lines = s.orderLines.filter((l) => l.orderId === order.id && !l.excluded);
+  const sort = useTableSort(`order-lines ${order.id}`, lines, LINE_SORTS);
   const receipts = s.receipts.filter((r) => r.orderId === order.id);
   const waiting = lines.filter((l) => l.status === 'waiting' || l.status === 'partial');
   const equipment = config.equipment?.[0];
@@ -94,18 +108,18 @@ function OrderCard({ ctx, s, config, order, follow, open }: { ctx: ProjectContex
           <table className="table" aria-label={`Articles de ${order.ref}`}>
             <thead>
               <tr>
-                <th scope="col">Article</th>
-                <th scope="col" className="finance-num">Commandé</th>
-                <th scope="col" className="finance-num">Reçu</th>
-                <th scope="col" className="finance-num">Refusé</th>
-                <th scope="col" className="finance-num">Reste</th>
-                <th scope="col">Attendu le</th>
-                <th scope="col" className="finance-num">Montant</th>
+                <SortTh by={sort} id="title">Article</SortTh>
+                <SortTh by={sort} id="quantity" className="finance-num">Commandé</SortTh>
+                <SortTh by={sort} id="accepted" className="finance-num">Reçu</SortTh>
+                <SortTh by={sort} id="refused" className="finance-num">Refusé</SortTh>
+                <SortTh by={sort} id="remaining" className="finance-num">Reste</SortTh>
+                <SortTh by={sort} id="expected">Attendu le</SortTh>
+                <SortTh by={sort} id="amount" className="finance-num">Montant</SortTh>
                 {equipment && <th scope="col">Matériel</th>}
               </tr>
             </thead>
             <tbody>
-              {lines.map((l) => {
+              {sort.rows.map((l) => {
                 const linked = registered(s, l.id);
                 return (
                   <tr key={l.id} data-item-ref={l.ref} data-delivery={l.status}>
