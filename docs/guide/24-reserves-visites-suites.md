@@ -39,6 +39,7 @@ Une **réserve** est un défaut ou un manque qui reste à corriger. Une **visite
 3. Ouvrez la fiche de la réserve pour y joindre ses photos.
 
 **Montrer** choisit les réserves à lever, en retard, ou toutes. **Ranger par** les regroupe par entreprise, par lieu ou par visite.
+Cliquez sur un titre de colonne pour trier : les réserves se rangent dans chaque groupe.
 
 Une réserve sans personne ni échéance prend celles de l’action qui la lève. La ligne dit alors de quelle action elles viennent.
 

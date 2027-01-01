@@ -7,14 +7,26 @@
 import { useMemo } from 'react';
 import type { Item, Link } from '../../../core/contracts/entities';
 import type { MethodDefinition } from '../../../core/contracts/method';
+import type { SortColumns } from '../../../core/domain/table-sort';
 import { OUTCOME_LABELS, type Outcome } from '../../../core/quality/campaigns';
 import type { QualityConfig } from '../../../core/quality/config';
-import { traceabilityMatrix, type TraceMatrix, type TraceTest } from '../../../core/quality/traceability';
+import { traceabilityMatrix, type TraceMatrix, type TraceRow, type TraceTest } from '../../../core/quality/traceability';
 import { MoreItem, MoreCards, useSliced } from '../../components/slice-row';
+import { SortTh, useTableSort } from '../../components/table-sort/TableSort';
 import { plural } from '../../components/text';
 import type { ProjectContext } from '../types';
 
 const OUTCOME_TONE: Record<Outcome, string> = { passed: 'success', failed: 'danger', todo: 'neutral', cancelled: 'muted' };
+const OUTCOME_ORDER: readonly Outcome[] = ['failed', 'todo', 'passed', 'cancelled'];
+/** Ce que compare chaque titre (D-1543) : une exigence garde ses cas de test ensemble. Résultat : le moins bon de ses cas. */
+const SORTS: SortColumns<TraceRow> = {
+  ref: { value: (r) => r.ref },
+  tests: { value: (r) => (r.untested ? 0 : r.tests.length) },
+  result: { value: (r) => (r.untested ? null : Math.min(...r.tests.map((t) => OUTCOME_ORDER.indexOf(t.last.outcome)))) },
+  anomalies: { value: (r) => new Set(r.tests.flatMap((t) => t.openAnomalyIds)).size, first: -1 },
+  actions: { value: (r) => r.actionIds.length, first: -1 },
+  reserves: { value: (r) => r.reserveIds.length, first: -1 },
+};
 export const UNTESTED_TEXT = 'Aucun cas de test';
 export const ORPHANS_TITLE = 'Cas de test sans exigence';
 export const HIDDEN_REQUIREMENT_TITLE = 'Cas de test dont l’exigence n’est pas visible';
@@ -65,8 +77,9 @@ function Refs({ ctx, ids, byId }: { ctx: Pick<ProjectContext, 'openItem'>; ids: 
 export function TraceabilityMatrix({ ctx, def, config, items, links }: { ctx: Pick<ProjectContext, 'openItem'>; def: MethodDefinition; config: QualityConfig; items: Item[]; links: readonly Link[] }) {
   const m = useMemo(() => traceabilityMatrix(def, config, items, links), [def, config, items, links]);
   const byId = useMemo(() => new Map(items.map((i) => [i.id, i])), [items]);
+  const sort = useTableSort(`trace ${items[0]?.projectId ?? ''}`, m.rows, SORTS);
   const cut = useSliced();
-  const [rows, orphans, hidden] = [cut(m.rows, 'exigences'), cut(m.orphanTests, 'sans-exigence'), cut(m.hiddenRequirementTests, 'non-visible')];
+  const [rows, orphans, hidden] = [cut(sort.rows, 'exigences'), cut(m.orphanTests, 'sans-exigence'), cut(m.hiddenRequirementTests, 'non-visible')];
   const summary = matrixSummary(m);
   return (
     <section className="quality-block" aria-labelledby="quality-matrix-title" data-quality="matrice">
@@ -82,12 +95,12 @@ export function TraceabilityMatrix({ ctx, def, config, items, links }: { ctx: Pi
             <caption className="sr-only">Matrice de traçabilité : {summary}</caption>
             <thead>
               <tr>
-                <th scope="col">Exigence</th>
-                <th scope="col">Cas de test</th>
-                <th scope="col">Dernier résultat</th>
-                <th scope="col">Anomalies ouvertes</th>
-                <th scope="col">Actions</th>
-                <th scope="col">Réserves</th>
+                <SortTh by={sort} id="ref">Exigence</SortTh>
+                <SortTh by={sort} id="tests">Cas de test</SortTh>
+                <SortTh by={sort} id="result">Dernier résultat</SortTh>
+                <SortTh by={sort} id="anomalies">Anomalies ouvertes</SortTh>
+                <SortTh by={sort} id="actions">Actions</SortTh>
+                <SortTh by={sort} id="reserves">Réserves</SortTh>
               </tr>
             </thead>
             {rows.shown.map((r) => {

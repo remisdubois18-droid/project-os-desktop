@@ -2,11 +2,13 @@
 import { useContext, useState } from 'react';
 import { spanText, thingText } from '../../../core/bookings/words';
 import type { Booking } from '../../../core/contracts/api/bookings';
+import type { SortColumns } from '../../../core/domain/table-sort';
 import { projectReadOnlyReason, projectWritable } from '../../../core/domain/project-writable';
 import { call } from '../../api/client';
 import { useQuery } from '../../api/hooks';
 import { useFoldAlerts } from '../../components/fold-alerts';
 import { PageActions } from '../../components/page-actions';
+import { SortTh, useTableSort } from '../../components/table-sort/TableSort';
 import { Badge, Button, DashboardCard, EmptyState, ErrorBanner, Spinner } from '../../components/ui';
 import { NavigationContext } from '../../shell/navigation';
 import type { ProjectContext } from '../types';
@@ -15,11 +17,21 @@ import { bookingName, nowMoment } from './data';
 
 const useProjectBookings = (projectId: string, past: boolean) => useQuery(() => call('bookings.list', { ...(past ? {} : { from: nowMoment() }), projectId }), [projectId, past]);
 
+const NO_BOOKINGS: readonly Booking[] = [];
+/** Ce que compare chaque titre (D-1543). */
+const SORTS: SortColumns<Booking> = {
+  thing: { value: (b) => b.thingName },
+  when: { value: (b) => [b.startAt, b.endAt] },
+  purpose: { value: (b) => [b.item?.ref, b.label].filter((x) => !!x).join(', ') },
+  by: { value: (b) => b.createdBy },
+};
+
 export function ProjectBookingsTab({ ctx }: { ctx: ProjectContext }) {
   const nav = useContext(NavigationContext);
   const [past, setPast] = useState(false);
   const [form, setForm] = useState<{ booking: Booking | null } | null>(null);
   const q = useProjectBookings(ctx.project.id, past);
+  const sort = useTableSort(`bookings ${ctx.project.id}`, q.data ?? NO_BOOKINGS, SORTS);
   const writable = projectWritable(ctx.project);
   const why = projectReadOnlyReason(ctx.project);
   return (
@@ -46,14 +58,14 @@ export function ProjectBookingsTab({ ctx }: { ctx: ProjectContext }) {
           <table className="table" aria-label="Réservations du projet">
             <thead>
               <tr>
-                <th scope="col">Salle ou matériel</th>
-                <th scope="col">Quand</th>
-                <th scope="col">Pour</th>
-                <th scope="col">Réservé par</th>
+                <SortTh by={sort} id="thing">Salle ou matériel</SortTh>
+                <SortTh by={sort} id="when">Quand</SortTh>
+                <SortTh by={sort} id="purpose">Pour</SortTh>
+                <SortTh by={sort} id="by">Réservé par</SortTh>
               </tr>
             </thead>
             <tbody>
-              {q.data.map((b) => (
+              {sort.rows.map((b) => (
                 <tr key={b.id}>
                   <td>
                     <button type="button" className="link-button" aria-label={bookingName(b)} onClick={() => setForm({ booking: b })}>
