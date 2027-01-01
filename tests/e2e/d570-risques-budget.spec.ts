@@ -81,12 +81,19 @@ test('risques chiffrés, réserve conseillée, virement et courbe des dépenses'
 
   const matrice = page.locator('[data-raid="matrice"], .raid-risk-matrix').first();
   await matrice.scrollIntoViewIfNeeded();
-  await page.getByRole('button', { name: 'Après traitement' }).click();
-  await expect(page.getByRole('button', { name: 'Après traitement' })).toHaveAttribute('aria-pressed', 'true');
+  await page.getByRole('group', { name: 'Moment montré par la matrice' }).getByRole('button', { name: 'Après traitement' }).click();
+  await expect(page.getByRole('group', { name: 'Moment montré par la matrice' }).getByRole('button', { name: 'Après traitement' })).toHaveAttribute('aria-pressed', 'true');
   const cout = page.locator('[data-risks="cout"]');
   await cout.locator('summary').click();
   await expect(cout.locator('[data-spread="expected"]')).toContainText(/300,00\s€/);
   await expect(cout).toContainText('Hébergement plus cher que prévu');
+  // Une opportunité compte en moins : du plus petit coût au plus grand, elle passe avant les menaces (D-1544).
+  const parRisque = cout.getByRole('table', { name: 'Coût probable par risque' });
+  const titre = parRisque.getByRole('button', { name: 'Coût s’il arrive', exact: true });
+  await titre.click();
+  await expect(parRisque.locator('tbody tr').first()).toContainText('Le prestataire livre en retard');
+  await titre.click();
+  await expect(parRisque.locator('tbody tr').first()).toContainText('Aide financière obtenue');
   await cout.scrollIntoViewIfNeeded();
   await capture(page, 'risques-cout');
   await page.locator('[data-risks="evolution"] summary').click();

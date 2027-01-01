@@ -2,6 +2,8 @@
  * Onglet « Argent à recevoir » (D-795, D-796) : ce que chaque financement apporte, puis toutes les sommes attendues, de la demande à la somme
  * reçue, avec leurs justificatifs. L'application note ; elle n'encaisse rien et ne tient pas de comptabilité.
  */
+import type { SortColumns } from '../../../core/domain/table-sort';
+import { SortTh, useTableSort } from '../../components/table-sort/TableSort';
 import { bareCurrency } from '../../../core/vat';
 import { useMemo, useState } from 'react';
 import type { Item } from '../../../core/contracts/entities';
@@ -45,6 +47,27 @@ import { AskDialog, InvoiceDaysDialog, ReceiveDialog } from './dialogs';
 const PAYMENT_TONES: Record<PaymentStatus, string> = { planned: 'neutral', asked: 'info', partial: 'warning', received: 'success', dropped: 'neutral' };
 const FUNDING_TONES: Record<FundingStatus, string> = { toAsk: 'neutral', wanted: 'warning', granted: 'success', closed: 'neutral', dropped: 'neutral' };
 
+/** Ce que compare chaque titre (D-1544). Une situation suit son chemin, de la demande à la somme reçue. */
+const FUNDING_ORDER = Object.keys(FUNDING_TONES);
+const FUNDING_SORTS: SortColumns<FundingRow> = {
+  ref: { value: (f) => f.ref },
+  status: { value: (f) => FUNDING_ORDER.indexOf(f.status) },
+  amount: { value: (f) => f.amount, first: -1 },
+  received: { value: (f) => f.received, first: -1 },
+  remaining: { value: (f) => f.remaining, first: -1 },
+};
+const PAYMENT_ORDER = Object.keys(PAYMENT_TONES);
+/** Un justificatif en retard d'abord, puis par date. */
+const PROOF_ORDER: readonly PaymentRow['proof'][] = ['late', 'soon', 'waiting', 'sent'];
+const PAYMENT_SORTS: SortColumns<PaymentRow> = {
+  ref: { value: (p) => p.ref },
+  expected: { value: (p) => p.expected },
+  status: { value: (p) => PAYMENT_ORDER.indexOf(p.status) },
+  amount: { value: (p) => p.amount, first: -1 },
+  remaining: { value: (p) => (p.amount === null && p.status !== 'received' && p.status !== 'dropped' ? null : p.remaining), first: -1 },
+  proof: { value: (p) => (p.proof === 'none' ? null : [PROOF_ORDER.indexOf(p.proof), (p.proof === 'sent' ? p.proofSent : p.proofDue) ?? '']) },
+};
+
 /** Geste demandé, avec la ligne et l'élément lus au clic : la fenêtre n'en change pas si la liste se relit. */
 type Asked = { end: (saved: boolean) => void; item: Item } & ({ kind: 'receive' | 'ask' | 'proof'; row: PaymentRow } | { kind: 'days'; row: FundingRow });
 type Ask = (kind: Asked['kind'], row: PaymentRow | FundingRow, button: HTMLElement) => void;
@@ -72,22 +95,23 @@ function FundingTable({ ctx, o, config, rows, items, onAsk }: { ctx: ProjectCont
   const granted = (workflow?.states ?? []).filter((s) => s.category === 'active').map((s) => s.key);
   const mayGrant = itemWritable(ctx.project, def, fc.typeKey);
   const mayAdd = itemWritable(ctx.project, def, pc.typeKey);
+  const sort = useTableSort(`funding ${ctx.project.id}`, rows, FUNDING_SORTS);
   return (
     <div className="table-wrap">
       <table className="table">
         <caption className="sr-only">Financements du projet</caption>
         <thead>
           <tr>
-            <th scope="col">Financement</th>
-            <th scope="col">Situation</th>
-            <th scope="col" className="finance-num">Montant</th>
-            <th scope="col" className="finance-num">Reçu</th>
-            <th scope="col" className="finance-num">Reste à recevoir</th>
+            <SortTh by={sort} id="ref">Financement</SortTh>
+            <SortTh by={sort} id="status">Situation</SortTh>
+            <SortTh by={sort} id="amount" className="finance-num">Montant</SortTh>
+            <SortTh by={sort} id="received" className="finance-num">Reçu</SortTh>
+            <SortTh by={sort} id="remaining" className="finance-num">Reste à recevoir</SortTh>
             {(mayGrant || mayAdd) && <th scope="col">Gestes</th>}
           </tr>
         </thead>
         <tbody>
-          {rows.map((f) => (
+          {sort.rows.map((f) => (
             <tr key={f.id} data-funding={f.ref} data-status={f.status}>
               <td>
                 <ItemLink ctx={ctx} row={f} />
@@ -155,6 +179,7 @@ function PaymentTable({ ctx, o, config, rows, today, onAsk }: { ctx: ProjectCont
   const def = ctx.method.definition;
   const pc = config.payments;
   const countLate = useLateCount();
+  const sort = useTableSort(`payments ${ctx.project.id}`, rows, PAYMENT_SORTS);
   const writable = itemWritable(ctx.project, def, pc.typeKey);
   const funding = new Map(o.funding.map((f) => [f.id, f]));
   return (
@@ -163,17 +188,17 @@ function PaymentTable({ ctx, o, config, rows, today, onAsk }: { ctx: ProjectCont
         <caption className="sr-only">Sommes à recevoir</caption>
         <thead>
           <tr>
-            <th scope="col">Somme</th>
-            <th scope="col">Attendue le</th>
-            <th scope="col">Situation</th>
-            <th scope="col" className="finance-num">Montant</th>
-            <th scope="col" className="finance-num">Reste à recevoir</th>
-            {pc.proofDueField && <th scope="col">Justificatif</th>}
+            <SortTh by={sort} id="ref">Somme</SortTh>
+            <SortTh by={sort} id="expected">Attendue le</SortTh>
+            <SortTh by={sort} id="status">Situation</SortTh>
+            <SortTh by={sort} id="amount" className="finance-num">Montant</SortTh>
+            <SortTh by={sort} id="remaining" className="finance-num">Reste à recevoir</SortTh>
+            {pc.proofDueField && <SortTh by={sort} id="proof">Justificatif</SortTh>}
             {writable && <th scope="col">Gestes</th>}
           </tr>
         </thead>
         <tbody>
-          {rows.map((p) => {
+          {sort.rows.map((p) => {
             const f = p.fundingId ? funding.get(p.fundingId) : undefined;
             const open = p.status !== 'received' && p.status !== 'dropped';
             return (

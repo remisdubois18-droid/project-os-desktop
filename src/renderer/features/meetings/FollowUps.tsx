@@ -1,5 +1,7 @@
 /** Suites de toutes les réunions du projet (D-566) : ce qui a été décidé ou confié en réunion, et où cela en est. */
-import { useState } from 'react';
+import type { SortColumns } from '../../../core/domain/table-sort';
+import { SortTh, useTableSort } from '../../components/table-sort/TableSort';
+import { useMemo, useState } from 'react';
 import type { MeetingFollowUp } from '../../../core/contracts/api/meetings';
 import { call } from '../../api/client';
 import { useQuery } from '../../api/hooks';
@@ -18,9 +20,22 @@ export function sortFollowUps(list: readonly MeetingFollowUp[]): MeetingFollowUp
   return [...list].sort((a, b) => Number(isOpenFollowUp(b)) - Number(isOpenFollowUp(a)) || (a.due ?? '9999').localeCompare(b.due ?? '9999') || a.ref.localeCompare(b.ref, 'fr', { numeric: true }));
 }
 
+const NO_ROWS: readonly MeetingFollowUp[] = [];
+const CATEGORY_ORDER = ['active', 'todo', 'done', 'cancelled'];
+/** Ce que compare chaque titre (D-1544). Statut : les suites en cours d'abord, car les types n'ont pas le même déroulé. */
+const SORTS: SortColumns<MeetingFollowUp> = {
+  ref: { value: (f) => f.ref },
+  owner: { value: (f) => f.assignee },
+  due: { value: (f) => f.due },
+  state: { value: (f) => (f.category === null ? null : [CATEGORY_ORDER.indexOf(f.category), f.stateLabel ?? f.typeLabel]) },
+  meeting: { value: (f) => [f.meeting.date ?? '9999-12-31', f.meeting.ref] },
+};
+
 export function FollowUps({ ctx, today, onOpenMeeting }: { ctx: ProjectContext; today: string; onOpenMeeting: (id: string) => void }) {
   const q = useQuery(() => call('meetings.followUps', { projectId: ctx.project.id }), [ctx.project.id], concernsProject(ctx.project.id));
   const [all, setAll] = useState(false);
+  const shown = useMemo(() => sortFollowUps(q.data ?? NO_ROWS).filter((f) => all || isOpenFollowUp(f)), [q.data, all]);
+  const sort = useTableSort(`meeting-follow-ups ${ctx.project.id}`, shown, SORTS);
   if (q.failed) return <ErrorBanner error={q.error} />;
   if (!q.data) return <Spinner />;
   if (q.data.length === 0) {
@@ -29,7 +44,6 @@ export function FollowUps({ ctx, today, onOpenMeeting }: { ctx: ProjectContext; 
     );
   }
   const open = q.data.filter(isOpenFollowUp).length;
-  const shown = sortFollowUps(q.data).filter((f) => all || isOpenFollowUp(f));
   return (
     <section aria-labelledby="meetings-followups-h" data-testid="meeting-follow-ups">
       <div className="followups-head">
@@ -43,15 +57,15 @@ export function FollowUps({ ctx, today, onOpenMeeting }: { ctx: ProjectContext; 
         <table className="table followups" aria-labelledby="meetings-followups-h">
           <thead>
             <tr>
-              <th scope="col">Suite</th>
-              <th scope="col">Responsable</th>
-              <th scope="col">Échéance</th>
-              <th scope="col">Statut</th>
-              <th scope="col">Réunion</th>
+              <SortTh by={sort} id="ref">Suite</SortTh>
+              <SortTh by={sort} id="owner">Responsable</SortTh>
+              <SortTh by={sort} id="due">Échéance</SortTh>
+              <SortTh by={sort} id="state">Statut</SortTh>
+              <SortTh by={sort} id="meeting">Réunion</SortTh>
             </tr>
           </thead>
           <tbody>
-            {shown.map((f) => (
+            {sort.rows.map((f) => (
               <tr key={f.itemId} data-item-ref={f.ref}>
                 <td>
                   <button type="button" className="link-button" onClick={() => ctx.openItem(f.itemId)}>
