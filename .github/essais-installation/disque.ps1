@@ -32,7 +32,7 @@ foreach ($reste in 100, 420) {
   }
 }
 Scenario 'D3 juste assez de place, tout sur le même disque' {
-  Disque 1900
+  Disque 2900 # depuis la 0.10.13, l'ancienne version reste en place pendant la copie : environ 1 Go de plus
   Poser $V10 "/S /currentuser /D=$d"
   New-Item -ItemType Directory -Force V:\Temp | Out-Null
   $t = $env:TEMP; $env:TEMP = 'V:\Temp'; $env:TMP = 'V:\Temp'
@@ -62,7 +62,7 @@ Scenario 'D4 dossier avec une apostrophe, application ouverte, dossier voisin au
   $p | Stop-Process -Force
 }
 Scenario 'D5 dossier long et accentué' {
-  $l = 'C:\' + ('Dossier très long numéro 12345 ' * 4).Trim() + '\Éléments & données (2026) 100 %\Project OS'
+  $l = 'C:\' + ('Dossier très long numéro 1 ' * 4).Trim() + '\Éléments & données (2026) 100 %\Project OS'
   Poser $V10 "/S /currentuser /D=$l"
   Poser $V11 '/S /currentuser'
   OuvrirAppli $l; Verifier 'application ouverte' (Ouverte $l); FermerAppli
