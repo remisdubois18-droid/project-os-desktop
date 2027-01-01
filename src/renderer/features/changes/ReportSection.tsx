@@ -192,7 +192,8 @@ export function ReportSection({ ctx, rows, affects, trashed = [] }: { ctx: Proje
     // Comme le Gantt (relance 1) : relus sur toute écriture du projet (personne en charge changée) et les jours.
     dueDaysRefresh(projectId),
   );
-  const [preview, setPreview] = useState<Preview | null>(null);
+  /** Demande dont l'aperçu est ouvert. */
+  const [openId, setOpenId] = useState<string | null>(null);
   const [message, setMessage] = useState<{
     text: string;
     undo: ReportUndo | null;
@@ -210,26 +211,35 @@ export function ReportSection({ ctx, rows, affects, trashed = [] }: { ctx: Proje
   const traceRefOf = itemRefOf(ctx.items, trashed, 'élément');
   const budgetKeys = budgetReportSetup(def).lineTypeKeys;
 
-  const open = (change: ChangeRow) =>
-    setPreview(
-      buildPreview(
-        {
-          def,
-          items: ctx.items,
-          dependencies: deps.data ?? [],
-          team: team.data ?? null,
-          dueDays: dueDays.data?.of,
-        },
-        change,
-        affects ?? [],
-      ),
-    );
+  const blocked = !writable ? REPORT_READONLY : affects === null || readFailed(reported) ? REPORT_LINKS_UNREAD : readFailed(deps) ? REPORT_DEPS_UNREAD : null;
+  /** Éléments déjà reportés : une trace vers une ligne budgétaire est celle du report au budget (étape 4). */
+  const doneOf = (id: string, links = reported.data) => planningTraces(links, id, [...ctx.items, ...trashed], budgetKeys);
+
+  // L'aperçu se calcule sur ce que l'écran sait maintenant, jamais sur une copie prise au clic : un élément lié juste avant y paraît dès que son lien est lu.
+  const asked = blocked ? undefined : approved.find((r) => r.id === openId && doneOf(r.id).length === 0);
+  const current = useMemo(
+    () => (asked ? buildPreview({ def, items: ctx.items, dependencies: deps.data ?? [], team: team.data ?? null, dueDays: dueDays.data?.of }, asked, affects ?? []) : null),
+    [asked, def, ctx.items, deps.data, team.data, dueDays.data, affects],
+  );
+  // Pendant l'écriture, il reste celui que la personne a confirmé : les dates déjà écrites ne s'y repoussent pas une seconde fois.
+  const kept = useRef(current);
+  if (!busy) kept.current = current;
+  const preview = kept.current;
+  // Demande qui n'est plus à reporter : l'aperçu se ferme, et ne se rouvrirait que par un nouveau clic.
+  if (openId !== null && !asked && !busy) setOpenId(null);
 
   const confirm = async () => {
     if (!preview || busyRef.current) return;
     busyRef.current = true;
     setBusy(true);
     try {
+      // Traces relues au moment d'écrire : reportée entre-temps ailleurs, la demande a déjà ses nouvelles dates à l'écran et serait repoussée deux fois.
+      const already = doneOf(preview.change.id, await loadReportedLinks(projectId));
+      if (already.length > 0) {
+        setMessage({ text: REPORT_ALREADY(already.map(traceRefOf)), undo: null });
+        setOpenId(null);
+        return;
+      }
       // Lot (DATA-01, D-314, D-351) : dates et traces écrites en entier ou pas du tout ; un refus ou une coupure n'écrit rien.
       const { result: r, rolledBack, why } = await runAtomically(
         withBatch as unknown as Atomic<ReportCall>,
@@ -239,7 +249,7 @@ export function ReportSection({ ctx, rows, affects, trashed = [] }: { ctx: Proje
       );
       if (rolledBack) {
         setMessage({ text: reportRolledBack(r, why), undo: null });
-        setPreview(null);
+        setOpenId(null);
         return;
       }
       const parts = [
@@ -253,7 +263,7 @@ export function ReportSection({ ctx, rows, affects, trashed = [] }: { ctx: Proje
         text: parts.filter((x) => x !== '').join(' ') || 'Rien n’a été écrit.',
         undo: nothing ? null : r.undo,
       });
-      setPreview(null);
+      setOpenId(null);
     } catch (e) {
       // Lot qui n'a pas pu s'ouvrir (espace fermé…) : rien n'est écrit.
       setMessage({ text: notSavedSentence(atomicWhy(e)), undo: null });
@@ -296,8 +306,6 @@ export function ReportSection({ ctx, rows, affects, trashed = [] }: { ctx: Proje
     }
   };
 
-  const blocked = !writable ? REPORT_READONLY : affects === null || readFailed(reported) ? REPORT_LINKS_UNREAD : readFailed(deps) ? REPORT_DEPS_UNREAD : null;
-
   return (
     <section className="card" aria-labelledby="changes-report-title" data-changes="report">
       <h2 id="changes-report-title">Report au planning</h2>
@@ -317,8 +325,7 @@ export function ReportSection({ ctx, rows, affects, trashed = [] }: { ctx: Proje
         <ul className="changes-report-list">
           {approved.map((row) => {
             const n = reportDays(true, row.delay);
-            // Traces du planning seules : une trace vers une ligne budgétaire est celle du report au budget (étape 4).
-            const done = planningTraces(reported.data, row.id, [...ctx.items, ...trashed], budgetKeys);
+            const done = doneOf(row.id);
             return (
               <li key={row.id} data-report={row.ref}>
                 <span className="ref">{row.ref}</span> {row.title} — {n.ok ? `+${days(n.days)}` : <span className="small muted">{REPORT_REFUSAL[n.status]}</span>}
@@ -329,7 +336,7 @@ export function ReportSection({ ctx, rows, affects, trashed = [] }: { ctx: Proje
                   </span>
                 )}
                 {n.ok && done.length === 0 && !blocked && (
-                  <Button size="sm" disabled={busy} aria-label={`Aperçu du report de ${row.ref}`} onClick={() => open(row)}>
+                  <Button size="sm" disabled={busy} aria-label={`Aperçu du report de ${row.ref}`} onClick={() => setOpenId(row.id)}>
                     Aperçu du report
                   </Button>
                 )}
@@ -338,7 +345,7 @@ export function ReportSection({ ctx, rows, affects, trashed = [] }: { ctx: Proje
           })}
         </ul>
       )}
-      {preview && <ReportPreview preview={preview} busy={busy} onConfirm={() => void confirm()} onClose={() => setPreview(null)} />}
+      {preview && <ReportPreview preview={preview} busy={busy} onConfirm={() => void confirm()} onClose={() => setOpenId(null)} />}
       <p role="status" aria-live="polite" data-changes="report-message">
         {message.text}
         {message.undo && (
