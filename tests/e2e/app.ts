@@ -295,6 +295,17 @@ async function fenetreInterface(app: ElectronApplication): Promise<Page> {
   throw new Error('La fenêtre de l’interface ne s’est pas ouverte en 30 s.');
 }
 
+/**
+ * Windows : Ctrl + Alt + T tenu par un autre programme au lancement (relevé deux fois le 1/01/2027, dans la longue série seulement). Écrit au journal,
+ * avec les Project OS encore ouverts : le premier parcours qui le dit suit celui qui a laissé quelque chose derrière lui. N'échoue jamais.
+ */
+async function direRaccourciPris(app: ElectronApplication): Promise<void> {
+  const tenu = await app.evaluate(({ globalShortcut }) => globalShortcut.isRegistered('Ctrl+Alt+T')).catch(() => true);
+  if (tenu) return;
+  const liste = spawnSync('powershell.exe', ['-NoProfile', '-NonInteractive', '-Command', `Get-CimInstance Win32_Process | Where-Object { $_.Name -in 'Project OS.exe','electron.exe' -and $_.CommandLine -notmatch '--type=' } | ForEach-Object { "$($_.ProcessId) $($_.CreationDate.ToString('HH:mm:ss'))" }`], { encoding: 'utf8', timeout: 30_000, windowsHide: true });
+  console.error(`[raccourci pris] ${test.info().file.split(/[\\/]/).pop()} › ${test.info().title} ; ici ${app.process().pid} ; ouverts : ${liste.stdout.trim().replace(/\s*\r?\n/g, ', ')}`);
+}
+
 export async function launch(s: Sandbox, opts: LaunchOptions = {}): Promise<{ app: ElectronApplication; page: Page }> {
   // PROJECT_OS_E2E_EXECUTABLE : tester l'application empaquetée plutôt que les sources construites.
   const executablePath = process.env.PROJECT_OS_E2E_EXECUTABLE;
@@ -332,6 +343,7 @@ export async function launch(s: Sandbox, opts: LaunchOptions = {}): Promise<{ ap
     },
   });
   const page = opts.profilDAvant ? await fenetreInterface(app) : await app.firstWindow();
+  if (process.platform === 'win32') await direRaccourciPris(app);
   if (opts.depliages !== false) {
     await page.context().addInitScript(DEPLIER_LES_REPLIABLES);
     await page.evaluate(DEPLIER_LES_REPLIABLES);

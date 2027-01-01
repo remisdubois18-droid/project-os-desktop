@@ -48,8 +48,8 @@ test('D-693, D-694 : poser, déplacer, relier et produire une diapositive libre'
   const dialog = page.getByRole('dialog');
   await dialog.getByLabel('Nom du modèle').fill('Point libre');
   await shot(page, 'd693-00-creer');
-  const choix = dialog.locator('select');
-  for (let i = 0; i < (await choix.count()); i++) if ((await choix.nth(i).inputValue()) === '') await choix.nth(i).selectOption({ index: 1 });
+  // La fenêtre choisit d'elle-même la méthode du projet, puis son premier type de document : rien à choisir à sa place, seulement à attendre.
+  for (const nom of ['Méthode', 'Type de document']) await expect(dialog.getByLabel(nom)).not.toHaveValue('', { timeout: 30_000 });
   await dialog.getByRole('button', { name: 'Créer et écrire' }).click();
   await expect(page.getByTestId('template-deck')).toBeVisible();
 
