@@ -1,11 +1,13 @@
 /** Onglet « Marchés » : ceux de tous les projets actifs, leurs montants, et ce que leur projet en alerte (D-787). */
-import { useState } from 'react';
+import { useMemo, useState } from 'react';
 import { formatDateFr, toIsoDate } from '../../../core/domain/dates';
-import { marketTotals, type CurrencyTotals } from '../../../core/suppliers/markets';
+import type { SortColumns } from '../../../core/domain/table-sort';
+import { marketTotals, type CurrencyTotals, type MarketRow } from '../../../core/suppliers/markets';
 import { call } from '../../api/client';
 import { KeyFigures } from '../../components/KeyFigures';
 import { ScreenExportButton } from '../../components/print/ScreenExportDialog';
 import { MoreButton, SLICE, sliceWith } from '../../components/slices';
+import { SortTh, useTableSort } from '../../components/table-sort/TableSort';
 import { plural } from '../../components/text';
 import { PageExport } from '../../components/page-actions';
 import { Badge, EmptyState } from '../../components/ui';
@@ -23,13 +25,34 @@ export function Totals({ totals, of }: { totals: readonly CurrencyTotals[]; of: 
   ));
 }
 
+interface Line {
+  project: { id: string; name: string };
+  currency: string;
+  contract: MarketRow;
+}
+const amount = (of: 'current' | 'ordered' | 'invoiced' | 'remaining') => ({ value: ({ currency, contract }: Line) => (contract[of] === null ? null : [currency, contract[of]]), first: -1 as const });
+/** Ce que compare chaque titre (D-1543). Statut : les marchés en cours d'abord, car deux projets n'ont pas toujours le même déroulé. */
+const marketSorts = (directory: MarketsShared['directory']): SortColumns<Line> => ({
+  market: { value: ({ contract: c, project }) => [c.ref, project.name] },
+  supplier: { value: ({ contract: c }) => (c.supplier === null ? null : (directory.find(c.supplier)?.name ?? c.supplier)) },
+  state: { value: ({ contract: c }) => (c.stateLabel === null ? null : [Number(!c.open), c.stateLabel]) },
+  current: amount('current'),
+  ordered: amount('ordered'),
+  invoiced: amount('invoiced'),
+  remaining: amount('remaining'),
+  end: { value: ({ contract: c }) => c.end },
+});
+
 export function MarketsList(p: MarketsShared) {
   const { projects, filters: f, onFilters, onOpen, back } = p;
   const today = toIsoDate(new Date());
   const matches = marketMatcher(p);
   const all = projects.flatMap(({ project, markets }) => markets.contracts.map((contract) => ({ project, currency: markets.currency, contract })));
   const counted = all.filter((l) => f.closed || l.contract.open);
-  const shown = counted.filter(({ project, contract: c }) => (!f.alerts || c.alerts > 0) && matches(project.id, c.supplier, `${c.ref} ${c.title} ${c.number ?? ''} ${project.name}`));
+  const sorts = useMemo(() => marketSorts(p.directory), [p.directory]);
+  const filtered = counted.filter(({ project, contract: c }) => (!f.alerts || c.alerts > 0) && matches(project.id, c.supplier, `${c.ref} ${c.title} ${c.number ?? ''} ${project.name}`));
+  const sort = useTableSort('markets', filtered, sorts);
+  const shown = sort.rows;
   // Au retour d'une fiche, sa ligne est dessinée d'emblée, et le reste.
   const [limit, setLimit] = useState(() => (back === null ? SLICE : Math.max(SLICE, sliceWith(shown.findIndex((l) => l.contract.id === back), SLICE))));
   if (all.length === 0) {
@@ -79,22 +102,22 @@ export function MarketsList(p: MarketsShared) {
           <table className="table" aria-label="Marchés de tous les projets" data-suppliers="markets">
             <thead>
               <tr>
-                <th scope="col" className="col-title">Marché et projet</th>
-                <th scope="col">Fournisseur</th>
-                <th scope="col">Statut</th>
-                <th scope="col" className="finance-num">
+                <SortTh by={sort} id="market" className="col-title">Marché et projet</SortTh>
+                <SortTh by={sort} id="supplier">Fournisseur</SortTh>
+                <SortTh by={sort} id="state">Statut</SortTh>
+                <SortTh by={sort} id="current" className="finance-num">
                   Montant actuel
-                </th>
-                <th scope="col" className="finance-num">
+                </SortTh>
+                <SortTh by={sort} id="ordered" className="finance-num">
                   Commandé
-                </th>
-                <th scope="col" className="finance-num">
+                </SortTh>
+                <SortTh by={sort} id="invoiced" className="finance-num">
                   Facturé
-                </th>
-                <th scope="col" className="finance-num">
+                </SortTh>
+                <SortTh by={sort} id="remaining" className="finance-num">
                   Reste
-                </th>
-                <th scope="col">Fin</th>
+                </SortTh>
+                <SortTh by={sort} id="end">Fin</SortTh>
               </tr>
             </thead>
             <tbody>

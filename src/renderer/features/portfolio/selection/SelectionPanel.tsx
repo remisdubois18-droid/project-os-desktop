@@ -3,6 +3,8 @@
  * disponibles, en gardant le plus fort total de scores. On essaie plusieurs limites, on impose ou on écarte, on compare les essais,
  * puis on enregistre la décision comme arbitrage. Rien n'est modifié dans les projets ni dans les demandes.
  */
+import type { SortColumns } from '../../../../core/domain/table-sort';
+import { SortTh, useTableSort } from '../../../components/table-sort/TableSort';
 import { useMemo, useState } from 'react';
 import type { PortfolioSelection, SelectionCandidate, SelectionEntry, SelectionMode } from '../../../../core/contracts/api/portfolio-selection';
 import { nameTaken } from '../../../../core/portfolio/names';
@@ -194,6 +196,17 @@ function CandidateRow({ row: r, candidate, currency, showLoad, onEntry, onOpen }
   );
 }
 
+const NO_ROWS: readonly SelectionRow[] = [];
+/** Ce que compare chaque titre (D-1544). */
+const SORTS: SortColumns<SelectionRow> = {
+  kept: { value: (r) => Number(!r.kept) },
+  name: { value: (r) => r.name },
+  score: { value: (r) => r.score, first: -1 },
+  cost: { value: (r) => r.cost, first: -1 },
+  load: { value: (r) => r.loadDays, first: -1 },
+  why: { value: (r) => SELECTION_REASON_LABELS[r.reason] },
+};
+
 const ARBITRATION_PROJECTS_MAX = 200;
 
 /** Arbitrage proposé : chaque projet avec son effet ; les demandes sont nommées, leur décision reste à prendre dans leur fiche. */
@@ -228,6 +241,8 @@ export function SelectionPanel({ today, onRecorded, onShowPriorities }: { today:
   const current = saved ? edits.shown(saved) : null;
   const candidates = q.data?.candidates;
   const outcome = useMemo(() => (current && candidates ? solveSelection(current, candidates) : null), [current, candidates]);
+  const listed = useMemo(() => (outcome ? displayOrder(outcome.rows) : NO_ROWS), [outcome]);
+  const sort = useTableSort('selection', listed, SORTS);
   const curve = useMemo(() => (current && candidates ? budgetCurve(current, candidates) : []), [current, candidates]);
 
   if (q.error) return <ErrorBanner error={q.error} />;
@@ -376,17 +391,17 @@ export function SelectionPanel({ today, onRecorded, onShowPriorities }: { today:
             <table className="table selection-table" aria-label="Projets et demandes de l’essai">
               <thead>
                 <tr>
-                  <th scope="col">Résultat</th>
-                  <th scope="col">Projet ou demande</th>
-                  <th scope="col">Score</th>
-                  <th scope="col" className="selection-number">Coût</th>
-                  {showLoad && <th scope="col" className="selection-number">Jours</th>}
-                  <th scope="col">Pourquoi</th>
+                  <SortTh by={sort} id="kept">Résultat</SortTh>
+                  <SortTh by={sort} id="name">Projet ou demande</SortTh>
+                  <SortTh by={sort} id="score">Score</SortTh>
+                  <SortTh by={sort} id="cost" className="selection-number">Coût</SortTh>
+                  {showLoad && <SortTh by={sort} id="load" className="selection-number">Jours</SortTh>}
+                  <SortTh by={sort} id="why">Pourquoi</SortTh>
                   <th scope="col">Votre choix</th>
                 </tr>
               </thead>
               <tbody>
-                {displayOrder(outcome.rows).map((r) => (
+                {sort.rows.map((r) => (
                   <CandidateRow
                     key={selectionKey(r)}
                     row={r}

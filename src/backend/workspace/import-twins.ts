@@ -23,11 +23,14 @@ const CARRIED = [
   .map((from) => `SELECT 1 FROM it, ${from}`)
   .join(' UNION ALL ');
 
+/** Fiche gardée à la place de celle-ci, si c'est un choix entre deux doubles qui l'a mise à la corbeille. */
+export const keptFor = (s: WorkspaceSession, id: string): string | null =>
+  s.db.get<{ kept: string | null }>(`SELECT json_extract(data, '$.kept') AS kept FROM events WHERE entity_kind = 'item' AND entity_id = ? AND action = 'deleted' ORDER BY seq DESC LIMIT 1`, id)?.kept ?? null;
+
 /** `items` : les fiches du projet, corbeille comprise, des seuls types que l'import crée. */
 export function importTwins(s: WorkspaceSession, items: readonly Item[], born: Born): TwinCards[] {
   const hasMore = (id: string, eldest: string): boolean => s.db.get(`WITH it (id, eldest) AS (VALUES (?, ?)) ${CARRIED} LIMIT 1`, id, eldest) !== undefined;
-  const keptFor = (id: string): string | null => s.db.get<{ kept: string | null }>(`SELECT json_extract(data, '$.kept') AS kept FROM events WHERE entity_kind = 'item' AND entity_id = ? AND action = 'deleted' ORDER BY seq DESC LIMIT 1`, id)?.kept ?? null;
-  return twinCards(born, items, hasMore, keptFor);
+  return twinCards(born, items, hasMore, (id) => keptFor(s, id));
 }
 
 /** La fiche gardée revient de la corbeille si elle y était, les autres y vont ; ce qui les désignait la désigne. À appeler dans une écriture. Rend le nombre de fiches parties et revenues. */

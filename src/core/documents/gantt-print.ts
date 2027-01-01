@@ -7,11 +7,13 @@
  * le tableau est répété sur chacune). Les lignes qui ne tiennent pas en hauteur passent à la page suivante. Une flèche qui traverse deux pages est
  * dessinée sur les deux : chaque page montre un morceau du même grand dessin.
  *
- * Le chemin critique est dit par la couleur ET par des hachures, la référence par une barre grise sous la barre : lisible imprimé en noir et blanc.
+ * Le chemin critique est dit par la couleur ET par des hachures, la référence par une barre grise sous la barre, une interruption par un
+ * trou pointillé : lisible imprimé en noir et blanc.
  */
 import { PosError } from '../contracts/errors';
 import { dayNumber, fromDayNumber } from '../domain/dates';
 import type { DependencyType } from '../domain/link-timing';
+import type { TaskPause } from '../domain/task-pauses';
 import { MAX_DATE, MIN_DATE } from '../domain/workdays';
 import { PRINT_CSP } from './print-html';
 import { shortDate, unitHeader, unitOf, unitStart, type TimelinePrintLevel } from './timeline-print';
@@ -34,6 +36,8 @@ export interface GanttPrintRow {
   /** Pourcentage achevé d'une tâche sans sous-tâche. */
   percent: number;
   reference: { start: string; end: string } | null;
+  /** Interruptions qui coupent cette période (`shownPauses`). */
+  pauses?: readonly TaskPause[];
 }
 export interface GanttPrintLink {
   pred: string;
@@ -118,6 +122,10 @@ export function arrowPath(type: DependencyType, p: { left: number; right: number
 
 const diamond = (x: number, y: number, r: number, look: string): string => `<path d="M${n(x)} ${n(y - r)}L${n(x + r)} ${n(y)}L${n(x)} ${n(y + r)}L${n(x - r)} ${n(y)}Z" ${look}/>`;
 
+/** Trou d'une tâche interrompue, comme à l'écran : la barre est vidée, un pointillé la relie. */
+const hole = (from: number, to: number, mid: number): string =>
+  `<rect x="${n(from)}" y="${n(mid - 1.95)}" width="${n(to - from)}" height="3.4" fill="#fff"/><path d="M${n(from)} ${n(mid - 0.25)}H${n(to)}" stroke="${INK}" stroke-width=".35" stroke-dasharray="1 .7" data-pause=""/>`;
+
 function barOf({ row, left, right, mid }: Placed, x: (day: number) => number): string {
   const look = row.critical ? `fill="url(#critique)" stroke="${CRITICAL}" stroke-width=".35"` : `fill="${BAR}"`;
   let out = '';
@@ -135,6 +143,7 @@ function barOf({ row, left, right, mid }: Placed, x: (day: number) => number): s
     return `${out}<path d="M${n(left)} ${n(mid - 1.6)}H${n(left + w)}V${n(mid + 1)}L${n(left + w - tip)} ${n(mid - 0.4)}H${n(left + tip)}L${n(left)} ${n(mid + 1)}Z" fill="${row.critical ? CRITICAL : INK}"/>`;
   }
   out += `<rect x="${n(left)}" y="${n(mid - 1.7)}" width="${n(w)}" height="2.9" rx=".4" ${look}/>`;
+  for (const p of row.pauses ?? []) out += hole(x(dayNumber(p.from)), x(dayNumber(p.to) + 1), mid);
   if (row.percent > 0) out += `<rect x="${n(left)}" y="${n(mid - 0.65)}" width="${n((w * Math.min(100, row.percent)) / 100)}" height=".8" fill="${row.critical ? '#5f130c' : DONE}"/>`;
   return out;
 }
@@ -163,6 +172,7 @@ function legendOf(a: GanttPrintInput): string {
   const entries: [boolean, string, string][] = [
     [a.rows.some((r) => !r.milestone && !r.parent), bar(`fill="${BAR}"`), 'Tâche'],
     [a.rows.some((r) => r.percent > 0 && !r.parent && !r.milestone), `${bar(`fill="${BAR}"`)}<rect x="0" y="${n(y - 1.5)}" width="4" height=".8" fill="${DONE}"/>`, 'Avancement'],
+    [a.rows.some((r) => r.pauses?.length), `${bar(`fill="${BAR}"`)}${hole(2, 5, y - 0.95)}`, 'Interruption'],
     [a.showCritical, bar(`fill="url(#critique)" stroke="${CRITICAL}" stroke-width=".35"`), 'Chemin critique'],
     [a.rows.some((r) => r.parent), `<path d="M0 ${n(y - 2.4)}H7V${n(y)}L5.8 ${n(y - 1.3)}H1.2L0 ${n(y)}Z" fill="${INK}"/>`, 'Tâche récapitulative'],
     [a.rows.some((r) => r.milestone), diamond(3.5, y - 1.1, 1.5, `fill="${INK}"`), 'Jalon'],

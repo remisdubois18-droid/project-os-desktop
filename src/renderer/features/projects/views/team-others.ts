@@ -3,6 +3,7 @@ import type { ProjectSummary } from '../../../../core/contracts/entities';
 import { hiddenIds, withoutArchived } from '../../../../core/domain/board-archive';
 import { toIsoDate } from '../../../../core/domain/dates';
 import { planTasks } from '../../../../core/domain/team-plan';
+import type { TaskPause } from '../../../../core/domain/task-pauses';
 import { scopeFor, viewShows } from '../../../../core/domain/view-start';
 import { call, toApiError } from '../../../api/client';
 import { isCopy } from '../copy-text';
@@ -14,6 +15,7 @@ export interface OtherTask {
   person: string;
   start: string;
   end: string;
+  pauses?: readonly TaskPause[] | undefined;
 }
 export interface OtherTasks {
   tasks: OtherTask[];
@@ -46,7 +48,7 @@ async function tasksOf(p: ProjectSummary, today: string): Promise<OtherTask[]> {
   const shown = withoutArchived(planned, hiddenIds(archive.cards, archive.columns)).filter((i) =>
     views.some((v) => v.typeKeys.includes(i.typeKey) && viewShows(def, scopeFor(v, copy), i, today)),
   );
-  return planTasks(def, planned, shown).tasks.flatMap(({ id, person, start, end, closed, item }) =>
-    person && !closed ? [{ id, title: item.title, project: p.name, person, start, end }] : [],
+  return planTasks(def, planned, shown).tasks.flatMap(({ id, person, start, end, closed, pauses, item }) =>
+    person && !closed ? [{ id, title: item.title, project: p.name, person, start, end, pauses }] : [],
   );
 }

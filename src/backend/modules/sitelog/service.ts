@@ -3,17 +3,19 @@
  * dans des bornes, relu par la personne, puis importé. Les journées entrent d'un seul bloc, les photos suivent une à une. Le même fichier importé de
  * nouveau n'ajoute que ce qui manque.
  */
-import type { ApiParsedParams } from '../../../core/contracts/api';
+import type { ApiParsedParams, ApiResult } from '../../../core/contracts/api';
 import type { SiteNotesImported, SiteNotesPreview } from '../../../core/contracts/api/sitelog';
 import type { Item, Project } from '../../../core/contracts/entities';
 import { PosError } from '../../../core/contracts/errors';
 import type { MethodDefinition } from '../../../core/contracts/method';
 import { formatDateFr, toIsoDate } from '../../../core/domain/dates';
+import type { TwinCards } from '../../../core/domain/import-twins';
 import { parseSiteNotes, planSiteNotes, resolveSitelogConfig, siteNotesProblem, siteSheet, type DayBefore, type DayMarks, type SitelogConfig, type SiteNotesBefore, type SiteNotesFile, type SiteNotesPlan } from '../../../core/sitelog';
 import { prepareExportTarget, writeExportFile } from '../../util/export-target';
 import { sha256 } from '../../util/hash';
 import { journalPage } from '../../util/phone-pages/journal-page';
 import { attachPhonePhotos, readNotesBytes, type Album, type CardFileCall } from '../../util/phone-pages/photos';
+import { importTwins, keepOneOfTwins, keptFor } from '../../workspace/import-twins';
 import type { WorkspaceSession } from '../../workspace/session';
 
 const IMPORTED = 'sitelog.notes_imported';
@@ -30,6 +32,7 @@ interface Place {
 }
 /** Ce que garde une ligne du Journal : des identifiants et des empreintes, jamais le texte des notes. */
 interface Marks {
+  notes?: string;
   day?: string;
   marks?: DayMarks;
   photos?: string[];
@@ -121,14 +124,54 @@ export class SiteNotesService {
     return { project, def, config, items: this.s.items.listReadable({ projectId, includeDeleted: true }) };
   }
 
+  /** Lignes du Journal laissées par les imports de ces notes, ou de toutes celles du projet. */
+  private imported(projectId: string, notes: string | null): (Marks & { item: string })[] {
+    const rows = this.s.db.all<{ item: string; data: string }>(`SELECT entity_id AS item, data FROM events WHERE project_id = ? AND entity_kind = 'item' AND action = ? AND json_extract(data, '$.notes') = COALESCE(?, json_extract(data, '$.notes')) ORDER BY seq`, projectId, IMPORTED, notes);
+    return rows.map((r) => ({ ...(JSON.parse(r.data) as Marks), item: r.item }));
+  }
+
+  /** Une même journée du téléphone, entrée dans deux fiches par deux personnes (D-1562). */
+  twins(projectId: string): TwinCards[] {
+    const { config } = resolveSitelogConfig(this.s.projects.methodOf(this.s.projects.get(projectId)));
+    const born = config ? this.imported(projectId, null).flatMap((r) => (r.day ? [[`${r.notes} ${r.day}`, r.item] as const] : [])) : [];
+    return born.length === 0 ? [] : importTwins(this.s, this.s.items.listReadable({ projectId, typeKeys: [config!.typeKey], includeDeleted: true }), born);
+  }
+
+  keepTwins({ projectId, keep }: ApiParsedParams<'sitelog.keepTwins'>): ApiResult<'sitelog.keepTwins'> {
+    return this.s.tx(() => {
+      this.s.projects.assertWritable(this.s.projects.get(projectId));
+      return keepOneOfTwins(this.s, projectId, this.twins(projectId), keep);
+    });
+  }
+
   private plan({ def, config, items }: Place, file: SiteNotesFile): { plan: SiteNotesPlan; before: SiteNotesBefore } {
-    const rows = this.s.db.all<{ item: string; data: string }>(`SELECT entity_id AS item, data FROM events WHERE project_id = ? AND entity_kind = 'item' AND action = ? AND json_extract(data, '$.notes') = ? ORDER BY seq`, file.projectId, IMPORTED, file.notesId);
-    const read = rows.map((r) => ({ item: r.item, ...(JSON.parse(r.data) as Marks) }));
-    const before: SiteNotesBefore = {
-      // Le dernier import d'une journée dit seul où en était le téléphone.
-      days: new Map(read.flatMap((r): [string, DayBefore][] => (r.day && r.marks ? [[r.day, { itemId: r.item, ...r.marks }]] : []))),
-      photos: new Set(read.flatMap((r) => r.photos ?? [])),
+    const present = new Map(items.map((i) => [i.id, i.deletedAt === null]));
+    // Écartée au profit d'une autre fiche (D-1562), ce n'est pas une journée supprimée exprès : elle se cherche de nouveau par sa date.
+    const replaced = (id: string): boolean => {
+      const seen = new Set<string>();
+      for (let at: string | null = id; at !== null && !seen.has(at); at = keptFor(this.s, at)) {
+        if (present.get(at)) return at !== id;
+        seen.add(at);
+      }
+      return false;
     };
+    const all = this.imported(file.projectId, file.notesId);
+    const left = new Set([...new Set(all.map((r) => r.item))].filter(replaced));
+    const rows = all.filter((r) => !left.has(r.item));
+    // Entrée deux fois (D-1562) : la fiche gardée compte, ou la plus ancienne tant que personne n'a choisi. Son dernier import dit seul où en était le téléphone.
+    const rank = new Map(items.map((i) => [i.id, `${i.deletedAt === null ? 0 : 1} ${i.createdAt} ${i.id}`]));
+    const order = (id: string): string => rank.get(id) ?? '2';
+    const days = new Map<string, DayBefore>();
+    const cards = new Map<string, Set<string>>();
+    for (const { day, marks, item } of rows) {
+      if (!day || !marks) continue;
+      cards.set(day, (cards.get(day) ?? new Set()).add(item));
+      const known = days.get(day);
+      if (!known || order(item) <= order(known.itemId)) days.set(day, { itemId: item, ...marks });
+    }
+    // Une photo restée sur la fiche écartée manque à celle qui est gardée : le même fichier la lui apporte.
+    const kept = new Set([...days.values()].map((d) => d.itemId));
+    const before: SiteNotesBefore = { days, cards, photos: new Set(rows.flatMap((r) => (kept.has(r.item) ? (r.photos ?? []) : []))) };
     return { plan: planSiteNotes(def, config, items, file, before, toIsoDate(new Date())), before };
   }
 }

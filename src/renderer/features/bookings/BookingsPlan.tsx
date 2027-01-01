@@ -4,20 +4,26 @@ import { bookingFor, dayPart } from '../../../core/bookings/words';
 import type { Booking, SharedThing } from '../../../core/contracts/api/bookings';
 import { weekdayIndex } from '../../../core/domain/calendar-weeks';
 import { formatDateFr } from '../../../core/domain/dates';
+import type { SortColumns } from '../../../core/domain/table-sort';
 import { Sign } from '../../components/icons';
 import { MenuButton } from '../../components/Menu';
+import { SortTh, useTableSort } from '../../components/table-sort/TableSort';
 import { bookingName } from './data';
 
 const DAYS = ['lun.', 'mar.', 'mer.', 'jeu.', 'ven.', 'sam.', 'dim.'];
 
+/** Seul le nom se compare : les autres colonnes sont des jours (D-1543). */
+const SORTS: SortColumns<SharedThing> = { name: { value: (t) => t.name } };
+
 export function BookingsPlan({ things, found, bookings, days, today, onBook, onOpen, onEdit, onRetire }: { things: readonly SharedThing[]; /** Ligne demandée par la recherche. */ found: string | null; bookings: readonly Booking[]; days: readonly string[]; today: string; onBook(thingId: string, day: string | null): void; onOpen(b: Booking): void; onEdit(t: SharedThing): void; onRetire(t: SharedThing): void }) {
+  const sort = useTableSort('bookings-plan', things, SORTS);
   const of = (thingId: string, day: string) => bookings.filter((b) => b.thingId === thingId && dayOf(b.startAt) <= day && lastDayOf(b) >= day);
   return (
     <div className="table-wrap bookings-plan" data-testid="bookings-plan">
       <table className="table" aria-label="Réservations de la semaine">
         <thead>
           <tr>
-            <th scope="col">Salle ou matériel</th>
+            <SortTh by={sort} id="name">Salle ou matériel</SortTh>
             {days.map((day) => (
               <th key={day} scope="col" className={day === today ? 'is-today' : undefined} aria-current={day === today ? 'date' : undefined}>
                 {DAYS[weekdayIndex(day)]} {formatDateFr(day).slice(0, 5)}
@@ -26,7 +32,7 @@ export function BookingsPlan({ things, found, bookings, days, today, onBook, onO
           </tr>
         </thead>
         <tbody>
-          {things.map((t) => (
+          {sort.rows.map((t) => (
             <tr key={t.id} data-thing={t.name} data-thing-id={t.id} className={t.id === found ? 'is-found' : undefined}>
               <th scope="row">
                 <div className="bookings-thing">

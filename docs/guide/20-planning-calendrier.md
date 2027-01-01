@@ -311,7 +311,9 @@ La quantité de travail reste la même : la fin recule d’autant de jours de tr
 - Une interruption se compte en journées entières. Une tâche en accepte dix au plus.
 - Vous ne savez pas encore quand la tâche reprendra ? Donnez une date probable, puis changez-la.
 - Une tâche qui a des sous-tâches ne s’interrompt pas : interrompez la sous-tâche concernée.
-- La frise, le calendrier, le plan de l’équipe et le Gantt imprimé montrent la barre d’un seul tenant.
+- La frise, le calendrier et le plan de l’équipe montrent aussi l’arrêt, par un pointillé. Passez la souris sur la barre pour lire ses dates.
+  Le calendrier et le planning de tous les projets font de même.
+- Le Gantt imprimé dessine le même pointillé. La frise imprimée écrit les dates de l’arrêt après le titre et met un tiret à la place de la barre.
 
 ### Déplacer une barre
 

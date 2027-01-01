@@ -2,6 +2,8 @@
  * Onglet « Invités et programme » (D-1110 à D-1113 ; UC-16) : la grille du programme par salle, les invités et leur réponse, puis l'accueil du
  * jour. Ajouter, inviter, noter une réponse et une arrivée se font d'ici.
  */
+import type { SortColumns } from '../../../core/domain/table-sort';
+import { SortTh, useTableSort } from '../../components/table-sort/TableSort';
 import { useMemo, useRef, useState } from 'react';
 import { deliverableMove } from '../../../core/deliverables/follow-up';
 import { toIsoDate } from '../../../core/domain/dates';
@@ -27,6 +29,15 @@ import { InviteDialog } from './InviteDialog';
 import { ProgrammeGrid } from './ProgrammeGrid';
 
 const TONES: Record<GuestStatus, string> = { to_invite: 'warning', invited: 'info', coming: 'success', declined: 'neutral' };
+const STATUS_ORDER = Object.keys(TONES);
+/** Ce que compare chaque titre (D-1544). Invitation : par date d'envoi, celles qui restent à envoyer à la fin. */
+const GUEST_SORTS: SortColumns<GuestRow> = {
+  name: { value: (g) => g.name },
+  invited: { value: (g) => g.invitedOn },
+  status: { value: (g) => STATUS_ORDER.indexOf(g.status) },
+};
+/** Accueil : le nom seul. Une ligne qu'on vient de cocher ne change pas de place sous la main. */
+const DOOR_SORTS: SortColumns<GuestRow> = { name: { value: (g) => g.name } };
 type View = 'programme' | 'guests' | 'arrivals';
 
 function useOverview(ctx: ProjectContext) {
@@ -45,6 +56,7 @@ function Guests({ ctx, config, rows, momentTitles, may }: { ctx: ProjectContext;
   const def = ctx.method.definition;
   const { run, error, busy } = useRunner({ once: true });
   const items = useMemo(() => new Map(ctx.items.map((i) => [i.id, i])), [ctx.items]);
+  const sort = useTableSort(`guests ${ctx.project.id}`, rows, GUEST_SORTS);
   const declined = declinedStateOf(def, config);
   const answer = (g: GuestRow, to: string | null, label: string) => {
     const item = items.get(g.id);
@@ -73,14 +85,14 @@ function Guests({ ctx, config, rows, momentTitles, may }: { ctx: ProjectContext;
           <caption className="sr-only">Invités et leur réponse</caption>
           <thead>
             <tr>
-              <th scope="col">Personne</th>
-              <th scope="col">Invitation</th>
-              <th scope="col">Réponse</th>
+              <SortTh by={sort} id="name">Personne</SortTh>
+              <SortTh by={sort} id="invited">Invitation</SortTh>
+              <SortTh by={sort} id="status">Réponse</SortTh>
               {may && <th scope="col">Gestes</th>}
             </tr>
           </thead>
           <tbody>
-            {rows.map((g) => (
+            {sort.rows.map((g) => (
               <tr key={g.id} data-guest={g.ref} data-status={g.status}>
                 <th scope="row">
                   <button type="button" className="link-button" onClick={() => ctx.openItem(g.id)}>
@@ -130,6 +142,7 @@ function Arrivals({ ctx, config, rows, may }: { ctx: ProjectContext; config: Gue
   // L'un après l'autre : quitter la case du nombre en cochant l'arrivée fait deux écritures de la même fiche, aucune ne se perd.
   const queue = useRef<Promise<unknown>>(Promise.resolve());
   const revs = useRef(new Map<string, number>());
+  const sort = useTableSort(`guests-door ${ctx.project.id}`, rows, DOOR_SORTS);
   const write = (g: GuestRow, fields: Record<string, unknown>) =>
     run(() => {
       const next = queue.current.then(async () => {
@@ -148,12 +161,12 @@ function Arrivals({ ctx, config, rows, may }: { ctx: ProjectContext; config: Gue
           <thead>
             <tr>
               <th scope="col">Arrivée</th>
-              <th scope="col">Personne</th>
+              <SortTh by={sort} id="name">Personne</SortTh>
               <th scope="col">Accompagnants</th>
             </tr>
           </thead>
           <tbody>
-            {rows.map((g) => (
+            {sort.rows.map((g) => (
               <tr key={g.id} data-guest={g.ref}>
                 <td>
                   <input

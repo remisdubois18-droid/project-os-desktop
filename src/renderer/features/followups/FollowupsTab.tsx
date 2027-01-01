@@ -2,6 +2,8 @@
  * Onglet « Suites du projet » (D-793, D-794 ; UC-15, UC-22, UC-24) : garanties, contrats, réserves et résultats à suivre après la clôture. C'est la
  * seule liste d'un projet clôturé qui se modifie encore.
  */
+import type { SortColumns } from '../../../core/domain/table-sort';
+import { SortTh, useTableSort, type TableSort } from '../../components/table-sort/TableSort';
 import { useMemo, useState } from 'react';
 import type { Item } from '../../../core/contracts/entities';
 import { toIsoDate } from '../../../core/domain/dates';
@@ -33,6 +35,16 @@ function useOverview(ctx: ProjectContext) {
   return { state, today, overview };
 }
 
+const NO_LINES: readonly FollowupLine[] = [];
+const STATUS_ORDER = Object.keys(TONES);
+/** Ce que compare chaque titre (D-1544). Situation : ce qui est en retard d'abord. */
+const SORTS: SortColumns<FollowupLine> = {
+  ref: { value: (l) => l.ref },
+  owner: { value: (l) => l.owner },
+  due: { value: (l) => l.due },
+  status: { value: (l) => STATUS_ORDER.indexOf(l.status) },
+};
+
 type Asked = { kind: 'edit'; item: Item | null; end: (saved: boolean) => void } | { kind: 'finish'; row: FollowupLine; rev: number; dropped: boolean; end: (saved: boolean) => void };
 
 export function FollowupsTab({ ctx }: { ctx: ProjectContext }) {
@@ -41,6 +53,8 @@ export function FollowupsTab({ ctx }: { ctx: ProjectContext }) {
   const { run, error, busy } = useRunner({ once: true });
   const countLate = useLateCount();
   const items = useMemo(() => new Map(ctx.items.map((i) => [i.id, i])), [ctx.items]);
+  const openSort = useTableSort(`followups ${ctx.project.id}`, o?.open ?? NO_LINES, SORTS);
+  const closedSort = useTableSort(`followups-closed ${ctx.project.id}`, o?.closed ?? NO_LINES, SORTS);
   const config = state.config;
   if (!config || !o) {
     return (
@@ -67,21 +81,21 @@ export function FollowupsTab({ ctx }: { ctx: ProjectContext }) {
     const end = rowGestureFocus(button);
     void run(() => call('items.transition', { id: row.id, rev: items.get(row.id)!.rev, to: workflow!.initial }), `${row.ref} est de nouveau à suivre.`).then((done) => end(!!done));
   };
-  const table = (rows: readonly FollowupLine[], caption: string) => (
+  const table = (sort: TableSort<FollowupLine>, caption: string) => (
     <div className="table-wrap">
       <table className="table followups-table">
         <caption className="sr-only">{caption}</caption>
         <thead>
           <tr>
-            <th scope="col">Suite</th>
-            <th scope="col">Responsable</th>
-            <th scope="col">Échéance</th>
-            <th scope="col">Situation</th>
+            <SortTh by={sort} id="ref">Suite</SortTh>
+            <SortTh by={sort} id="owner">Responsable</SortTh>
+            <SortTh by={sort} id="due">Échéance</SortTh>
+            <SortTh by={sort} id="status">Situation</SortTh>
             {writable && <th scope="col">Gestes</th>}
           </tr>
         </thead>
         <tbody>
-          {rows.map((l) => {
+          {sort.rows.map((l) => {
             const over = l.status === 'done' || l.status === 'dropped';
             return (
               <tr key={l.id} data-followup={l.ref} data-status={l.status}>
@@ -161,11 +175,11 @@ export function FollowupsTab({ ctx }: { ctx: ProjectContext }) {
       ) : (
         <>
           <KeyFigures figures={followupsFigures(o)} label="Suites en bref" testId="suites" />
-          {o.open.length > 0 ? table(o.open, 'Suites à suivre') : <p className="muted">Plus rien à suivre.</p>}
+          {o.open.length > 0 ? table(openSort, 'Suites à suivre') : <p className="muted">Plus rien à suivre.</p>}
           {o.closed.length > 0 && (
             <details className="followups-closed">
               <summary>Terminées ou sans suite ({o.closed.length})</summary>
-              {table(o.closed, 'Suites terminées ou sans suite')}
+              {table(closedSort, 'Suites terminées ou sans suite')}
             </details>
           )}
         </>

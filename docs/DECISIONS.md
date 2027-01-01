@@ -559,6 +559,8 @@ copier-coller au lieu de diffuser ; accès à ses projets depuis n'importe quel 
 | D-1540 | Dix registres se trient par leurs titres | Audit du 31/12, choix de la session, réversible. [détail](decisions/D-1540.md) |
 | D-1541 | Un clic droit sur une ligne de registre ouvre un menu | Audit du 31/12, choix de la session, réversible. [détail](decisions/D-1541.md) |
 | D-1542 | Des lignes de registre choisies par leurs cases changent ensemble | Audit du 31/12, choix de la session, réversible. [détail](decisions/D-1542.md) |
+| D-1543 | Les six registres restants se trient par leurs titres | Fonction demandée par le propriétaire, forme choisie par la session, réversible. [détail](decisions/D-1543.md) |
+| D-1544 | Les autres tableaux qu'on parcourt se trient par leurs titres | Suite de D-1543, tableaux choisis par la session, réversible. [détail](decisions/D-1544.md) |
 | D-1545 | Un rapport se dépose tout seul dans un dossier, en PDF ou en Excel, chaque semaine ou chaque mois | Audit du 31/12, choix de la session, réversible. [détail](decisions/D-1545.md) |
 | D-1546 | Un dépôt de rapport manqué se lit dans « Rappels » et se réessaie tout seul | Audit du 31/12, choix de la session, réversible. [détail](decisions/D-1546.md) |
 | D-1550 | Une version montre son travail fait et son travail prévu, au fil des jours | Fonction demandée par le propriétaire, forme choisie par la session, réversible. [détail](decisions/D-1550.md) |
@@ -566,8 +568,10 @@ copier-coller au lieu de diffuser ; accès à ses projets depuis n'importe quel 
 | D-1555 | Une tâche peut être interrompue, puis reprise, sans être coupée en deux tâches | Fonction demandée par le propriétaire, forme choisie par la session, réversible. [détail](decisions/D-1555.md) |
 | D-1556 | Pour les calculs, une interruption est une période de jours fermés dans le calendrier de cette tâche seulement | Fonction demandée par le propriétaire, forme choisie par la session, réversible. [détail](decisions/D-1556.md) |
 | D-1557 | Une interruption part vers Microsoft Project et en revient | Fonction demandée par le propriétaire, forme choisie par la session, réversible. [détail](decisions/D-1557.md) |
+| D-1558 | L'interruption d'une tâche se voit partout où sa barre est dessinée | Fonction demandée par le propriétaire, forme choisie par la session, réversible. [détail](decisions/D-1558.md) |
 | D-1560 | Le journal de chantier se remplit sur un téléphone, photos comprises | Fonction demandée par le propriétaire, forme choisie par la session, réversible. [détail](decisions/D-1560.md) |
 | D-1561 | Les journées du téléphone complètent le journal sans rien écraser | Fonction demandée par le propriétaire, forme choisie par la session, réversible. [détail](decisions/D-1561.md) |
+| D-1562 | Le même journal repris par deux personnes se réduit à une journée | Correction, forme choisie par la session, réversible. [détail](decisions/D-1562.md) |
 | D-1565 | « Placer mes tâches » donne une heure aux tâches du jour qui n’en ont pas | Audit du 31/12, choix de la session, réversible. [détail](decisions/D-1565.md) |
 | D-1566 | L’application peut prévenir à l’heure d’une tâche du plan du jour, éteint au départ | Audit du 31/12, choix de la session, réversible. [détail](decisions/D-1566.md) |
 | D-1570 | L’assistant qui propose des actions lit aussi un fichier Word, PDF ou un courriel, et l’écran dit que tout texte convient | Fonction demandée par le propriétaire le 31/12 (FF-19), forme choisie par la session, réversible, 2026-12-31. [détail](decisions/D-1570.md) |
