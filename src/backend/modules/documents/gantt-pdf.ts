@@ -13,6 +13,7 @@ import { isIsoDate } from '../../../core/domain/dates';
 import { effectiveTiming, isPointMilestone } from '../../../core/domain/link-timing';
 import { stateCategory } from '../../../core/domain/method-model';
 import { referenceSpans } from '../../../core/domain/reference-spans';
+import { shownPauses } from '../../../core/domain/task-pauses';
 import { shownSpans } from '../../../core/domain/wbs-rollup';
 import { MAX_DATE, MIN_DATE } from '../../../core/domain/workdays';
 import { MARGIN } from '../../../core/documents/charter';
@@ -42,6 +43,7 @@ export async function exportGantt(ctx: ModuleContext, p: ApiParams<'documents.ex
   const listed = (await ctx.app.call('items.list', { projectId: p.projectId })).filter((i) => !i.deletedAt);
   const readable = new Map(listed.filter((i) => view.typeKeys.includes(i.typeKey)).map((i) => [i.id, i]));
   const spans = shownSpans(def, listed, view.typeKeys);
+  const pausesOf = shownPauses([...readable.values()]);
   const ids = [...new Set(p.rowIds)];
   const phases = ids.some((id) => id.startsWith(PHASE)) ? new Map((await ctx.app.call('phases.overview', { projectId: p.projectId })).phases.map((x) => [`${PHASE}${x.key}`, x])) : null;
 
@@ -80,6 +82,7 @@ export async function exportGantt(ctx: ModuleContext, p: ApiParams<'documents.ex
         start: milestone ? span.end : span.start,
         end: span.end,
         milestone,
+        pauses: milestone ? [] : pausesOf(id, span),
         depth: depthOf(id),
         parent,
         // Un élément annulé est hors du calcul, même si l'écran l'envoyait.

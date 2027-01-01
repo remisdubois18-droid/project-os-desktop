@@ -27,12 +27,14 @@ export interface CalendarDayDialogProps {
   blocked: ReadonlyMap<string, string>;
   /** Heures des réunions, écrites devant leur titre. */
   hours?: MeetingHoursById | undefined;
+  /** Éléments interrompus ce jour-là. */
+  paused?: ReadonlySet<string> | undefined;
   onClose: () => void;
   /** Ouvre la fiche : la fenêtre est déjà fermée (pas de pile de fenêtres). */
   onOpenItem: (item: Item) => void;
 }
 
-export function CalendarDayDialog({ iso, items, defOf, colorOf, before, late, blocked, hours, onClose, onOpenItem }: CalendarDayDialogProps) {
+export function CalendarDayDialog({ iso, items, defOf, colorOf, before, late, blocked, hours, paused, onClose, onOpenItem }: CalendarDayDialogProps) {
   // Plus aucun élément à lister (le filtre a changé pendant que la fenêtre était ouverte) : elle se ferme.
   useEffect(() => {
     if (items.length === 0) onClose();
@@ -56,6 +58,7 @@ export function CalendarDayDialog({ iso, items, defOf, colorOf, before, late, bl
                 {before?.(i)}
                 <MeetingTime hours={hours?.get(i.id)} date={iso} />
                 <span className={before ? 'sr-only' : 'ref'}>{i.ref}</span> {i.title}
+                {paused?.has(i.id) && <span className="muted"> (interrompue ce jour)</span>}
               </button>
             </li>
           );
