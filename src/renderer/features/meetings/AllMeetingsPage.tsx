@@ -3,6 +3,8 @@
  * compte rendu viennent du module des réunions. Un projet dont la lecture échoue est compté. Ouvrir une réunion mène à l'onglet
  * « Réunions » de son projet, réunion choisie.
  */
+import type { SortColumns } from '../../../core/domain/table-sort';
+import { SortTh, useTableSort } from '../../components/table-sort/TableSort';
 import { useEffect, useMemo, useState } from 'react';
 import type { GuestMeetingSummary, MeetingSummary } from '../../../core/contracts/api/meetings';
 import type { ProjectSummary } from '../../../core/contracts/entities';
@@ -43,6 +45,25 @@ interface Row {
   project: ProjectSummary;
   meeting: MeetingSummary;
 }
+
+/** Ce que compare chaque titre (D-1544). Statut : à clore, en cours, à venir, puis le reste. */
+const STATE_ORDER = ['À clore', 'En cours', 'À venir', 'Tenue', 'Passée', 'Annulée'];
+const stateRank = (label: string) => (STATE_ORDER.includes(label) ? STATE_ORDER.indexOf(label) : null);
+const meetingSorts = (today: string): SortColumns<Row> => ({
+  date: { value: ({ meeting: m }) => (m.date ? [m.date, m.hours?.start ?? ''] : null) },
+  title: { value: ({ meeting: m }) => m.item.title },
+  project: { value: (r) => r.project.name },
+  state: { value: (r) => stateRank(meetingStateLabel(r.meeting, today)) },
+  minutes: { value: (r) => r.meeting.minutesVersion, first: -1 },
+});
+const NO_COPIES: readonly GuestMeetingSummary[] = [];
+const guestSorts = (today: string): SortColumns<GuestMeetingSummary> => ({
+  date: { value: (g) => g.date },
+  title: { value: (g) => g.title },
+  project: { value: (g) => g.projectName },
+  state: { value: (g) => stateRank(guestStateLabel(g, today)) },
+  minutes: { value: (g) => g.minutesVersion, first: -1 },
+});
 
 /** Un seul chargement actif : une relecture plus récente, ou l'écran quitté, arrête le précédent (LIV-20261006-0735-U). */
 const generations = loadGenerations();
@@ -105,6 +126,10 @@ export function AllMeetingsPage({ initialPeriod = 'week' }: { initialPeriod?: Pe
 
   const rows = useMemo(() => meetingRows(data.data?.rows ?? [], { period, query, today }), [data.data, period, query, today]);
 
+  const sorts = useMemo(() => ({ mine: meetingSorts(today), invited: guestSorts(today) }), [today]);
+  const sort = useTableSort('meetings', rows, sorts.mine);
+  const invitedSort = useTableSort('meetings-invited', invited.data ?? NO_COPIES, sorts.invited);
+
   const open = (r: Row) => {
     requestMeeting(r.project.id, r.meeting.item.id);
     navigate({ kind: 'project', projectId: r.project.id, tab: 'tab:meetings' });
@@ -166,15 +191,15 @@ export function AllMeetingsPage({ initialPeriod = 'week' }: { initialPeriod?: Pe
             <caption className="sr-only">Réunions de vos projets</caption>
             <thead>
               <tr>
-                <th scope="col">Date</th>
-                <th scope="col">Réunion</th>
-                <th scope="col">Projet</th>
-                <th scope="col">Statut</th>
-                <th scope="col">Compte rendu</th>
+                <SortTh by={sort} id="date">Date</SortTh>
+                <SortTh by={sort} id="title">Réunion</SortTh>
+                <SortTh by={sort} id="project">Projet</SortTh>
+                <SortTh by={sort} id="state">Statut</SortTh>
+                <SortTh by={sort} id="minutes">Compte rendu</SortTh>
               </tr>
             </thead>
             <tbody>
-              {rows.map((r) => (
+              {sort.rows.map((r) => (
                 <tr key={r.meeting.item.id} data-item-ref={r.meeting.item.ref} data-project={r.project.name}>
                   <td>{r.meeting.date ? [formatDateFr(r.meeting.date), r.meeting.hours ? hoursWithHere(r.meeting.date, r.meeting.hours) : ''].filter(Boolean).join(', ') : 'Sans date'}</td>
                   <td>
@@ -206,15 +231,15 @@ export function AllMeetingsPage({ initialPeriod = 'week' }: { initialPeriod?: Pe
                 <caption className="sr-only">Copies de réunions reçues où vous êtes invité</caption>
                 <thead>
                   <tr>
-                    <th scope="col">Date</th>
-                    <th scope="col">Réunion</th>
-                    <th scope="col">Projet</th>
-                    <th scope="col">Statut</th>
-                    <th scope="col">Compte rendu</th>
+                    <SortTh by={invitedSort} id="date">Date</SortTh>
+                    <SortTh by={invitedSort} id="title">Réunion</SortTh>
+                    <SortTh by={invitedSort} id="project">Projet</SortTh>
+                    <SortTh by={invitedSort} id="state">Statut</SortTh>
+                    <SortTh by={invitedSort} id="minutes">Compte rendu</SortTh>
                   </tr>
                 </thead>
                 <tbody>
-                  {invited.data.map((g) => (
+                  {invitedSort.rows.map((g) => (
                     <tr key={g.meetingId} data-guest-meeting={g.meetingId}>
                       <td>{g.date ? formatDateFr(g.date) : 'Sans date'}</td>
                       <td>

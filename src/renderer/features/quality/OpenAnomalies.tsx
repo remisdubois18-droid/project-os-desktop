@@ -2,7 +2,9 @@
  * Anomalies ouvertes de la page Recette (BAO-14, UC-16) : le nombre par gravité, chacun à cliquer pour lire les anomalies comptées et ouvrir
  * leur fiche. La liste est dans la page : plusieurs méthodes n'ont aucune vue qui montre les anomalies.
  */
-import { useState } from 'react';
+import { stateOrder, type SortColumns } from '../../../core/domain/table-sort';
+import { SortTh, useTableSort } from '../../components/table-sort/TableSort';
+import { useMemo, useState } from 'react';
 import type { MethodDefinition } from '../../../core/contracts/method';
 import { findWorkflow } from '../../../core/domain/method-model';
 import type { AnomalyCounts, OpenAnomaly } from '../../../core/quality/campaigns';
@@ -14,7 +16,10 @@ export function OpenAnomalies({ ctx, def, counts, rows }: { ctx: Pick<ProjectCon
   /** Gravité lue ; `undefined` : aucune. */
   const [open, setOpen] = useState<string | null | undefined>(undefined);
   const shown = counts.bySeverity.find((s) => s.key === open && s.count > 0);
-  const cut = useSliced()(shown ? rows.filter((r) => r.severity === shown.key) : []);
+  // Ce que compare chaque titre (D-1544).
+  const sorts = useMemo<SortColumns<OpenAnomaly>>(() => ({ ref: { value: (r) => r.item.ref }, state: { value: (r) => stateOrder(def, r.item.typeKey, r.item.state) } }), [def]);
+  const sort = useTableSort(`open-anomalies ${rows[0]?.item.projectId ?? ''}`, shown ? rows.filter((r) => r.severity === shown.key) : [], sorts);
+  const cut = useSliced()(sort.rows);
   return (
     <section className="quality-block" aria-labelledby="quality-anomalies-title" data-quality="anomalies">
       <h2 id="quality-anomalies-title">Anomalies ouvertes</h2>
@@ -42,8 +47,8 @@ export function OpenAnomalies({ ctx, def, counts, rows }: { ctx: Pick<ProjectCon
             <caption className="sr-only">Anomalies ouvertes, {shown.label.toLowerCase()}</caption>
             <thead>
               <tr>
-                <th scope="col">Anomalie</th>
-                <th scope="col">Statut</th>
+                <SortTh by={sort} id="ref">Anomalie</SortTh>
+                <SortTh by={sort} id="state">Statut</SortTh>
               </tr>
             </thead>
             <tbody>

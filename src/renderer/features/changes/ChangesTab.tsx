@@ -7,6 +7,8 @@
  * = état de catégorie `done` (règle unique `core/changes/impacts.ts`). Les impacts sur le délai sont comptés en jours de
  * travail (proposition prudente en attendant la réponse du propriétaire, question 5 de la fiche BAO-15).
  */
+import { stateOrder, type SortColumns } from '../../../core/domain/table-sort';
+import { SortTh, useTableSort } from '../../components/table-sort/TableSort';
 import { MoreHelp } from '../../components/MoreHelp';
 import { useMemo, useState } from 'react';
 import { changeEffect, changeFollowUps, envelopeOutlook, sortChanges } from '../../../core/changes/follow-up';
@@ -185,6 +187,16 @@ export function ChangesTab({ ctx }: { ctx: ProjectContext }) {
   const outlook = typeof envelope === 'number' && actionLinks.data ? envelopeOutlook(impacts, envelope, actionLinks.data, [...ctx.items, ...trashed], budgetReportSetup(def, ctx.project.fields).lineTypeKeys) : null;
   const writable = projectWritable(ctx.project, 'decisions');
   const linksFailed = readFailed(links);
+  // Ce que compare chaque titre (D-1544).
+  const impact = (v: ImpactValue) => (v.kind === 'value' ? v.value : null);
+  const sorts: SortColumns<ChangeRow> = {
+    ref: { value: (r) => r.ref },
+    state: { value: (r) => stateOrder(def, r.typeKey, r.state) },
+    delay: { value: (r) => impact(r.delay), first: -1 },
+    cost: { value: (r) => impact(r.cost), first: -1 },
+    ...(linksFailed ? {} : { affects: { value: (r: ChangeRow) => links.data?.filter((l) => l.fromId === r.id).length || null, first: -1 as const } }),
+  };
+  const sort = useTableSort(`changes ${ctx.project.id}`, rows, sorts);
   // V-20 (audit du 21/12/2026) : sans aucune demande, une phrase et son geste ; cumuls, comparaison et reports paraissent avec la première
   // demande. Le suivi du budget reste montré dès qu'il existe une ligne budgétaire (écart au budget initial).
   const none = impacts.rows.length === 0;
@@ -263,15 +275,15 @@ export function ChangesTab({ ctx }: { ctx: ProjectContext }) {
               <caption className="sr-only">Demandes de changement du projet</caption>
               <thead>
                 <tr>
-                  <th scope="col">Demande</th>
-                  <th scope="col">Statut</th>
-                  <th scope="col">Impact sur le délai</th>
-                  <th scope="col">Impact sur le coût</th>
-                  {!linksFailed && <th scope="col">Éléments concernés</th>}
+                  <SortTh by={sort} id="ref">Demande</SortTh>
+                  <SortTh by={sort} id="state">Statut</SortTh>
+                  <SortTh by={sort} id="delay">Impact sur le délai</SortTh>
+                  <SortTh by={sort} id="cost">Impact sur le coût</SortTh>
+                  {!linksFailed && <SortTh by={sort} id="affects">Éléments concernés</SortTh>}
                 </tr>
               </thead>
               <tbody>
-                {rows.map((row) => (
+                {sort.rows.map((row) => (
                   <tr key={row.id} data-change-ref={row.ref} data-status={row.status}>
                     <td>
                       <button type="button" className="link-button" onClick={() => ctx.openItem(row.id)}>

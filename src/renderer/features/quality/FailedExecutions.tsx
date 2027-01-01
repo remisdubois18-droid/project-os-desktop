@@ -9,6 +9,9 @@
  *
  * Liens non lus : la phrase, sans liste ni geste. Copie partielle : seules les réserves lues sont listées, et la page le dit.
  */
+import { useMemo } from 'react';
+import type { SortColumns } from '../../../core/domain/table-sort';
+import { SortTh, useTableSort } from '../../components/table-sort/TableSort';
 import type { Item } from '../../../core/contracts/entities';
 import type { MethodDefinition } from '../../../core/contracts/method';
 import type { FailedExecution } from '../../../core/quality/chains';
@@ -43,6 +46,14 @@ function Named({ ctx, item, id }: { ctx: Pick<ProjectContext, 'openItem'>; item:
   );
 }
 
+/** Ce que compare chaque titre (D-1544). */
+const failedSorts = (byId: ReadonlyMap<string, Item>): SortColumns<FailedExecution> => ({
+  ref: { value: (f) => f.ref },
+  test: { value: (f) => (f.testId ? byId.get(f.testId)?.ref : null) },
+  campaign: { value: (f) => (f.campaignId ? byId.get(f.campaignId)?.ref : null) },
+  reserves: { value: (f) => f.reserves.length, first: -1 },
+});
+
 export function FailedExecutions(p: {
   ctx: Pick<ProjectContext, 'openItem' | 'project' | 'items'>;
   def: MethodDefinition;
@@ -58,9 +69,11 @@ export function FailedExecutions(p: {
   onRun?: ((r: RunRequest) => void) | undefined;
 }) {
   const { ctx, def, config, failed } = p;
-  const rows = useSliced()(failed);
+  const byId = useMemo(() => new Map(ctx.items.map((i) => [i.id, i])), [ctx.items]);
+  const sorts = useMemo(() => failedSorts(byId), [byId]);
+  const sort = useTableSort(`failed ${ctx.project.id}`, failed, sorts);
+  const rows = useSliced()(sort.rows);
   if (failed.length === 0 || !config.executions) return null;
-  const byId = new Map(ctx.items.map((i) => [i.id, i]));
   const offer = p.canCreate && p.linksRead === true && !!config.reserves && !!config.executions && [config.reserves.typeKey, config.executions.typeKey].every((key) => hasItemRight(ctx.project, def, key));
   const { onRun } = p;
   const offerAnomaly = !!onRun && !!config.anomalies && hasItemRight(ctx.project, def, config.anomalies.typeKey);
@@ -82,11 +95,11 @@ export function FailedExecutions(p: {
           <caption className="sr-only">{FAILED_TITLE}</caption>
           <thead>
             <tr>
-              <th scope="col">Exécution</th>
-              <th scope="col">Cas de test</th>
-              <th scope="col">Campagne</th>
+              <SortTh by={sort} id="ref">Exécution</SortTh>
+              <SortTh by={sort} id="test">Cas de test</SortTh>
+              <SortTh by={sort} id="campaign">Campagne</SortTh>
               {config.anomalies && <th scope="col">Anomalies ouvertes</th>}
-              {p.linksRead === true && <th scope="col">Réserves reliées</th>}
+              {p.linksRead === true && <SortTh by={sort} id="reserves">Réserves reliées</SortTh>}
               {offer && <th scope="col">Réserve</th>}
             </tr>
           </thead>

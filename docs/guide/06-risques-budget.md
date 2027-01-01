@@ -294,6 +294,9 @@ livrables, des réserves, des visites, des exigences et des preuves aussi.
 Dans le [portefeuille](07-portefeuille.md), c’est pareil pour la vue d’ensemble, les risques, les demandes, les priorités, les mises en
 production et les dépendances. Les fournisseurs, les marchés, le matériel et les salles se trient de la même façon.
 
+Dans un projet, c’est aussi vrai pour l’argent à recevoir, les suites, les formations, les invités, les parties prenantes, les
+changements, la recette, le journal de chantier, les ressources et les éléments supprimés.
+
 - Cliquez sur un titre pour trier. Un montant ou un niveau commence par le plus grand.
 - Un deuxième clic inverse l’ordre. Un troisième rend l’ordre de départ.
 - **Maj** et un clic sur un autre titre ajoutent un tri, trois au plus : par responsable, puis par échéance.
