@@ -19,6 +19,7 @@ export const READ_METHODS: ReadonlySet<string> = new Set([
   // D-1481 : fiches nées deux fois du même fichier, relues.
   'guests.twins',
   'visits.twins',
+  'sitelog.twins',
   'analysis.exportPdf',
   'analysis.get',
   'analysis.list',
