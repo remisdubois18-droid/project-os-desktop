@@ -339,17 +339,25 @@ it('écoute : prévient au premier passage, puis seulement quand un autre ordina
   const pose = n;
   await new Promise((fait) => setTimeout(fait, 100));
   expect(n).toBe(pose);
-  // Le dossier part : une annonce, pas une à chaque regard. Il revient : une autre.
+  // Le dossier part : une annonce, pas une à chaque regard. Un regard coupé en deux par le départ voit d'abord des fiches manquer, puis plus de
+  // dossier : deux annonces au plus. Il revient : une autre, ou deux de même.
+  const puisPlusRien = async (avant: number): Promise<number> => {
+    await vi.waitFor(() => expect(n).toBeGreaterThan(avant));
+    await new Promise((fait) => setTimeout(fait, 200));
+    const apres = n;
+    expect(apres).toBeLessThanOrEqual(avant + 2);
+    await new Promise((fait) => setTimeout(fait, 200));
+    expect(n).toBe(apres);
+    return apres;
+  };
   renameSync(join(e.partage, TEAM_DIR), join(e.racine, 'parti'));
-  await vi.waitFor(() => expect(n).toBe(pose + 1));
-  await new Promise((fait) => setTimeout(fait, 100));
-  expect(n).toBe(pose + 1);
+  const parti = await puisPlusRien(pose);
   renameSync(join(e.racine, 'parti'), join(e.partage, TEAM_DIR));
-  await vi.waitFor(() => expect(n).toBe(pose + 2));
+  const revenu = await puisPlusRien(parti);
   cesser();
   await a.transport.append('team', 2, lots(2, 2), jamais);
   await new Promise((fait) => setTimeout(fait, 100));
-  expect(n).toBe(pose + 2);
+  expect(n).toBe(revenu);
 });
 
 it('rien de lisible, et aucun reste, dans le dossier', async () => {
