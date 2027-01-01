@@ -24,7 +24,7 @@
 .team-day.is-absent { background: repeating-linear-gradient(135deg, var(--surface-2) 0 4px, var(--border) 4px 6px); }
 .team-day.is-today { box-shadow: inset 2px 0 0 var(--primary); }
 .team-day b { display: inline-block; min-width: 18px; margin-top: 2px; border-radius: 6px; background: var(--sidebar-active); color: var(--text); font-weight: var(--weight-medium); line-height: 16px; }
-.team-bar { z-index: 1; display: flex; align-items: center; gap: 6px; min-width: 0; height: 28px; min-height: 24px; margin: 0 1px; padding: 0 8px; overflow: hidden; border: 0; border-radius: 6px; background: var(--bar-planned); color: var(--text); font: inherit; font-size: var(--size-small); text-align: left; cursor: pointer; }
+.team-bar { position: relative; z-index: 1; display: flex; align-items: center; gap: 6px; min-width: 0; height: 28px; min-height: 24px; margin: 0 1px; padding: 0 8px; overflow: hidden; border: 0; border-radius: 6px; background: var(--bar-planned); color: var(--text); font: inherit; font-size: var(--size-small); text-align: left; cursor: pointer; }
 .team-bar[draggable='true'] { cursor: grab; }
 .team-bar > svg { flex: none; }
 .team-bar-title { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }

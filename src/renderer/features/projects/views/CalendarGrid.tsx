@@ -6,12 +6,13 @@ import { useMemo, type ReactNode, type Ref } from 'react';
 import type { Item } from '../../../../core/contracts/entities';
 import type { MethodDefinition } from '../../../../core/contracts/method';
 import { compareMeetings } from '../../../../core/meetings/order';
-import { calendarPlace, dayLanes, weekLanes, type WeekLanes } from '../../../../core/domain/calendar-spans';
+import { calendarPlace, dayLanes, tailTitle, weekLanes, type WeekLanes } from '../../../../core/domain/calendar-spans';
 import { dayLongName, monthOf, shiftMonths, shiftWeeks, weekOf, weekTitle } from '../../../../core/domain/calendar-weeks';
 import { formatDateFr, toIsoDate } from '../../../../core/domain/dates';
 import type { DayMark } from '../../../../core/domain/day-marks';
 import { lastDay } from '../../../../core/domain/last-day';
 import { stateCategory } from '../../../../core/domain/method-model';
+import { pausedOn, pausesIn, pausesText, type TaskPause } from '../../../../core/domain/task-pauses';
 import type { ShownSpans } from '../../../../core/domain/wbs-rollup';
 import { planningSpan } from '../../../../core/domain/workday-spans';
 import { pushTo } from '../../../../core/domain/grouping';
@@ -50,18 +51,24 @@ export interface PlacedEntry extends CalendarEntry {
 /**
  * Entrée d'un élément à la date que la vue montre (rôle date, sinon échéance) ; un élément de plusieurs jours commence plus tôt (D-557). `null` : sans
  * date. Avec `spans` (le calendrier d'un projet, qui connaît l'arbre) : un parent a les dates de ses sous-éléments, un seul début suffit (`calendarPlace`).
+ * `pauses` : ses interruptions (`leafPauses`).
  */
-export function placeEntry(def: MethodDefinition, item: Item, spans?: ShownSpans): PlacedEntry | null {
+export function placeEntry(def: MethodDefinition, item: Item, spans?: ShownSpans, pauses?: readonly TaskPause[]): PlacedEntry | null {
+  const place = placeOf(def, item, spans);
+  const shown = place ? pausesIn(place, pauses) : [];
+  return place && { id: item.id, item, ...place, person: assigneeOf(def, item), ...(shown.length > 0 ? { pauses: shown } : {}) };
+}
+function placeOf(def: MethodDefinition, item: Item, spans: ShownSpans | undefined): { start: string; end: string } | null {
   if (spans) {
     const place = calendarPlace(def, item, spans);
-    return place && { id: item.id, item, start: place.start, end: place.day, person: assigneeOf(def, item) };
+    return place && { start: place.start, end: place.day };
   }
   const last = lastDay(def, item);
-  if (last) return { id: item.id, item, start: last.start, end: last.end, person: assigneeOf(def, item) };
+  if (last) return { start: last.start, end: last.end };
   const end = dateOf(def, item, 'date', 'due');
   if (!end) return null;
   const span = planningSpan(def, item);
-  return { id: item.id, item, start: span && span.start < span.end && span.end === end ? span.start : end, end, person: assigneeOf(def, item) };
+  return { start: span && span.start < span.end && span.end === end ? span.start : end, end };
 }
 /** Même jour : ce qui dure la journée garde sa place, puis viennent les réunions à heures, dans l'ordre commun. Les autres jours ne bougent pas. */
 export function inDayOrder(entries: readonly PlacedEntry[], hours: MeetingHoursById): readonly PlacedEntry[] {
@@ -74,6 +81,8 @@ export function inDayOrder(entries: readonly PlacedEntry[], hours: MeetingHoursB
 }
 /** Éléments d'un jour : ceux qui y finissent, puis ceux qui le traversent. */
 export const entriesOfDay = (entries: readonly PlacedEntry[], iso: string): PlacedEntry[] => [...entries.filter((e) => e.end === iso), ...entries.filter((e) => e.start <= iso && iso < e.end)];
+/** Éléments interrompus ce jour-là. */
+export const pausedOfDay = (entries: readonly PlacedEntry[], iso: string): ReadonlySet<string> => new Set(entries.filter((e) => pausedOn(iso, e.pauses)).map((e) => e.id));
 
 /** Mois affiché : sa clé (« AAAA-MM ») et son nom (« mars 2027 »). */
 export function shownMonth(anchor: string): { key: string; name: string } {
@@ -138,12 +147,6 @@ export function CalendarTitle({ display: { mode, anchor }, today }: Omit<NavProp
   );
 }
 
-/** Jours de barre à partir de `iso`, jusqu'à la veille de l'échéance ou au dimanche : la place du titre. */
-function tailDays(iso: string, monday: string, end: string): number {
-  const day = (d: string): number => Date.parse(`${d}T00:00:00Z`) / 86_400_000;
-  return Math.min(day(end), day(monday) + 7) - day(iso);
-}
-
 export interface CalendarGridProps {
   mode: 'month' | 'week';
   /** Jour qui donne le mois ou la semaine affichés. */
@@ -199,7 +202,7 @@ export function CalendarGrid({ mode, anchor, today, entries, defOf, late, blocke
   const cells = Array.from({ length: 42 }, (_, k) => new Date(start.getFullYear(), start.getMonth(), start.getDate() + k));
   const weeks = [0, 1, 2, 3, 4, 5].map((w) => cells.slice(w * 7, w * 7 + 7)).filter((w, idx) => idx < 5 || w[0]!.getMonth() === month.m);
 
-  const dayCell = (iso: string, dayOfMonth: number, outside: boolean, cap: number, lanes: WeekLanes, monday: string) => {
+  const dayCell = (iso: string, dayOfMonth: number, outside: boolean, cap: number, lanes: WeekLanes, days: readonly string[]) => {
     const slots = dayLanes(iso, long, lanes);
     // Un élément qui finit ici est à sa ligne ; les autres suivent, dans la place qui reste.
     const list = (byDate.get(iso) ?? []).filter((e) => !lanes.laneOf.has(e.id));
@@ -241,18 +244,20 @@ export function CalendarGrid({ mode, anchor, today, entries, defOf, late, blocke
             const i = entry.item;
             const def = defOf(i);
             const spans = entry.start < entry.end;
+            const titled = spans ? tailTitle(days, entry, entry.pauses) : null;
+            const paused = pausesText(entry.pauses ?? []);
             const before = markBefore?.(i);
             const why = fixed?.why(i) ?? null;
             const pulls = why === null && move.stretch !== undefined && move.canStretch?.(i) === true;
             if (entry.end !== iso) {
               const first = entry.start === iso;
               const drag = move.tailProps && { ...move.tailProps(i, { day: iso, start: entry.start, end: entry.end }), ...(why === null ? {} : { onDragStart: fixedChipProps(() => fixed!.say(why)).onDragStart }) };
-              return <SpanTail key={i.id} entry={entry} def={def} color={colorOf?.(i)} tint={blocked.has(i.id) ? undefined : tintOf?.(i.id)} before={before} first={first} titled={first || iso === monday ? tailDays(iso, monday, entry.end) : 0} drag={drag} edge={first && pulls && edgeOf(entry, 'start')} onOpen={() => onOpen(i)} />;
+              return <SpanTail key={i.id} entry={entry} def={def} color={colorOf?.(i)} tint={blocked.has(i.id) ? undefined : tintOf?.(i.id)} before={before} first={first} titled={titled?.day === iso ? titled.days : 0} paused={pausedOn(iso, entry.pauses)} drag={drag} edge={first && pulls && edgeOf(entry, 'start')} onOpen={() => onOpen(i)} />;
             }
             const cat = stateCategory(def, i.typeKey, i.state);
-            // Bout d'une barre : le titre est déjà écrit au début. Sans ligne libre, il n'y a pas de barre et la pastille dit tout.
+            // Bout d'une barre : le titre est déjà écrit au début. Sans ligne libre, ou si la semaine n'a avant lui que des jours d'arrêt, la pastille dit tout.
             return (
-              <li key={i.id} data-item-ref={i.ref} data-item-id={i.id} data-item-color={blocked.has(i.id) ? undefined : tintOf?.(i.id)} className={lanes.laneOf.has(i.id) ? `is-lane${iso === monday ? '' : ' is-lane-end'}` : undefined}>
+              <li key={i.id} data-item-ref={i.ref} data-item-id={i.id} data-item-color={blocked.has(i.id) ? undefined : tintOf?.(i.id)} className={lanes.laneOf.has(i.id) ? `is-lane${titled === null ? '' : ' is-lane-end'}` : undefined}>
                 <button
                   type="button"
                   className={`calendar-chip ${cat === 'done' || cat === 'cancelled' ? `closed is-${cat}` : ''}${late.has(i.id) ? ' is-overdue' : ''}${blocked.has(i.id) ? ' is-blocked' : ''}`}
@@ -260,7 +265,7 @@ export function CalendarGrid({ mode, anchor, today, entries, defOf, late, blocke
                   onClick={() => onOpen(i)}
                   {...move.chipProps(i)}
                   {...(why === null ? {} : fixedChipProps(() => fixed!.say(why)))}
-                  title={`${i.ref} — ${i.title}${blocked.has(i.id) ? ` (${blocked.get(i.id)!.toLowerCase()})` : ''}${late.has(i.id) ? ' (en retard)' : ''}`}
+                  title={`${i.ref} — ${i.title}${blocked.has(i.id) ? ` (${blocked.get(i.id)!.toLowerCase()})` : ''}${late.has(i.id) ? ' (en retard)' : ''}${paused ? `, ${paused}` : ''}`}
                 >
                   {/* Marque avant le titre : jamais coupée par l'ellipse (MC69-U-3). */}
                   {blocked.has(i.id) && <span className="blocked-word" data-blocked="true"><Sign kind="blocked" />{blocked.get(i.id)} </span>}
@@ -273,7 +278,7 @@ export function CalendarGrid({ mode, anchor, today, entries, defOf, late, blocke
                   {before}
                   <MeetingTime hours={hours?.get(i.id)} date={entry.end} />
                   <span className={before ? 'sr-only' : 'ref'}>{i.ref}</span> <span className="calendar-chip-title">{i.title}</span>
-                  {spans && <span className="sr-only"> depuis le {formatDateFr(entry.start)}</span>}
+                  {spans && <span className="sr-only"> depuis le {formatDateFr(entry.start)}{paused && `, ${paused}`}</span>}
                 </button>
                 {pulls && [!spans && edgeOf(entry, 'start'), edgeOf(entry, 'end')]}
               </li>
@@ -314,12 +319,12 @@ export function CalendarGrid({ mode, anchor, today, entries, defOf, late, blocke
         </thead>
         <tbody>
           {mode === 'week' ? (
-            <tr>{week.days.map((iso) => dayCell(iso, Number(iso.slice(8, 10)), false, MAX_PER_DAY_WEEK, weekLanes(week.days, long, LANES_WEEK), week.days[0]!))}</tr>
+            <tr>{week.days.map((iso) => dayCell(iso, Number(iso.slice(8, 10)), false, MAX_PER_DAY_WEEK, weekLanes(week.days, long, LANES_WEEK), week.days))}</tr>
           ) : (
             weeks.map((weekCells, w) => {
               const isos = weekCells.map(toIsoDate);
               const lanes = weekLanes(isos, long, LANES);
-              return <tr key={w}>{weekCells.map((day, k) => dayCell(isos[k]!, day.getDate(), day.getMonth() !== month.m, MAX_PER_DAY, lanes, isos[0]!))}</tr>;
+              return <tr key={w}>{weekCells.map((day, k) => dayCell(isos[k]!, day.getDate(), day.getMonth() !== month.m, MAX_PER_DAY, lanes, isos))}</tr>;
             })
           )}
         </tbody>

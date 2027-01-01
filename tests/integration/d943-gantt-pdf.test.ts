@@ -54,6 +54,20 @@ it('dépendances, chemin critique et référence seulement s’ils sont demandé
   expect(html().match(/data-reference/g)).toHaveLength(2);
 });
 
+it('tâche interrompue (D-1558) : le trou est imprimé, sur le Gantt et sur la frise ; jamais celui d’une tâche découpée depuis', async () => {
+  await app.call('items.setScheduling', { id: b, pauses: [{ from: '2031-10-17', to: '2031-10-17' }] });
+  const frise = () => app.call('documents.exportTimelinePdf', { projectId, viewKey: 'planning', scale: 'day', groupBy: 'none', groups: [{ label: null, itemIds: [b] }], unplannedIds: [], targetPath: join(env.root, 'f.pdf'), overwrite: true } as never);
+  await print();
+  expect(html().match(/data-pause/g)).toHaveLength(2); // la barre et la légende
+  await frise();
+  expect(html()).toContain('Rédiger le cahier (interrompue le 17/10/2031)');
+  await app.call('items.create', { projectId, typeKey: 'action', title: 'Relire', parentId: b, fields: { debut: '2031-10-16', echeance: '2031-10-20' } } as never);
+  await print({ overwrite: true });
+  expect(html()).not.toContain('data-pause');
+  await frise();
+  expect(html()).not.toContain('interrompue');
+});
+
 it('refus : référence disparue, aucune ligne datée, fichier existant non confirmé ; rien n’est imprimé', async () => {
   await expect(print({ baselineId: '11111111-1111-4111-8111-111111111111' })).rejects.toMatchObject({ code: 'NOT_FOUND' });
   await expect(print({ rowIds: [elsewhere] })).rejects.toThrow('Aucun élément daté à imprimer.');
