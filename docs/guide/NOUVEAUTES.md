@@ -10,6 +10,10 @@ Ce qui change pour vous d’une version à l’autre de Project OS, la plus réc
 - Plan de l’équipe : une tâche interrompue d’un autre projet ne compte plus la personne comme occupée pendant la pause.
 - L’aperçu du report d’une demande de changement se met à jour tout seul : un élément que vous venez de lier y paraît aussitôt.
 
+### Journal de chantier
+
+- En équipe, si deux personnes ont repris le même fichier du téléphone, un avis le dit et vous choisissez la journée à garder.
+
 ## 0.10.13
 
 ### L’essentiel

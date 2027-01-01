@@ -569,6 +569,7 @@ copier-coller au lieu de diffuser ; accès à ses projets depuis n'importe quel 
 | D-1558 | L'interruption d'une tâche se voit partout où sa barre est dessinée | Fonction demandée par le propriétaire, forme choisie par la session, réversible. [détail](decisions/D-1558.md) |
 | D-1560 | Le journal de chantier se remplit sur un téléphone, photos comprises | Fonction demandée par le propriétaire, forme choisie par la session, réversible. [détail](decisions/D-1560.md) |
 | D-1561 | Les journées du téléphone complètent le journal sans rien écraser | Fonction demandée par le propriétaire, forme choisie par la session, réversible. [détail](decisions/D-1561.md) |
+| D-1562 | Le même journal repris par deux personnes se réduit à une journée | Correction, forme choisie par la session, réversible. [détail](decisions/D-1562.md) |
 | D-1565 | « Placer mes tâches » donne une heure aux tâches du jour qui n’en ont pas | Audit du 31/12, choix de la session, réversible. [détail](decisions/D-1565.md) |
 | D-1566 | L’application peut prévenir à l’heure d’une tâche du plan du jour, éteint au départ | Audit du 31/12, choix de la session, réversible. [détail](decisions/D-1566.md) |
 | D-1570 | L’assistant qui propose des actions lit aussi un fichier Word, PDF ou un courriel, et l’écran dit que tout texte convient | Fonction demandée par le propriétaire le 31/12 (FF-19), forme choisie par la session, réversible, 2026-12-31. [détail](decisions/D-1570.md) |
