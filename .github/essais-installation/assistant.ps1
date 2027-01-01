@@ -35,7 +35,7 @@ Scenario 'A3 fichier tenu, dans l assistant' {
   Poser $V10 '/S /currentuser'; $avant = Empreinte $ParCompte
   $f = Tenir "$ParCompte\resources\app.asar"
   Assistant $V11; Start-Sleep 2; $null = Cliquer 1; Start-Sleep 2; $null = Cliquer 1; Start-Sleep 2; $null = Cliquer 1; AttendreFin; Page 'a3-tenu' 'un autre logiciel tient ce fichier'
-  $null = Cliquer 1; Start-Sleep 3
+  Verifier 'Annuler proposé' (Cliquer 2); Start-Sleep 5
   Verifier 'ancienne version identique' ((Empreinte $ParCompte) -eq $avant)
   $f.Close(); ArreterAssistant
 }
