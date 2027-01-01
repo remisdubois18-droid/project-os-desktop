@@ -559,6 +559,8 @@ copier-coller au lieu de diffuser ; accès à ses projets depuis n'importe quel 
 | D-1540 | Dix registres se trient par leurs titres | Audit du 31/12, choix de la session, réversible. [détail](decisions/D-1540.md) |
 | D-1541 | Un clic droit sur une ligne de registre ouvre un menu | Audit du 31/12, choix de la session, réversible. [détail](decisions/D-1541.md) |
 | D-1542 | Des lignes de registre choisies par leurs cases changent ensemble | Audit du 31/12, choix de la session, réversible. [détail](decisions/D-1542.md) |
+| D-1543 | Les six registres restants se trient par leurs titres | Fonction demandée par le propriétaire, forme choisie par la session, réversible. [détail](decisions/D-1543.md) |
+| D-1544 | Les autres tableaux qu'on parcourt se trient par leurs titres | Suite de D-1543, tableaux choisis par la session, réversible. [détail](decisions/D-1544.md) |
 | D-1545 | Un rapport se dépose tout seul dans un dossier, en PDF ou en Excel, chaque semaine ou chaque mois | Audit du 31/12, choix de la session, réversible. [détail](decisions/D-1545.md) |
 | D-1546 | Un dépôt de rapport manqué se lit dans « Rappels » et se réessaie tout seul | Audit du 31/12, choix de la session, réversible. [détail](decisions/D-1546.md) |
 | D-1550 | Une version montre son travail fait et son travail prévu, au fil des jours | Fonction demandée par le propriétaire, forme choisie par la session, réversible. [détail](decisions/D-1550.md) |

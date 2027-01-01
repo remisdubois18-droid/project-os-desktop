@@ -14,6 +14,11 @@ Ce qui change pour vous d’une version à l’autre de Project OS, la plus réc
 
 - En équipe, si deux personnes ont repris le même fichier du téléphone, un avis le dit et vous choisissez la journée à garder.
 
+### Tableaux
+
+- Fournisseurs, marchés, achats, matériel et salles, réserves, livrables et exigences : un clic sur un titre de colonne trie aussi ces tableaux.
+- Argent à recevoir, suites, formations, invités, parties prenantes, changements, recette, ressources, réunions et éléments supprimés se trient de la même façon.
+
 ## 0.10.13
 
 ### L’essentiel
