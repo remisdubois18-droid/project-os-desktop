@@ -41,6 +41,28 @@ async function image(p, pourquoi) {
   } catch (e) { dire(`pas d'image de ${p} : ${e.message}`); }
 }
 
+/**
+ * Installation de Windows interrompue avant son premier redémarrage : la machine retombe sur l'invite de son micrologiciel, texte jaune sur fond noir.
+ * Vu deux fois sur des machines de GitHub, cause inconnue. L'application n'y est pour rien : elle n'est pas encore là.
+ */
+async function surInvite(p) {
+  try {
+    await qmp(p, 'screendump', { filename: join(D, `${p}.ppm`) });
+    await attendre(500);
+    const t = readFileSync(join(D, `${p}.ppm`));
+    let noirs = 0, jaunes = 0, points = 0;
+    const entete = /^P6\s+\d+\s+\d+\s+255\s/.exec(t.toString('latin1', 0, 40));
+    if (!entete) return false;
+    for (let i = entete[0].length; i + 2 < t.length; i += 3) {
+      points += 1;
+      const [r, v, b] = [t[i], t[i + 1], t[i + 2]].sort((x, y) => y - x);
+      if (r < 20) noirs += 1;
+      else if (r > 200 && v > 200 && b < 120) jaunes += 1;
+    }
+    return noirs > points * 0.9 && jaunes > 150;
+  } catch { return false; }
+}
+
 const fin = {};
 const valeurs = new Map();
 const veilles = {};
@@ -113,18 +135,33 @@ function allumer(p) {
 }
 for (const p of ['a', 'b']) allumer(p);
 
-let code = 1;
-try {
-  // Le disque d'installation demande « appuyez sur une touche » pendant quelques secondes.
+/** Le disque d'installation demande « appuyez sur une touche » pendant quelques secondes. */
+async function appuyer(...lesquels) {
   for (let i = 0; i < 25; i++) {
     await attendre(1_000);
-    for (const p of ['a', 'b']) await qmp(p, 'send-key', { keys: [{ type: 'qcode', data: 'ret' }] }).catch(() => undefined);
+    for (const p of lesquels) await qmp(p, 'send-key', { keys: [{ type: 'qcode', data: 'ret' }] }).catch(() => undefined);
   }
+}
+const reprises = { a: 0, b: 0 };
+let vues = 0;
+
+let code = 1;
+try {
+  await appuyer('a', 'b');
   const limite = debut + 120 * 60_000;
   let prochaine = 1;
   while (!(fin.a && fin.b) && Date.now() < limite) {
     await attendre(5_000);
     const minutes = (Date.now() - debut) / 60_000;
+    // Premières minutes de l'installation, une image toutes les 40 secondes : ce qui l'interrompt ne se voit que là.
+    if (minutes < 6 && minutes > (vues + 1) * 0.66) { vues += 1; await image('a', 'installation'); }
+    for (const p of minutes < 30 ? ['a', 'b'] : []) {
+      if (reprises[p] >= 2 || !(await surInvite(p))) continue;
+      reprises[p] += 1;
+      dire(`${p} : installation de Windows interrompue, reprise depuis le disque (${reprises[p]} sur 2)`);
+      await qmp(p, 'system_reset').catch((e) => dire(`reprise de ${p} : ${e.message}`));
+      await appuyer(p);
+    }
     if (minutes >= prochaine) {
       const muet = ['a', 'b'].filter((p) => Date.now() - vuA[p] > 4 * 60_000);
       for (const p of muet) await image(p, 'sans nouvelles');
