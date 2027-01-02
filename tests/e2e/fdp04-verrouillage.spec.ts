@@ -307,7 +307,8 @@ test('V-08 : une autre personne ouvre l’espace sur son poste : elle ne lit ni 
   const other = sandbox();
   let { app, page } = await launch(s);
   try {
-    await api(page, 'profile.update', { name: 'Alice Durand' });
+    // Tapé dans la fenêtre : changé derrière elle, le nom serait parfois remplacé par celui du compte Windows, déjà proposé.
+    await page.getByLabel('Votre nom').fill('Alice Durand');
     const dir = await createWorkspace(page, s, 'Partagé');
     await createProject(page, 'Salle des fêtes');
     await page.getByRole('button', { name: '+ Action' }).click();
