@@ -76,7 +76,7 @@ describe('table figée des libellés des accords anciens', () => {
     expect(consentAssistants(current(['project'], []))).toEqual(['project']);
   });
 
-  it('libellé d’avant 11fc8be1 → texte seul ; libellé actuel → texte et transcription ; consignes → consignes ; inconnu → rien', () => {
+  it('libellé d’avant 2079e52a → texte seul ; libellé actuel → texte et transcription ; consignes → consignes ; inconnu → rien', () => {
     expect(consentKinds(legacy([OLD_LABEL]))).toEqual(['meeting.text']);
     expect(consentKinds(legacy([CURRENT_LABEL])).sort()).toEqual(['meeting.text', 'meeting.transcription']);
     expect(consentKinds(legacy([FIXED_LABEL]))).toEqual(['instructions.fixed']);
@@ -97,7 +97,7 @@ describe('consentCovers (fonction pure)', () => {
     expect(consentCovers(meetingAll, 'administration', 'admin.question')).toBe(false);
   });
 
-  it('accord ancien (libellé d’avant 11fc8be1) : texte couvert, transcription non couverte', () => {
+  it('accord ancien (libellé d’avant 2079e52a) : texte couvert, transcription non couverte', () => {
     expect(consentCovers(meetingOld, 'meeting-actions', 'meeting.actions', 'text')).toBe(true);
     expect(consentCovers(meetingOld, 'meeting-actions', 'meeting.actions', 'transcription')).toBe(false);
   });

@@ -1,10 +1,10 @@
 # Consigne d'étude — Espace de travail et dossiers de projet (sans code)
 
-Suite de l'audit du 21/12/2026 (version 0.9.1, construction 6a4c7e5). Étude lancée par la coordination le 21/12/2026,
+Suite de l'audit du 21/12/2026 (version 0.9.1, construction a9e02be). Étude lancée par la coordination le 21/12/2026,
 à la demande du propriétaire (D-292 : un chantier = une conversation).
 
 - Code : `etude-espace-projets`
-- Branche : `claude/etude-espace-projets`, partie de `main` à `6a4c7e51267ead754fec465ac89bc702b09c5670`
+- Branche : `claude/etude-espace-projets`, partie de `main` à `a9e02be8fbf4a297ad2521aecb6e57bcbec77555`
 - Modèle et effort : Fable, effort élevé. **Niveau 3**, cas (c) : choix d'architecture difficile à défaire ensuite, et
   cas (b) : changement de structure des données. Relecture par un sous-agent Opus distinct, effort élevé, pour la
   partie chiffrement, mot de passe et verrou.

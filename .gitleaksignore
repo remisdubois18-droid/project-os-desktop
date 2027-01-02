@@ -1,29 +1,29 @@
 # Fausses alertes de gitleaks, par empreinte (commit:fichier:règle:ligne). Une ligne = un mot de passe d’essai, jamais un vrai secret.
 # Demande 150 (audit du 21/12/2026) : mot de passe courant « refusé » dans un essai du coffre.
-7eb6458814b1d51a2a3126aef2d70426bbd875d2:tests/integration/audit2112-chiffrement.test.ts:generic-api-key:128
+5350e84fc074a1878e352fd12645dc5144ee986a:tests/integration/audit2112-chiffrement.test.ts:generic-api-key:128
 # Demande 202 : mot de passe d’essai de la sauvegarde témoin 0.9.1, données inventées.
-5ff79a22d79bc949c03fb66fa33b6e5dbafad1c9:tests/fixtures/espaces-livres/fabriquer-0.9.1.ts.txt:generic-api-key:41
+dd0e32b704cedd4f669a24b76f3cae2ed4536725:tests/fixtures/espaces-livres/fabriquer-0.9.1.ts.txt:generic-api-key:41
 # Demande 197 (D-485, copie du projet) : empreinte publique de la migration « projectcopy.0001_keys », prise pour une clé à cause de son nom.
-a76302ae7f36ada59124aa851c5899ae27282c93:tests/unit/migrations-frozen.test.ts:generic-api-key:436
+88af79a69495750963342157b388d6152833d037:tests/unit/migrations-frozen.test.ts:generic-api-key:436
 # Demande 253 (D-581) : clé inventée du serveur simulé, jamais envoyée à un vrai service.
-7580cd4d26c8c4289618159ed99fffb8298625e7:tests/integration/d581-cles-et-arret.test.ts:generic-api-key:9
+e1cb1696466ed8fce4afc4fb3b6d9ee6851b4fbf:tests/integration/d581-cles-et-arret.test.ts:generic-api-key:9
 # Demande 293 (D-613) : clé inventée du serveur simulé, jamais envoyée à un vrai service.
-30649b2b0be4f0c72b1f14bc6495bf2981e73cf6:tests/integration/d613-assistant.test.ts:generic-api-key:11
+c4e2438332ad2796f519f8ef7ec383574b6460ff:tests/integration/d613-assistant.test.ts:generic-api-key:11
 # D-584 : clés et repères inventés des essais de l'assistant, jamais envoyés à un vrai service.
-c05a68d953c63a6191adefab1d737e3c6236dec4:tests/helpers/ia-en-ligne.ts:generic-api-key:13
-c05a68d953c63a6191adefab1d737e3c6236dec4:tests/unit/ia-anon-relance1-valeurs.test.ts:generic-api-key:76
-c05a68d953c63a6191adefab1d737e3c6236dec4:tests/unit/ia-anon-relance1-valeurs.test.ts:generic-api-key:90
-d6f1d96b1f58a8dd8583543ad2d045e4c6eba1cc:tests/integration/assistant-accord-montants.test.ts:generic-api-key:15
+7803e7d243ff21673f4b61f8f133689e31effcd5:tests/helpers/ia-en-ligne.ts:generic-api-key:13
+7803e7d243ff21673f4b61f8f133689e31effcd5:tests/unit/ia-anon-relance1-valeurs.test.ts:generic-api-key:76
+7803e7d243ff21673f4b61f8f133689e31effcd5:tests/unit/ia-anon-relance1-valeurs.test.ts:generic-api-key:90
+01046e88e017decd19f23dea688d8262b18476e3:tests/integration/assistant-accord-montants.test.ts:generic-api-key:15
 # Relecture d'ensemble : empreinte publique d'une migration, prise pour une clé à cause de son nom ; mot de passe inventé d'un essai.
-4466abb453ac6202e5a582cf194c65a52b2728ef:tests/unit/migrations-frozen.test.ts:generic-api-key:496
-084f67422433351882154b80c4a6192fd218b8a0:tests/integration/export-chiffre-ouvrir.test.ts:generic-api-key:18
+7b10a350f21a731ab6288238b3e395c262e1ab62:tests/unit/migrations-frozen.test.ts:generic-api-key:496
+2f33095033effb460c26135963b5b170136fb5b0:tests/integration/export-chiffre-ouvrir.test.ts:generic-api-key:18
 # D-619 : noms de migrations dans l'espace d'essai et les fichiers de projet de la 0.9.1 (« meetings.0008_access_private_notes »).
-021e02cf821500111e44528ad173656463a77330:tests/fixtures/espaces-livres/0.9.1-complet.json:generic-api-key:42
-021e02cf821500111e44528ad173656463a77330:tests/fixtures/espaces-livres/0.9.1-complet-pret.posprojet:generic-api-key:1
-021e02cf821500111e44528ad173656463a77330:tests/fixtures/espaces-livres/0.9.1-complet-pret.posprojet:generic-api-key:2
-021e02cf821500111e44528ad173656463a77330:tests/fixtures/espaces-livres/0.9.1-complet-projet.posprojet:generic-api-key:1
-021e02cf821500111e44528ad173656463a77330:tests/fixtures/espaces-livres/0.9.1-complet-projet.posprojet:generic-api-key:2
+a87edfdfddafa4387073a7066c899743b58dd326:tests/fixtures/espaces-livres/0.9.1-complet.json:generic-api-key:42
+a87edfdfddafa4387073a7066c899743b58dd326:tests/fixtures/espaces-livres/0.9.1-complet-pret.posprojet:generic-api-key:1
+a87edfdfddafa4387073a7066c899743b58dd326:tests/fixtures/espaces-livres/0.9.1-complet-pret.posprojet:generic-api-key:2
+a87edfdfddafa4387073a7066c899743b58dd326:tests/fixtures/espaces-livres/0.9.1-complet-projet.posprojet:generic-api-key:1
+a87edfdfddafa4387073a7066c899743b58dd326:tests/fixtures/espaces-livres/0.9.1-complet-projet.posprojet:generic-api-key:2
 # Demande 377 (D-719) : clé inventée du serveur simulé, jamais envoyée à un vrai service.
-ef1d2da2f9f383fcd214d1574c4b3261687ee1ab:tests/integration/propositions-ia-d719.test.ts:generic-api-key:11
+2d88bb794328b533759c54d769b06db4e556efcf:tests/integration/propositions-ia-d719.test.ts:generic-api-key:11
 # D-1053 : clé courte d'une méthode d'essai, prise pour une clé d'accès.
-d755c68389e261a9d99c0a4cadc5f861708934d5:tests/integration/d1053-jalons-valeur.test.ts:generic-api-key:28
+59b4b0838e8c05d6c3d933ed07d9521c26cf63ae:tests/integration/d1053-jalons-valeur.test.ts:generic-api-key:28

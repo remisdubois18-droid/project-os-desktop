@@ -52,7 +52,7 @@ copie ; elles ne contiennent aucune règle propre à une organisation.
 
 ## Arbitrages à documenter avant la tranche concernée
 
-Voir Questions ouvertes (archivé : `git show fb9fcbcf9:docs/OPEN_QUESTIONS.md`). Toute nouvelle décision doit préciser sa date, sa motivation, ses conséquences et les alternatives examinées. Une proposition technique n'est pas validée par sa simple présence dans ce dépôt.
+Voir Questions ouvertes (archivé : `git show 934b5fc74:docs/OPEN_QUESTIONS.md`). Toute nouvelle décision doit préciser sa date, sa motivation, ses conséquences et les alternatives examinées. Une proposition technique n'est pas validée par sa simple présence dans ce dépôt.
 
 
 
@@ -60,7 +60,7 @@ Voir Questions ouvertes (archivé : `git show fb9fcbcf9:docs/OPEN_QUESTIONS.md`)
 
 ### Recadrage du propriétaire (2026-10-25)
 
-Détail et lecture de la coordination : `git show fb9fcbcf9:docs/revue/RECADRAGE_2026-10-25.md`. Réponses mot pour mot dans ce fichier (RC-1 à RC-7).
+Détail et lecture de la coordination : `git show 934b5fc74:docs/revue/RECADRAGE_2026-10-25.md`. Réponses mot pour mot dans ce fichier (RC-1 à RC-7).
 En bref : arrêt général maintenu ; grille des droits, équipe complète (SD) et connecteurs par familles (CF) en pause ; droits réduits
 aux chefs de projet (relais en modification ou lecture) et au PMO ou à la DSI en lecture ; ProjectOS prépare la communication à
 copier-coller au lieu de diffuser ; accès à ses projets depuis n'importe quel PC avec son compte.

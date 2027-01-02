@@ -27,7 +27,7 @@ Deux postes qui ont reçu les mêmes lots ont le même état, quel que soit l'or
 
 ## Pourquoi ne pas reprendre l'ancien code
 
-L'ancien mode équipe (retiré par D-313, dernière version : `02ff0408b`) faisait **rejouer chaque appel** par un serveur, puis par chaque
+L'ancien mode équipe (retiré par D-313, dernière version : `2756adca7`) faisait **rejouer chaque appel** par un serveur, puis par chaque
 poste. **[vérifié]** Ses cinq conflits à deux postes (D-47) avaient trois causes, toutes dues au rejeu : écriture invisible pour la
 détection, texte dépendant de l'ordre, valeur recalculée ailleurs. Un document généré ne se rejoue pas. Et sans serveur, personne ne
 fixe l'ordre.

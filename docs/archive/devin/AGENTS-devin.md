@@ -4,7 +4,7 @@
 
 Le dossier est un clone complet de `remisdubois18-droid/project-os-desktop`.
 La branche locale préparée est `devin/preparation-locale`, créée depuis
-`origin/claude/cool-curie-c6snmd` au commit `af2855293f2540629441b7cbb7f92aa807c74928`.
+`origin/claude/cool-curie-c6snmd` au commit `ef73ebcab6f0f10f90e68d017e14a2fa0b3a5742`.
 `main` ne contient que neuf documents de conception. Ne repartez pas de `main` pour développer l'application.
 Les autres branches et leur historique sont présents ; une fonction peut exister sur une branche non intégrée.
 

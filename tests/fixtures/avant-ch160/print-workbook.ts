@@ -1,5 +1,5 @@
-// FIGÉ, NE PAS MODIFIER ; référence de CH-160 (BAO-8, D-268). Copie exacte de `3e10b079:src/core/documents/print-workbook.ts`
-// (dernier état avant l'option des cellules typées, `5bcf610c`), imports seuls réécrits vers `src/`. Importé seulement par
+// FIGÉ, NE PAS MODIFIER ; référence de CH-160 (BAO-8, D-268). Copie exacte de `094796b8:src/core/documents/print-workbook.ts`
+// (dernier état avant l'option des cellules typées, `814d03ba`), imports seuls réécrits vers `src/`. Importé seulement par
 // `tests/unit/bao8-classeur-egalite.test.ts` : ce n'est pas une seconde implémentation (CH-12).
 /**
  * Brique commune « document imprimable → classeur Excel » (BAO-16, UC-15, UC-21 ; décision de la coordination, Demande

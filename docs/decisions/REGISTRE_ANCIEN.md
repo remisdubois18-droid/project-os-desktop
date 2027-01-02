@@ -20,21 +20,21 @@ le détail de chacune est dans ce dossier.
 | D-10 | Possibilité future de collaboration | Prévoir la séparation des responsabilités sans imposer un serveur en V1 [détail](D-10.md) |
 | D-11 | Nouveau dépôt de conception pour Project OS | Le code de l'application actuelle n'est pas importé automatiquement. [détail](D-11.md) |
 | D-12 | Version diffusée = application finie, avec droits d'équipe  | Jalon de sortie revu (`DELIVERY_PLAN.md`) ; versions de travail non diffusées. [détail](D-12.md) |
-| D-13 | Comptes et rôles  | Conception `git show fb9fcbcf9:docs/conception/COLLABORATION.md`  [détail](D-13.md) |
+| D-13 | Comptes et rôles  | Conception `git show 934b5fc74:docs/conception/COLLABORATION.md`  [détail](D-13.md) |
 | D-14 | Tous les formats des suites Microsoft et LibreOffice : importer, prévisualiser, générer, exporter  | Matrice `docs/conception/FORMATS.md` [détail](D-14.md) |
 | D-15 | Stack Electron, TypeScript, React, SQLite (R-08, 2026-09-27) | H-01 et H-02 deviennent des décisions ; ADR-0001 et ADR-0002 confirmés. [détail](D-15.md) |
 | D-16 | Licence propriétaire du produit, aucune licence open source appliquée  | Composants tiers à licences compatibles  [détail](D-16.md) |
-| D-17 | Audio et transcription engagés, fournisseur non figé (R-04)  | `git show fb9fcbcf9:docs/conception/FOURNISSEURS.md`, `git show fb9fcbcf9:docs/conception/EXTENSIONS_CODE.md`. [détail](D-17.md) |
+| D-17 | Audio et transcription engagés, fournisseur non figé (R-04)  | `git show 934b5fc74:docs/conception/FOURNISSEURS.md`, `git show 934b5fc74:docs/conception/EXTENSIONS_CODE.md`. [détail](D-17.md) |
 | D-18 | Aucun seuil ni cycle imposé (R-06, R-07)  | Écarts EC-35 à EC-39. [détail](D-18.md) |
 | D-19 | Formats : en plus des suites, diagrammes, planification de projet, notes et publication  | `docs/conception/FORMATS.md` ; chantier Formats. [détail](D-19.md) |
-| D-20 | Rôles et permissions personnalisables, sans liste fermée : catalogue de toutes les capacités, portées espace/projet/objet, règles explicites, préréglages seulement comme aide, refus par défaut, contrôle par l'autorité et … | `git show fb9fcbcf9:docs/conception/COLLABORATION.md` §4  [détail](D-20.md) |
-| D-21 | Transcription locale et externe au choix, moteurs substituables, réglages de confidentialité  | `git show fb9fcbcf9:docs/conception/FOURNISSEURS.md` §4.2. [détail](D-21.md) |
-| D-22 | Plateforme extensible et catalogue de connecteurs couvrant toutes les familles d'outils  | `git show fb9fcbcf9:docs/conception/FOURNISSEURS.md` §4.1. [détail](D-22.md) |
-| D-23 | Assistants : fournisseurs les plus connus, local et adaptateur générique  | `git show fb9fcbcf9:docs/conception/FOURNISSEURS.md` §4.3. [détail](D-23.md) |
-| D-24 | Extensions : administrateur (plafond) puis utilisateur (poste) accordent les permissions  | `git show fb9fcbcf9:docs/conception/EXTENSIONS_CODE.md` §3.2. [détail](D-24.md) |
+| D-20 | Rôles et permissions personnalisables, sans liste fermée : catalogue de toutes les capacités, portées espace/projet/objet, règles explicites, préréglages seulement comme aide, refus par défaut, contrôle par l'autorité et … | `git show 934b5fc74:docs/conception/COLLABORATION.md` §4  [détail](D-20.md) |
+| D-21 | Transcription locale et externe au choix, moteurs substituables, réglages de confidentialité  | `git show 934b5fc74:docs/conception/FOURNISSEURS.md` §4.2. [détail](D-21.md) |
+| D-22 | Plateforme extensible et catalogue de connecteurs couvrant toutes les familles d'outils  | `git show 934b5fc74:docs/conception/FOURNISSEURS.md` §4.1. [détail](D-22.md) |
+| D-23 | Assistants : fournisseurs les plus connus, local et adaptateur générique  | `git show 934b5fc74:docs/conception/FOURNISSEURS.md` §4.3. [détail](D-23.md) |
+| D-24 | Extensions : administrateur (plafond) puis utilisateur (poste) accordent les permissions  | `git show 934b5fc74:docs/conception/EXTENSIONS_CODE.md` §3.2. [détail](D-24.md) |
 | D-25 | Version diffusable : les 42 cas d'usage vérifiés  | `docs/DELIVERY_PLAN.md`. [détail](D-25.md) |
-| D-26 | Hébergement de la collaboration au choix de la personne ou de l'équipe : local ou cloud et, pour le cloud, son exploitant  | `git show fb9fcbcf9:docs/conception/COLLABORATION.md` §3.1 ; lots C3 à C7. [détail](D-26.md) |
-| D-27 | Audio et transcription : accord avant l'enregistrement, accord distinct avant tout envoi externe, choix tracés, informations visibles  | `git show fb9fcbcf9:docs/conception/FOURNISSEURS.md` §4.2 ; lots P3, P4. [détail](D-27.md) |
+| D-26 | Hébergement de la collaboration au choix de la personne ou de l'équipe : local ou cloud et, pour le cloud, son exploitant  | `git show 934b5fc74:docs/conception/COLLABORATION.md` §3.1 ; lots C3 à C7. [détail](D-26.md) |
+| D-27 | Audio et transcription : accord avant l'enregistrement, accord distinct avant tout envoi externe, choix tracés, informations visibles  | `git show 934b5fc74:docs/conception/FOURNISSEURS.md` §4.2 ; lots P3, P4. [détail](D-27.md) |
 | D-28 | « Project OS » reste un nom provisoire de test  | ADR-0009 ; préalable de diffusion (`docs/DELIVERY_PLAN.md`). [détail](D-28.md) |
 | D-29 | Licence propriétaire d'utilisation, distribution gratuite ou payante  | Aucun texte juridique rédigé par la coordination  [détail](D-29.md) |
 | D-30 | Rotation de la sauvegarde programmée, trois choix du propriétaire (2026-10-25) : O-8 « Garder + message » : les entrées gelées après une incohérence de dates restent gelées et ne sont jamais effacées, l'écran dit que … | `backup/schedule.ts` (`pruneScheduledFiles`), fiche SAV § 10  [détail](D-30.md) |
@@ -46,27 +46,27 @@ le détail de chacune est dans ce dossier.
 | D-36 | Pack de méthode SCR-P (réserve, remarque, catégories d'acteur du pack DSI pour la séance et le compte rendu), décision du propriétaire du 2026-10-26 : reste en brouillon non validé | Rien n'est activé  [détail](D-36.md) |
 | D-37 | Droits de la condition de transition « objets liés » (SCR-A1), décision du propriétaire du 2026-10-26 : mêmes droits que les autres conditions de transition (modification des méthodes dans le Studio) | Aucune règle de droit nouvelle  [détail](D-37.md) |
 | D-38 | Suite à cadrer en premier, choix du propriétaire du 2026-10-26 : connecteurs (premier lot)  | Cadrage puis contre-revue avant tout chantier (comme pour le plan v1)  [détail](D-38.md) |
-| D-39 | Connecteurs, choix des outils (propriétaire, 2026-10-26) : tous les outils proposés sont retenus comme cible (GitHub, Jira, OpenProject/Redmine/GLPI, Excel/Project par fichiers) et le propriétaire exige « au minimum le … | Le top 5 est établi par recherche en ligne sourcée (workflow du 2026-10-26, `git show fb9fcbcf9:docs/conception/CONNECTEURS_LEADERS_MARCHE_2026-10-26.md`) et soumis à la validation du propriétaire avant tout profil d'outil  [détail](D-39.md) |
+| D-39 | Connecteurs, choix des outils (propriétaire, 2026-10-26) : tous les outils proposés sont retenus comme cible (GitHub, Jira, OpenProject/Redmine/GLPI, Excel/Project par fichiers) et le propriétaire exige « au minimum le … | Le top 5 est établi par recherche en ligne sourcée (workflow du 2026-10-26, `git show 934b5fc74:docs/conception/CONNECTEURS_LEADERS_MARCHE_2026-10-26.md`) et soumis à la validation du propriétaire avant tout profil d'outil  [détail](D-39.md) |
 | D-40 | Connecteurs, fichier d'export (propriétaire, 2026-10-26) : pas de vrai export à fournir  | Les écrans et rapports disent « essayé sur fichier fabriqué »  [détail](D-40.md) |
 | D-41 | Connecteurs, numéro de ticket (propriétaire, 2026-10-26) : oui, ProjectOS mémorise le numéro de ticket de l'outil d'origine pour retrouver un ticket dont le titre a changé à la réimportation | Chantier S1b (clé externe dans la provenance d'import, deux contrats partagés, aucune migration SQL) après S1a [détail](D-41.md) |
 | D-42 | Séance, écran public et diapositives (propriétaire, 2026-10-26) : oui à une fenêtre « Écran public » (nom du point en cours + chronomètre + écran noir, jamais de notes) et oui aux diapositives rendues dans la foulée  | Sessions E4 (écran public), E5a (essai pdf.js borné), E5b (dérivation du PDF d'une pièce jointe), puis E5c  [détail](D-42.md) |
-| D-43 | Connecteurs, choix des outils après la recherche sourcée (propriétaire, 2026-10-26, `git show fb9fcbcf9:docs/conception/CONNECTEURS_LEADERS_MARCHE_2026-10-26.md`) : profils d'import par fichier pour les cinq leaders Jira, Microsoft … | Tranches CONN-S1a (profils des cinq leaders), CONN-S2b (descripteur Redmine, URL d'instance saisie par le client) lancées  [détail](D-43.md) |
+| D-43 | Connecteurs, choix des outils après la recherche sourcée (propriétaire, 2026-10-26, `git show 934b5fc74:docs/conception/CONNECTEURS_LEADERS_MARCHE_2026-10-26.md`) : profils d'import par fichier pour les cinq leaders Jira, Microsoft … | Tranches CONN-S1a (profils des cinq leaders), CONN-S2b (descripteur Redmine, URL d'instance saisie par le client) lancées  [détail](D-43.md) |
 | D-44 | Suite des connecteurs et du dossier partagé (propriétaire, 2026-10-26, réponses à ORCH) : réplication des imports — « lancer un chantier de réplication » (les éléments créés par un import voyagent vers les autres … | Chantiers lancés le 2026-10-26 (vague 22) : REP-IMP, CONN-S3a, CONN-S3b, CONN-S3c, P4E [détail](D-44.md) |
 | D-45 | Azure DevOps Server et documentation des outils (propriétaire, 2026-10-26) : « Autoriser les sites de documentation, puis reprise » — le propriétaire ajoute dans les réglages de l'environnement (Network access, Allowed … | Action du propriétaire en attente (au 2026-10-26 ~10:00Z les cinq hôtes testés répondent encore « injoignable » depuis ORCH)  [détail](D-45.md) |
 | D-46 | Suite après la vérification V7 finale (propriétaire, 2026-10-26, réponses à ORCH) : grosse passe des 16 modèles de communication — « Plus tard » (les 16 modèles restent validés tels quels, sans relecture)  | Aucun chantier lancé  [détail](D-46.md) |
 | D-47 | Suite de la passe complète du 2026-10-27 (propriétaire, réponses à ORCH) : collaboration entre plusieurs ordinateurs — « Tout corriger : conflits et documents » (les cinq conflits à deux postes A2, A3, A5, A6, RV1 et … | Chantiers lancés le 2026-10-27 : six corrections (dates, champ « Référence », notes d'une diapositive masquée, validation d'une proposition d'assistant, clôture et enregistrements, petits défauts) et trois chantiers de … [détail](D-47.md) |
-| D-48 | Choix d'ORCH du 2026-10-27, tirés des recommandations des conceptions (à confirmer ou renverser par le propriétaire) : conflits à deux postes (`git show fb9fcbcf9:docs/conception/COLLAB_CONFLITS_2026-10-27.md`) — on reprend A2, A3, … | Chantiers lancés : COLLAB-S1-ROLES, AP-P0-T3, AP-PREALABLES, CORR-RESTES-V36 [détail](D-48.md) |
+| D-48 | Choix d'ORCH du 2026-10-27, tirés des recommandations des conceptions (à confirmer ou renverser par le propriétaire) : conflits à deux postes (`git show 934b5fc74:docs/conception/COLLAB_CONFLITS_2026-10-27.md`) — on reprend A2, A3, … | Chantiers lancés : COLLAB-S1-ROLES, AP-P0-T3, AP-PREALABLES, CORR-RESTES-V36 [détail](D-48.md) |
 | D-49 | Réponses du propriétaire à ORCH du 2026-10-27 (seconde série) : documents entre postes, version concurrente — « Version en attente (D-SD-1 A) » (le point attribue le numéro  | Chantiers à lancer dans l'ordre : COLLAB-S2 (A3 + A2), DOC-0 (sondes et contrats partagés, reprise évaluée de `claude/chantier-sd-documents`), puis COLLAB-S3 (A5) après la fusion de DOC-0 (mêmes fichiers de contrat), … [détail](D-49.md) |
 | D-50 | Réponses du propriétaire à ORCH du 2026-10-27 (troisième série, restes de la passe complète) : notifications qui recouvrent des commandes — « Disparition automatique » (succès et informations se ferment seuls  | Chantiers : CORR-UX-NOTIFS-STATUT (les deux premiers, constat réel d'abord : le code retire déjà les succès et informations après 3,5 s), CONC-UC36-CODE-DEFAUT (conception du code par défaut en équipe et de ses effets … [détail](D-50.md) |
-| D-51 | Choix d'ORCH du 2026-10-27 après les sondes DOC-0 (`git show fb9fcbcf9:docs/revue/SONDES_DOC0_2026-10-27.md`), à confirmer ou renverser par le propriétaire : documents entre postes — DOC-0 est fusionné seul  | Chantiers : DOC-1A-DOCUMENTS, DOC-3-PACKS, COLLAB-S3-REFERENCES (vague 39)  [détail](D-51.md) |
-| D-52 | Réponses du propriétaire à ORCH du 2026-10-27 (quatrième série, code par défaut en équipe, UC-36, `git show fb9fcbcf9:docs/conception/CODE_PAR_DEFAUT_EQUIPE_2026-10-27.md` §4.4) : O1 reprise — « Redemander le code à chaque … | Chantiers : CONC-UC36-ADD (conception de la clé de récupération et du code d'invitation, avant construction), UC36-C1 (noyau de la règle : exigence dérivée, dérogation tracée), puis C2 (écrans et rattrapage), C3 … [détail](D-52.md) |
-| D-53 | Choix d'ORCH du 2026-10-27 après la conception CONC-UC36-ADD (`git show fb9fcbcf9:docs/conception/INVITATION_ET_CLE_RECUPERATION_2026-10-27.md` §6), tirés de ses recommandations, à confirmer ou renverser par le propriétaire : D-A … | Chantiers : UC36-C2 (écrans) et UC36-C3 (essais) lancés avec C1 fusionné  [détail](D-53.md) |
-| D-54 | Réponses du propriétaire à ORCH du 2026-10-27 (cinquième série, préparation Windows 11, `git show fb9fcbcf9:docs/conception/PLAN_WINDOWS_2026-10-27.md` §4) : recette hébergée W1 — « Oui, une recette complète » (une seule, lancée … | Chantiers : CONC-ONE-WIN (W3a) lancé [détail](D-54.md) |
+| D-51 | Choix d'ORCH du 2026-10-27 après les sondes DOC-0 (`git show 934b5fc74:docs/revue/SONDES_DOC0_2026-10-27.md`), à confirmer ou renverser par le propriétaire : documents entre postes — DOC-0 est fusionné seul  | Chantiers : DOC-1A-DOCUMENTS, DOC-3-PACKS, COLLAB-S3-REFERENCES (vague 39)  [détail](D-51.md) |
+| D-52 | Réponses du propriétaire à ORCH du 2026-10-27 (quatrième série, code par défaut en équipe, UC-36, `git show 934b5fc74:docs/conception/CODE_PAR_DEFAUT_EQUIPE_2026-10-27.md` §4.4) : O1 reprise — « Redemander le code à chaque … | Chantiers : CONC-UC36-ADD (conception de la clé de récupération et du code d'invitation, avant construction), UC36-C1 (noyau de la règle : exigence dérivée, dérogation tracée), puis C2 (écrans et rattrapage), C3 … [détail](D-52.md) |
+| D-53 | Choix d'ORCH du 2026-10-27 après la conception CONC-UC36-ADD (`git show 934b5fc74:docs/conception/INVITATION_ET_CLE_RECUPERATION_2026-10-27.md` §6), tirés de ses recommandations, à confirmer ou renverser par le propriétaire : D-A … | Chantiers : UC36-C2 (écrans) et UC36-C3 (essais) lancés avec C1 fusionné  [détail](D-53.md) |
+| D-54 | Réponses du propriétaire à ORCH du 2026-10-27 (cinquième série, préparation Windows 11, `git show 934b5fc74:docs/conception/PLAN_WINDOWS_2026-10-27.md` §4) : recette hébergée W1 — « Oui, une recette complète » (une seule, lancée … | Chantiers : CONC-ONE-WIN (W3a) lancé [détail](D-54.md) |
 | D-55 | Suite de D-54 : extensions à code sous Windows (UC-38) — le propriétaire a répondu « décidez » après une explication en termes simples  | Aucun chantier. [détail](D-55.md) |
-| D-56 | Réponse du propriétaire à ORCH du 2026-10-27 (sixième série, version en attente, `git show fb9fcbcf9:docs/conception/VERSION_EN_ATTENTE_2026-10-27.md` §4) : « Garder l'existant, reporter » — la voie livrée par DOC-1a (refus de … [détail](D-56.md) |
-| D-57 | Réponses du propriétaire à ORCH du 2026-10-27 (sixième série, lecteur OneNote sous Windows, `git show fb9fcbcf9:docs/conception/ONE_WINDOWS_2026-10-27.md` §7 décisions 1 à 4) : voie — « C d'abord, A si nécessaire » (module portable … [détail](D-57.md) |
+| D-56 | Réponse du propriétaire à ORCH du 2026-10-27 (sixième série, version en attente, `git show 934b5fc74:docs/conception/VERSION_EN_ATTENTE_2026-10-27.md` §4) : « Garder l'existant, reporter » — la voie livrée par DOC-1a (refus de … [détail](D-56.md) |
+| D-57 | Réponses du propriétaire à ORCH du 2026-10-27 (sixième série, lecteur OneNote sous Windows, `git show 934b5fc74:docs/conception/ONE_WINDOWS_2026-10-27.md` §7 décisions 1 à 4) : voie — « C d'abord, A si nécessaire » (module portable … [détail](D-57.md) |
 | D-58 | Choix d'ORCH du 2026-10-27, à confirmer ou renverser par le propriétaire | Chantiers : C4 (reverrouillage, vague 46), mise à jour du guide `13-comptes-equipe.md` (poste rejoint) [détail](D-58.md) |
-| D-59 | Réponses du propriétaire à ORCH du 2026-10-27 et 2026-10-28 (recentrage et inventaire des fonctions) | Plan global à valider : `git show fb9fcbcf9:docs/conception/PLAN_GLOBAL_2026-10-28.md` [détail](D-59.md) |
+| D-59 | Réponses du propriétaire à ORCH du 2026-10-27 et 2026-10-28 (recentrage et inventaire des fonctions) | Plan global à valider : `git show 934b5fc74:docs/conception/PLAN_GLOBAL_2026-10-28.md` [détail](D-59.md) |
 | D-60 | Choix d'ORCH du 2026-10-28 (vague 47), réversibles, à confirmer ou renverser par le propriétaire [détail](D-60.md) |
 | D-61 | Réponses du propriétaire à ORCH du 2026-10-29 : partage de projet entre chefs de projet | Le partage (axe F) peut être cadré puis construit dans l'ordre des tranches : T1 fichier du projet (fabriquer, vérifier, appliquer), T2 dépôt et lecture dans le dossier partagé du projet, T3 relais (dates, rappel, … [détail](D-61.md) |
 | D-62 | Réponses du propriétaire à ORCH du 2026-10-29 : Kanban « à la Trello » et essai sous Windows | Un écart Trello / ProjectOS est établi puis soumis au propriétaire pour priorité  [détail](D-62.md) |
@@ -131,7 +131,7 @@ le détail de chacune est dans ce dossier.
 | D-121 | CORR-COURSE-COMPTE intégrée et close le 2026-11-02 | CORR-COURSE-COMPTE close. [détail](D-121.md) |
 | D-122 | Intégration groupée d'AIDE-T6-T10 (aide intégrée et glossaire), de T10c (la recherche trouve aussi les cases) et de T11a (boutons de carte et de tableau) le 2026-11-03 | AIDE-T6-T10 et T10 clos ; T11a intégré. [détail](D-122.md) |
 | D-123 | T11b puis T11c (échéance qui se répète, cartes qui se répètent) en une session, et T9b (copier un tableau, modèles de tableau, galerie locale) lancés le 2026-11-03, en parallèle | T11b, T11c, T9b lancés. [détail](D-123.md) |
-| D-124 | V15 (parcours de qualité avec un trousseau réel) passé le 2026-11-03 sur la tête `6fc363cc` | V15 vert. [détail](D-124.md) |
+| D-124 | V15 (parcours de qualité avec un trousseau réel) passé le 2026-11-03 sur la tête `c2562d34` | V15 vert. [détail](D-124.md) |
 | D-125 | T9b (copier un tableau libre avec ou sans ses cartes, modèles de tableau du poste et du compte, galerie locale) intégré le 2026-11-03 | T9b intégré. [détail](D-125.md) |
 | D-126 | T11b (échéance qui se répète) et T11c (cartes qui se répètent) intégrés, T11 close le 2026-11-03 | T11 close. [détail](D-126.md) |
 | D-127 | Lancés le 2026-11-03, en parallèle : T12a puis T12b (règles automatiques sur événement, plafond réglable, règles sautées), T9c (exporter un projet, imprimer en colonnes), l'étape des rappels des cases de T7 (P4) et … | Quatre lancements. [détail](D-127.md) |
@@ -381,12 +381,12 @@ le détail de chacune est dans ce dossier.
 ## Arbitrages du propriétaire — 18 octobre 2026 (fiches de conception du 2026-10-17)
 
 Réponses données dans la conversation, question par question
-(`git show fb9fcbcf9:docs/conception/propositions-2026-10-17/DECISIONS_A_PRENDRE.md`) :
+(`git show 934b5fc74:docs/conception/propositions-2026-10-17/DECISIONS_A_PRENDRE.md`) :
 
 | Code | Décision |
 |---|---|
 | D-SD-0 | A : documents, finances, portefeuille, imports et packs sont synchronisés entre les postes d'une équipe, chacun avec ses limites écrites [détail](D-SD-0.md) |
-| I-1 | La synchronisation des capacités, intégrée le 2026-10-17 (`bb5e507e`), est gardée (cohérente avec D-SD-0 = A). |
+| I-1 | La synchronisation des capacités, intégrée le 2026-10-17 (`76e74b47`), est gardée (cohérente avec D-SD-0 = A). |
 | I-2 | A : reporter un écart d'un document dans la fiche du projet exige « Lire un projet » et « Modifier un projet ». |
 | I-3 | A : un lecteur partiel voit le vrai statut d'un projet dans la liste des projets. |
 | I-4 | A : en mode individuel, une ressaisie identique par l'API qui change l'heure et l'auteur d'une capacité est une limite acceptée. |
@@ -437,7 +437,7 @@ relecture adversariale) ; les autres décisions des fiches sont posées par lots
 
 ## Arbitrages du propriétaire — 19 octobre 2026 (questions nées de la révision des fiches)
 
-Réponses données dans la conversation (`git show fb9fcbcf9:docs/conception/propositions-2026-10-17/DECISIONS_A_PRENDRE.md` §7) :
+Réponses données dans la conversation (`git show 934b5fc74:docs/conception/propositions-2026-10-17/DECISIONS_A_PRENDRE.md` §7) :
 
 | Code | Décision |
 |---|---|
@@ -530,7 +530,7 @@ inscrit ses réponses **dans sa seule section** ci-dessous, mot pour mot, avec l
 
 ### Studio et méthodes complètes (session `STU`, branche `claude/chantier-stu-studio-methodes`)
 
-Reportées par la coordination le 2026-10-23 (demande STU-11), d'après l'annexe A de la fiche `git show fb9fcbcf9:docs/chantiers/STU-studio-methodes.md`
+Reportées par la coordination le 2026-10-23 (demande STU-11), d'après l'annexe A de la fiche `git show 934b5fc74:docs/chantiers/STU-studio-methodes.md`
 (v3.1) : questions posées par la session STU le 2026-10-23 avec l'outil de question à choix, options recommandées en premier.
 
 | Code | Date | Décision |
@@ -559,10 +559,10 @@ Reportées par la coordination le 2026-10-23 (demande STU-11), d'après l'annexe
 
 ## Revue complète du propriétaire (2026-10-20)
 
-Journal de la revue, réponses mot pour mot et lectures de la coordination : `git show fb9fcbcf9:docs/revue/REVUE_2026-10-20.md` ; préparations
-et verdicts par ancienne décision : `git show fb9fcbcf9:docs/revue/droits-themes-2026-10-20.md`, `equipe-2026-10-20.md`, `domaine-A-2026-10-20.md`
+Journal de la revue, réponses mot pour mot et lectures de la coordination : `git show 934b5fc74:docs/revue/REVUE_2026-10-20.md` ; préparations
+et verdicts par ancienne décision : `git show 934b5fc74:docs/revue/droits-themes-2026-10-20.md`, `equipe-2026-10-20.md`, `domaine-A-2026-10-20.md`
 à `domaine-F-2026-10-20.md`. Ces décisions priment sur les fiches de domaine en pause ; plan de reprise :
-`git show fb9fcbcf9:docs/revue/PLAN_REPRISE_2026-10-20.md`. Les anciennes décisions remplacées ou reportées portent une mention en italique.
+`git show 934b5fc74:docs/revue/PLAN_REPRISE_2026-10-20.md`. Les anciennes décisions remplacées ou reportées portent une mention en italique.
 
 ### Droits
 
@@ -660,7 +660,7 @@ qu'il les a choisies.
 | D-CH-4 | Qui peut retirer un PC de l'équipe ? | « Admin et la personne (Recommandé) » | L'administrateur, et la personne pour ses propres PC (`sd-JETON-PC`, 4,5 à 7 cycles) [détail](D-CH-4.md) |
 | D-CH-5 | Carla peut-elle mettre le nom de Bruno à la place du sien sur une action qu'elle fait avancer ? | « Oui, comme les autres champs (Recommandé) » | « Faire avancer » comprend les personnes nommées  [détail](D-CH-5.md) |
 
-Chiffrage de SD (`git show fb9fcbcf9:docs/conception/propositions-2026-10-17/sync-documents-chiffrage-2026-10-23.md`) **validé** par ces réponses
+Chiffrage de SD (`git show 934b5fc74:docs/conception/propositions-2026-10-17/sync-documents-chiffrage-2026-10-23.md`) **validé** par ces réponses
 (plan de reprise, (e) 4) : avant la sortie, options retenues, environ 117,5 à 183,5 cycles [H], à recalculer par SD avec D-CH-3
 réduit au kit.
 
@@ -790,4 +790,4 @@ réduit au kit.
 | D-509 | Sauvegarde vers un dossier partagé (D-490, suite de D-496 et D-501, demande 227) : elle se prépare en entier sur le poste, puis se pose par le programme à part, sous son nom seulement une fois relue | Choix de la coordination [détail](D-509.md) |
 | D-510 | Mots finaux (audit du 21/12/2026, demande 221) : « Espace de travail » s'écrit toujours en entier | Choix de la coordination, après l'étude `docs/conception/ESPACE_DE_TRAVAIL_ET_PROJETS.md` [détail](D-510.md) |
 | D-511 | Accord d'un envoi (suite de l'audit du 21/12/2026, demande 235) : l'aperçu d'un courriel, d'une invitation ou d'un dépôt dans Microsoft 365 vaut dix minutes, tant que Project OS reste ouvert, et pour un seul envoi | Choix de la coordination, réversible (`ACCORD_MINUTES`, `src/backend/modules/connectors/accord.ts`) : assez pour relire un compte rendu joint, assez court pour qu'un aperçu oublié ne parte pas [détail](D-511.md) |
-| D-512 | Aucune trace d'une ville ni d'une autre organisation réelle dans l'application, les méthodes, le guide, les essais et le dépôt, qui est public | Choix du propriétaire du 2026-12-23 (« il faut aucune trace de la ville […] ou autre ») [détail](D-512.md) |
+| D-512 | Aucune trace d'une organisation réelle ni d'un lieu réel dans l'application, les méthodes, le guide, les essais et le dépôt, qui est public | Choix du propriétaire du 2026-12-23 [détail](D-512.md) |

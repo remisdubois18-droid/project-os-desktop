@@ -196,7 +196,7 @@ describe('matrice des formats et réponse d’un document Word', () => {
     expect([doc.versionId, doc.latestVersionId]).toEqual([v1.id, v1.id]);
     const { documentId: _d, versionId: _v, latestVersionId: _l, header, ...rest } = doc;
     expect(header).toEqual({ part: 'word/header1.xml', lines: [[{ kind: 'text', text: 'Référence {{reference}}' }]] });
-    // Réponse complète obtenue sur la base fc07efd1 (avant la tranche Doc-G), même fichier du corpus, figée ici mot pour mot ; identique
+    // Réponse complète obtenue sur la base 94e230be (avant la tranche Doc-G), même fichier du corpus, figée ici mot pour mot ; identique
     // hors `header` (doc-i : l'en-tête de `note.docx` est lu) et hors D-590 (tableau mis en forme dans Word, désormais modifiable) et D-754 (tailles de texte et en-tête en gras montrés).
     expect(rest).toEqual({
       "version": 1,
