@@ -1,0 +1,41 @@
+name: Essais d'installation (temporaire)
+# Audit du 2/01/2027 : installateur remis, posé et retiré sur des machines jetables, avec des données d'essai.
+on:
+  push:
+    branches: [claude/project-thread-imjuqg]
+permissions:
+  contents: read
+  actions: read
+concurrency:
+  group: essais-installation-audit
+  cancel-in-progress: true
+jobs:
+  essai:
+    name: ${{ matrix.partie }} ${{ matrix.mode }}
+    runs-on: ${{ matrix.machine }}
+    timeout-minutes: 30
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - { partie: traces, mode: compte, machine: windows-2025 }
+          - { partie: traces, mode: tous, machine: windows-2022 }
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
+        with:
+          persist-credentials: false
+          sparse-checkout: .github
+      - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333
+        with:
+          name: installateur-version-2-856fa3aeca838b59bb747cb6fb6028da4af07a2e
+          run-id: 53170824611
+          github-token: ${{ github.token }}
+          path: C:/essai-installateurs/remis
+      - name: Essais
+        shell: pwsh
+        env:
+          ESSAI_DOSSIER: C:/essai-installateurs
+          ESSAI_MODE: ${{ matrix.mode }}
+        run: |
+          & ".github/essais-installation/${{ matrix.partie }}.ps1"
+          exit $LASTEXITCODE
