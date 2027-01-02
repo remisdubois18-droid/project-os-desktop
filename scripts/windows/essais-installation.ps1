@@ -71,6 +71,18 @@ public static class Ecran {
   }
   public static void Clic(IntPtr h) { PostMessageW(h, 0xF5, IntPtr.Zero, IntPtr.Zero); }
 }
+// Tient un fichier dès qu'il paraît, comme le fait parfois Windows ou un antivirus : il se lit et s'écrit, mais ne se supprime pas.
+public static class Teneur {
+  public static volatile bool Tenu; static volatile bool fini;
+  public static void Guetter(string f, int ms) {
+    Tenu = false; fini = false;
+    var t = new System.Threading.Thread(() => { while (!fini) {
+      if (System.IO.File.Exists(f)) { try { using (new System.IO.FileStream(f, System.IO.FileMode.Open, System.IO.FileAccess.Read, System.IO.FileShare.ReadWrite)) { Tenu = true; System.Threading.Thread.Sleep(ms); } return; } catch (System.IO.IOException) { } }
+      System.Threading.Thread.Sleep(0); } });
+    t.IsBackground = true; t.Start();
+  }
+  public static void Cesser() { fini = true; }
+}
 '@
 $DesNotres = { $_.ProcessName -like 'Project-OS-Setup*' -or $_.ProcessName -like 'Un_*' -or $_.ProcessName -like 'Au_*' -or $_.ProcessName -like 'Uninstall Project OS*' }
 function Boite { @([Ecran]::Dialogues() | Where-Object { Get-Process -Id $_.Pid -EA SilentlyContinue | Where-Object $DesNotres })[0] }
@@ -199,6 +211,12 @@ Essai 'Mise à jour avec les options de l''application, application ouverte, rac
   FermerAppli
   # À la main non plus, le raccourci ne revient pas (D-1426).
   Lancer $Suivant '/S /currentuser'
+  VerifierPose $ParCompte $VersionSuivante 'HKCU' 'non'
+  # Le raccourci neuf tenu deux secondes par un autre programme : il finit retiré quand même (relevé une fois le 1/01/2027).
+  [Teneur]::Guetter((Raccourci 'Desktop'), 2000)
+  Lancer $Suivant '/S /currentuser'
+  [Teneur]::Cesser()
+  Dire "  raccourci neuf tenu pendant l'installation : $(if ([Teneur]::Tenu) { 'oui' } else { 'non, trop bref pour être saisi' })"
   VerifierPose $ParCompte $VersionSuivante 'HKCU' 'non'
   Retirer $ParCompte
   VerifierRetrait $ParCompte

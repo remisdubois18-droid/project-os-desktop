@@ -295,7 +295,24 @@ async function fenetreInterface(app: ElectronApplication): Promise<Page> {
   throw new Error('La fenêtre de l’interface ne s’est pas ouverte en 30 s.');
 }
 
+/** Applications encore ouvertes, avec le fichier de parcours qui les a lancées. */
+const OUVERTES = new Map<ElectronApplication, string>();
+/**
+ * Un parcours qui finit sans fermer son application la laisse ouverte jusqu'au bout de la série : elle garde alors pour elle les touches prises auprès
+ * du système (Ctrl + Alt + T) et de la mémoire (relevé sous Windows le 1/01/2027). Le fichier suivant arrête ce qui reste des précédents.
+ */
+function arreterLesOubliees(): void {
+  for (const [app, fichier] of OUVERTES) {
+    if (fichier === test.info().file) continue;
+    OUVERTES.delete(app);
+    const child = app.process();
+    if (process.platform === 'win32' && child.pid !== undefined) spawnSync('taskkill', ['/PID', String(child.pid), '/T', '/F'], { stdio: 'ignore' });
+    else child.kill('SIGKILL');
+  }
+}
+
 export async function launch(s: Sandbox, opts: LaunchOptions = {}): Promise<{ app: ElectronApplication; page: Page }> {
+  arreterLesOubliees();
   // PROJECT_OS_E2E_EXECUTABLE : tester l'application empaquetée plutôt que les sources construites.
   const executablePath = process.env.PROJECT_OS_E2E_EXECUTABLE;
   const args = executablePath ? [] : [resolve(opts.principal ?? 'dist/main/main.js')];
@@ -331,6 +348,8 @@ export async function launch(s: Sandbox, opts: LaunchOptions = {}): Promise<{ ap
         : {}),
     },
   });
+  OUVERTES.set(app, test.info().file);
+  app.on('close', () => void OUVERTES.delete(app));
   const page = opts.profilDAvant ? await fenetreInterface(app) : await app.firstWindow();
   if (opts.depliages !== false) {
     await page.context().addInitScript(DEPLIER_LES_REPLIABLES);

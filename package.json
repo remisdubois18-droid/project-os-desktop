@@ -1,7 +1,7 @@
 {
   "name": "project-os-desktop",
   "productName": "Project OS",
-  "version": "0.10.14",
+  "version": "0.10.15",
   "private": true,
   "description": "Project OS, la gestion de vos projets sur votre ordinateur",
   "main": "dist/main/main.js",

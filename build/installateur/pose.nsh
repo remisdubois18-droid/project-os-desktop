@@ -839,6 +839,24 @@ Function posDropAside
   ClearErrors
 FunctionEnd
 
+; Retire le raccourci $0. Windows, ou un antivirus, peut tenir un raccourci neuf un court instant et refuser sa suppression : dix secondes au plus.
+Function posDropLink
+  Push $1
+  WinShell::UninstShortcut "$0"
+  StrCpy $1 0
+  ${Do}
+    ClearErrors
+    Delete "$0"
+    ${IfNot} ${FileExists} "$0"
+      ${ExitDo}
+    ${EndIf}
+    Sleep 250
+    IntOp $1 $1 + 1
+  ${LoopUntil} $1 >= 40
+  ClearErrors
+  Pop $1
+FunctionEnd
+
 ; Raccourci $0 du compte, retiré s'il ouvre bien le programme de $posFolder.
 Function posDeleteShortcut
   ${If} ${FileExists} "$0"
@@ -846,8 +864,7 @@ Function posDeleteShortcut
     Call posReadShortcutTarget
     Pop $1
     ${If} $1 == "$posFolder\${APP_EXECUTABLE_FILENAME}"
-      WinShell::UninstShortcut "$0"
-      Delete "$0"
+      Call posDropLink
     ${EndIf}
   ${EndIf}
 FunctionEnd

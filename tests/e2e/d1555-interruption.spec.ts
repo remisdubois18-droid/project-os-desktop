@@ -70,11 +70,13 @@ test('interrompre une tâche puis la reprendre : planning, suivante, annuler, fi
     await form.getByTestId('pause-submit').click();
     await expect.poll(lu).toEqual(['2031-10-13 2031-10-21 2031-10-15/2031-10-16', '2031-10-22 2031-10-24']);
     await expect(page.getByTestId('gantt-announce')).toContainText('interrompue du 15/10/2031 au 16/10/2031');
-    const bar = (await page.locator(`.wx-bar[data-id=":${a}"]`).boundingBox())!;
-    const hole = (await page.getByTestId('gantt-pause').boundingBox())!;
-    // Neuf jours de barre, deux d'arrêt à partir du troisième.
-    expect(Math.abs((hole.x - bar.x) / bar.width - 2 / 9)).toBeLessThan(0.03);
-    expect(Math.abs(hole.width / bar.width - 2 / 9)).toBeLessThan(0.03);
+    // Neuf jours de barre, deux d'arrêt à partir du troisième. La barre prend sa nouvelle longueur un instant après l'annonce : mesurée jusque-là.
+    const neuviemes = async () => {
+      const bar = (await page.locator(`.wx-bar[data-id=":${a}"]`).boundingBox())!;
+      const hole = (await page.getByTestId('gantt-pause').boundingBox())!;
+      return [(hole.x - bar.x) / bar.width, hole.width / bar.width].every((part) => Math.abs(part - 2 / 9) < 0.03);
+    };
+    await expect.poll(neuviemes, 'le trou, du troisième au quatrième jour sur neuf').toBe(true);
     await page.locator(`.wx-bar[data-id=":${a}"]`).scrollIntoViewIfNeeded();
     await lisibleClairEtSombre(page, 'barre interrompue');
     await vue('2-barre-interrompue');
