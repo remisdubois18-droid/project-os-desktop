@@ -89,7 +89,7 @@ Voir `ARCHITECTURE.md` §3. Règles à respecter par tous les modules :
   limités par ACL au compte courant et à SYSTEM (`icacls` : héritage retiré, deux attributions héritables,
   propagation à la descendance) ; marqueur `.project-os-acl` à la racine d'un dossier durci — propre au poste,
   lié au chemin et au compte, jamais exporté ; résultat tracé au journal (`security.acl.*`) ; hors NTFS, repli
-  documenté (`git show fb9fcbcf9:docs/securite/SEC102_ACL_NTFS.md`).
+  documenté (`git show 934b5fc74:docs/securite/SEC102_ACL_NTFS.md`).
 
 ## 4. Configuration des méthodes
 
@@ -175,12 +175,12 @@ transitions dérogeables ; en attendant, il doit **conserver** ces propriétés 
 
 ## 9. Partage des transcriptions et fichiers par empreinte (lot K-14 et C5, 2026-10-02) ; réplication partielle (R-48, §9.7)
 
-Lot de contrat unique écrit par la coordination (suites de la revue `git show fb9fcbcf9:docs/chantiers/controle/revues/2026-10-02-revue-ADR-K8-r4.md`,
-qui font foi ; `git show fb9fcbcf9:docs/chantiers/controle/analyse-2026-09-30-decoupage-C4-C7.md` §3.3), corrigé après sa vérification
+Lot de contrat unique écrit par la coordination (suites de la revue `git show 934b5fc74:docs/chantiers/controle/revues/2026-10-02-revue-ADR-K8-r4.md`,
+qui font foi ; `git show 934b5fc74:docs/chantiers/controle/analyse-2026-09-30-decoupage-C4-C7.md` §3.3), corrigé après sa vérification
 ciblée indépendante du 2026-10-02 (« prêt sous réserves », constats K14L-1 à K14L-17 ; choix de la coordination). Choix techniques
 réversibles (R-42) ; les points métier ont été tranchés par le propriétaire (R-46, A à F, réponse « a » du 2026-10-02 :
 les choix prudents du relecteur deviennent des règles, `coordination/reponses/REP-20261002-1250-R-46.md`). **Aucun code de partage** dans ce lot : contrats, constantes, squelette d'API, source
-d'un rejeu et tests de contrat seulement (`git show 2eb71cdc4^:tests/unit/contrat-k14.test.ts` (retiré), `git show 2eb71cdc4^:tests/unit/contrat-k14-rejeu.test.ts` (retiré),
+d'un rejeu et tests de contrat seulement (`git show d6a61e2d8^:tests/unit/contrat-k14.test.ts` (retiré), `git show d6a61e2d8^:tests/unit/contrat-k14-rejeu.test.ts` (retiré),
 `tests/unit/contrat-c5.test.ts`).
 
 ### 9.1 Règles communes
@@ -355,7 +355,7 @@ d'un rejeu et tests de contrat seulement (`git show 2eb71cdc4^:tests/unit/contra
     gestionnaire, le dispatcher répondait `UNSUPPORTED` (« Opération inconnue ») avant tout contrôle, en mode individuel
     comme en équipe, sans rien écrire (vérifié) ; **depuis le moment C MC34** (gestionnaires de M intégrés, demande
     M-14) : en mode individuel, `publish` et `retire` sont refusés (`FORBIDDEN`, cause `individual_mode`) et `list` est
-    vide, sans rien écrire (test « méthodes livrées » de `git show 2eb71cdc4^:tests/unit/contrat-k14.test.ts` (retiré)). Aucun module backend `recordingShares` n'est pré-câblé : les
+    vide, sans rien écrire (test « méthodes livrées » de `git show d6a61e2d8^:tests/unit/contrat-k14.test.ts` (retiré)). Aucun module backend `recordingShares` n'est pré-câblé : les
     gestionnaires seront enregistrés par le module `recordings` (ADK9-3), qui reste capté pour `recordingShares.*`
     malgré son motif `recordings.*` (vérifié sur le dispatcher). **Balayage des droits de Q** (K14L-10,
     `git show 432665630^:tests/qualite/droits-balayage.spec.ts` (retiré), hors `verify`) : Q range « non livrée » la liste fermée
@@ -367,8 +367,8 @@ d'un rejeu et tests de contrat seulement (`git show 2eb71cdc4^:tests/unit/contra
     point** (horloge du point), toujours sur `session.clockNow()`, jamais sur `session.now()` (heure de l'opération
     pendant un rejeu) ; **jamais** au rejeu, sur un poste, d'une opération reçue du point (le point fait foi). Moyen,
     contrat de la coordination codé dans ce lot : `ReplayRequest.source?: 'point' | 'received'`, posé par K dans ses
-    appels de rejeu (`'point'` dans `git show 2eb71cdc4^:src/backend/sync-server/authority.ts` (retiré), `'received'` dans
-    `git show 2eb71cdc4^:src/backend/modules/sync/service.ts` (retiré), seuls emplacements admis par le test), validé (toute autre valeur :
+    appels de rejeu (`'point'` dans `git show d6a61e2d8^:src/backend/sync-server/authority.ts` (retiré), `'received'` dans
+    `git show d6a61e2d8^:src/backend/modules/sync/service.ts` (retiré), seuls emplacements admis par le test), validé (toute autre valeur :
     `VALIDATION`, rien n'est exécuté), exposé aux modules par `session.callInfo().replaySource` (`'point'`,
     `'received'`, ou `null` hors rejeu ou sans source dite : le module applique alors la règle du point). Jamais un
     droit : le contrôle d'accès ne dépend pas de la source. Vérifié : valeur exposée pendant le rejeu et ses appels

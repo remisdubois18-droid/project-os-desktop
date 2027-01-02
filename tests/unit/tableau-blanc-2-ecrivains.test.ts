@@ -264,7 +264,7 @@ describe('TB-2 — écrivain SVG du tableau blanc', () => {
     expect(el('g', {}, '')).toBe('<g></g>');
     expect(el('rect', { x: 1 })).toBe('<rect x="1"/>');
     expect(Object.keys(PALETTE)).toEqual(['neutral', 'blue', 'green', 'yellow', 'orange', 'red', 'purple']);
-    // Empreinte relevée sur `svg-writer.ts` **avant** le passage (tête `bac809427`) : trois dessins, à l'octet.
+    // Empreinte relevée sur `svg-writer.ts` **avant** le passage (tête `e17c19a91`) : trois dessins, à l'octet.
     // Refaite pour SD-15 : seule l'étiquette du lien trop court de la carte hostile a changé de place.
     // Seule la description a changé de mots depuis (D-1424) : « 5 formes, 4 liens » au lieu de « 5 nœud(s), 4 lien(s) ».
     const all = [diagramSvg(sampleMindmap(), { title: 'Carte du projet' }), diagramSvg(sampleProcedure()), diagramSvg(hostileMindmap())].map((d) => d.svg).join('\n').replace(/ : (\d+) formes?, (\d+) liens?\./g, ' : $1 nœud(s), $2 lien(s).');

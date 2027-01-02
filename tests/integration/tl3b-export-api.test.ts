@@ -70,7 +70,7 @@ const part = (file: string, name: string) => zipEntries(file).find((e) => e.name
 /** Le document HTML remis à l'imprimeur, hors pied de page daté (« Produit par Project OS le… »). */
 const htmlWithoutDate = (html: string) => html.replace(/Produit par Project OS[^<]*/g, 'PIED');
 
-// Empreintes relevées sur la tête 13c4b1a4, AVANT toute modification du code (étape 1 de la fiche). `pdfHtml` refaite avec registres-4 :
+// Empreintes relevées sur la tête 4077582d, AVANT toute modification du code (étape 1 de la fiche). `pdfHtml` refaite avec registres-4 :
 // seules la feuille de style et la classe des références (« A-1 » insécable) changent. `xlsxSheet` et `odsContent` refaites avec D-1402 : les dates y
 // sont de vraies dates, et les colonnes ont une largeur.
 const BASELINE = { csv: '80eda1556ea7053241a682d3438308e734065ed5455897ae44cc0babf15e242e', xlsxSheet: '79d019fb206022c40eb161a63378c9182d902a739d8b411a323bfe706267ccff', odsContent: '8c2a3acb88b3c1f764df04fb49cc357772a507b9982ee39e40604e14f31a9288', pdfHtml: '4997ab2f4a10cd9d298d1dcc9102e0ea23a630bd1ce9e8564aa8e5fa5f05fe9d' };

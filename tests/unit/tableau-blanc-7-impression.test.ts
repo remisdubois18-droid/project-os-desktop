@@ -18,7 +18,7 @@ const board = () => checkWhiteboard({ ...sampleWhiteboard(), schemaVersion: 3, i
 const cspOf = (html: string) => /<meta http-equiv="Content-Security-Policy" content="([^"]*)">/.exec(html)![1]!;
 
 describe('TB-7 — document sans image : à l’octet près comme avant', () => {
-  // Empreintes de `schemas-t0-print-figures` (relevées avant tout ajout à `print-html.ts`) et de la tête `4a8039523`.
+  // Empreintes de `schemas-t0-print-figures` (relevées avant tout ajout à `print-html.ts`) et de la tête `ef58d5f84`.
   // Le texte d’exemple a changé (D-512) : empreintes relevées de nouveau sur cette même tête, avec le nouveau texte.
   // Registres-4 : la feuille de style ne coupe plus les mots et la classe « n » garde une référence entière ; le reste est identique.
   it.each([

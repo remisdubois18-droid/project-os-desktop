@@ -81,10 +81,10 @@ describe('titre : espace réservé « titre » (accessibilité, mode plan)', () 
     expect(reportDeckSlides(input()).every((s) => s.notes === undefined)).toBe(true);
   });
 
-  it('sans option : identique à l’octet au paquet de la base (6bb6be97), une fois la forme du titre, le masque et la mise en page mis à part', () => {
+  it('sans option : identique à l’octet au paquet de la base (b2571a6f), une fois la forme du titre, le masque et la mise en page mis à part', () => {
     // Paquet écrit par l'écrivain de la base pour la même entrée (relevé par un essai jetable dans un arbre de la base, gardé tel quel).
     const fixture = JSON.parse(readFileSync(join(__dirname, '../fixtures/mandat-b3-notes-base-deck.json'), 'utf8')) as { base: string; parts: DeckPart[] };
-    expect(fixture.base).toBe('6bb6be97707af78fd673180ed253fdc4c38df014');
+    expect(fixture.base).toBe('b2571a6f4c3d9ee8629a934a957ac44295aaeb98');
     const NEW_TITLE = '<p:cNvSpPr><a:spLocks noGrp="1"/></p:cNvSpPr><p:nvPr><p:ph type="title"/></p:nvPr>';
     const OLD_TITLE = '<p:cNvSpPr txBox="1"/><p:nvPr/>';
     const changed = new Set(['ppt/slideMasters/slideMaster1.xml', 'ppt/slideLayouts/slideLayout1.xml']);

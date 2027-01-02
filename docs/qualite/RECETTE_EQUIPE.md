@@ -51,7 +51,7 @@ Refaire les étapes 1 à 9 avec le [petit serveur](../guide/SERVEUR-EQUIPE.md) s
 
 | Date | Version | Windows des deux ordinateurs | Dossier partagé ou serveur | Étapes à revoir |
 |---|---|---|---|---|
-| 29/12/2026 | 0.10.5 (d571ce67c), essai seul | Windows 11 Entreprise, deux machines séparées, 90 secondes d'écart entre les horloges | Dossier partagé (Samba) | Aucune : les 15 étapes passent |
+| 29/12/2026 | 0.10.5 (d2a07774d), essai seul | Windows 11 Entreprise, deux machines séparées, 90 secondes d'écart entre les horloges | Dossier partagé (Samba) | Aucune : les 15 étapes passent |
 
 Mesuré le 29/12/2026 : entrée dans l'équipe 10 s après l'accord ; projet, actions et document reçus en 29 s ; coupure annoncée en 11 s, sans ralentir
 les lectures (45 ms au plus) ; tout arrive une seule fois 8 à 13 s après le retour du réseau ; document de 60 Mo coupé en plein envoi, reçu au bit
